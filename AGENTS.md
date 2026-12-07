@@ -48,6 +48,8 @@ production必须有效HTTPS公网基础地址、Secure会话Cookie及完整固�
 
 ## 完成定义与交接
 
+P4最新本地证据为docs/testing/2026-12-07-p4-local.md：正式统一75单元/132真实MySQL与HTTP IT、250前端/13浏览器图通过，V1–V9为33表/33trigger，24备份单元/最终约束真实恢复/6Guard通过。最终CI JAR SHA256为897913e76eaacd6d592782fdd96531792809fc626570128cddc9d46c5678b50d，最终同一JAR的12项production最小账号/迁移/反向权限probe通过且资源已清；Web仅.runtime/p4-build/web-dist-r1的45文件。售后及完整非CLOSED责任人/待办交接已接通，ADMIN不能售后审核，审核员只能专属最小入口。软删父项目全域过滤和超管审计只读留档不得放松，retain仅精确既有link。P1–P4仍未部署。P5副本继续推进NAS/下载/归档租约及通知，不整树覆盖P4；自动清理关闭。下述P1–P3为对应历史证据。
+
 P3最新本地证据为docs/testing/2026-12-07-p3-local.md：最终74单元、86真实集成的限定沿用、190前端、11浏览器交互/14图，28表/24trigger恢复、10项最小账号及7项镜像卷复建通过；隔离Web为.runtime/p3-build/web-dist-r1。整改/隐蔽、真实整改统计及未完成整改/待办交接已接通，售后仍待P4；通知仅Outbox持久化。SafeHTTP已补完整响应体绝对deadline，不重复修复。P1–P3均未部署，运行dist不能覆盖。P4/P5副本仅ignored .runtime，整合时核manifest逐文件，禁止整树覆盖更新后的正式API；不能把副本测试当正式整合完成。下述P1/P2段落保留对应历史证据。
 
 P1本地实现与测试见docs/testing/2026-12-07-p1-local.md和2026-12-07-backup-p1.md；运行环境仍是原P0，不能直接将V3套到原库。production采用受控独立迁移和buildcare_runtime逐表最小账号，禁运行时Flyway。原MYSQL_PASSWORD仍用于MySQL初始化/受控备份，API_MYSQL_*只覆盖API私密配置。现有Web绑定apps/web/dist，开发构建须隔离输出；本地集成通过maven.ps1 -Integration新建随机空库，不读取真实配置。具体安全切换步骤以docs/deployment.md为准。

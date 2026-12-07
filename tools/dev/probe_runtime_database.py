@@ -1,7 +1,7 @@
-"""仅对已标记、无公网端口的 P3 临时 MySQL 验证迁移和生产运行权限。
+"""仅对本次随机创建、无公网端口的 P4 临时 MySQL 验证迁移和生产运行权限。
 
-不读取部署 .env、不创建/停止既有业务资源；只接受本项目固定 fixture。
-首次运行会在 fixture 内新建 nux_buildcare 并保留证据，不允许覆盖已有库。
+不读取部署 .env、不创建/停止既有业务资源；运行结束只删除本次名称和标签匹配的夹具。
+最终 JAR 必须已稳定；包含 V1–V9，结果不替代业务、真实接入或生产验收。
 """
 from __future__ import annotations
 
@@ -15,13 +15,14 @@ import time
 import uuid
 
 from backup_safety import checked_path, read_checked, write_exclusive
-from verify_backup import P3_TABLES, TRIGGERS
+from verify_backup import P4_TABLES, P4_TRIGGER_NAMES
 
 ROOT = Path(__file__).absolute().parents[2]
-FIXTURE = ROOT / ".runtime/p3-tests"
+FIXTURE = ROOT / ".runtime/p4-runtime-probes"
 OUTPUT = None
-MYSQL = "nux-buildcare-p3-probe-mysql"
-NETWORK = "nux-buildcare-p3-probe"
+MYSQL = None
+NETWORK = None
+MYSQL_IMAGE = "mysql:8.4.9@sha256:c36050afdca850f23cef85703f84c7531a5ae155a11b5ee1c60acb09937c4084"
 IMAGE = "maven:3.9.11-eclipse-temurin-17@sha256:e4a7ace3dc0d645ed97f8d9ad0b0d3f0b14fa8d150138f27f116d7105a639b82"
 JAR = ROOT / "services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar"
 LABEL = "cn.meijia.buildcare.runtime-probe"
@@ -61,42 +62,24 @@ def env_file(name, values):
 
 
 def main():
-    global OUTPUT
+    global OUTPUT, MYSQL, NETWORK
     if len(sys.argv) != 1:
         raise RuntimeError("不接受数据库、容器或环境路径覆盖参数")
-    current = inspect("container", MYSQL)
-    if current["Config"].get("Labels", {}).get("cn.meijia.buildcare.p3-test") != "true":
-        raise RuntimeError("目标缺少本项目 P3 fixture 标签")
-    if not current["State"]["Running"] or current["HostConfig"].get("PortBindings"):
-        raise RuntimeError("fixture 必须运行且无宿主端口")
-    if "/var/lib/mysql" not in current["HostConfig"].get("Tmpfs", {}):
-        raise RuntimeError("fixture MySQL 必须使用临时文件系统")
-    if set(current["NetworkSettings"]["Networks"]) != {NETWORK} or not inspect("network", NETWORK)["Internal"]:
-        raise RuntimeError("fixture 必须只连接本项目 internal 网络")
-    if sql("SELECT @@log_bin;") != "0":
-        raise RuntimeError("fixture 必须关闭 binlog；本工具不会修改全局参数")
-    if sql("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='nux_buildcare';") != "0":
-        raise RuntimeError("nux_buildcare 已存在；拒绝覆盖或猜测其归属")
-    if sql("SELECT COUNT(*) FROM mysql.user WHERE User IN ('buildcare_runtime','buildcare_probe_all');") != "0":
-        raise RuntimeError("fixture 账号已存在；拒绝修改已有账号")
-
-    checked_path(FIXTURE, directory=True)
-    # 仅读取父任务明确创建的公开 fixture 文件；从不读取根 .env 或实际业务账号。
-    fixture_values = dict(line.split("=", 1) for line in read_checked(FIXTURE / "mysql.env").decode("utf-8-sig").splitlines()
-                          if line and not line.startswith("#") and "=" in line)
-    root_password = fixture_values.get("MYSQL_ROOT_PASSWORD", "")
-    if not root_password:
-        raise RuntimeError("缺少公开 fixture root 配置")
-    identifier = "buildcare-runtime-probe-" + uuid.uuid4().hex[:12]
+    checked_path(FIXTURE, directory=True, missing=True).mkdir(parents=True, exist_ok=True)
+    root_password = "fixture-" + uuid.uuid4().hex
+    identifier = "buildcare-runtime-probe-" + uuid.uuid4().hex
+    MYSQL, NETWORK = identifier + "-mysql", identifier
     OUTPUT = checked_path(FIXTURE / identifier, directory=True, missing=True)
     OUTPUT.mkdir(mode=0o700)
-    report = {"startedAt": datetime.now(timezone.utc).isoformat(), "jarSha256": hashlib.sha256(JAR.read_bytes()).hexdigest(),
+    report = {"startedAt": datetime.now(timezone.utc).isoformat(), "jarSha256": hashlib.sha256(read_checked(JAR, maximum=200 * 1024 * 1024)).hexdigest(),
               "mysqlFixture": MYSQL, "database": "nux_buildcare", "scope": "隔离fixture；不代表生产部署、真实OAuth或公网验收", "checks": {}}
     created = []
     runtime_created = False
     extra_delete = False
     extra_project_delete = False
     extra_file_delete = False
+    network_created = False
+    extra_p4_grants = []
     report_path = OUTPUT / "report.json"
     secrets = (root_password, "public-runtime-fixture-only", "public-all-fixture-only")
 
@@ -156,20 +139,42 @@ def main():
                   "SESSION_COOKIE_SECURE": "true", "P0_EGRESS_PROXY_HOST": "unconnected-egress-fixture",
                   "P0_EGRESS_PROXY_PORT": "3128", "SPRING_FLYWAY_ENABLED": "false", "SERVER_PORT": "18180"}
     try:
+        docker("network", "create", "--internal", "--label", LABEL + "=" + identifier, NETWORK)
+        network_created = True
+        mysql_env = env_file("runtime-probe-mysql.env", {"MYSQL_ROOT_PASSWORD": root_password})
+        docker("create", "--name", MYSQL, "--label", LABEL + "=" + identifier, "--network", NETWORK,
+               "--memory", "768m", "--cpus", "1", "--tmpfs", "/var/lib/mysql:rw,nosuid,nodev,size=512m",
+               "--env-file", str(mysql_env), MYSQL_IMAGE, "--skip-log-bin")
+        created.append(MYSQL)
+        docker("start", MYSQL)
+        deadline = time.monotonic() + 120
+        while True:
+            ready = docker("exec", MYSQL, "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot -e "SELECT 1"', check=False)
+            if ready.returncode == 0: break
+            if time.monotonic() > deadline: raise RuntimeError("本次随机MySQL未在期限内就绪")
+            time.sleep(0.5)
+        current = inspect("container", MYSQL)
+        if current["HostConfig"].get("PortBindings") or "/var/lib/mysql" not in current["HostConfig"].get("Tmpfs", {}):
+            raise RuntimeError("本次MySQL夹具必须无宿主端口且使用tmpfs")
+        if set(current["NetworkSettings"]["Networks"]) != {NETWORK} or not inspect("network", NETWORK)["Internal"]:
+            raise RuntimeError("本次MySQL必须只连接随机internal网络")
+        if sql("SELECT @@log_bin;") != "0": raise RuntimeError("本次夹具必须关闭binlog，不修改全局参数")
+        if sql("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='nux_buildcare';") != "0":
+            raise RuntimeError("库已存在，拒绝覆盖")
         sql("CREATE DATABASE nux_buildcare CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;")
         report["checks"]["new_fixture_database_only"] = {"passed": True}
         first_log = finish("migration_first", container("migration-first", root_env, migrate=True), expected_success=True, migration=True)
         before = sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;")
-        if len(before.splitlines()) != 7 or not all(row.endswith("\t1") for row in before.splitlines()):
-            raise RuntimeError("前向迁移历史不符合 V1–V7 预期")
+        if len(before.splitlines()) != 9 or not all(row.endswith("\t1") for row in before.splitlines()):
+            raise RuntimeError("前向迁移历史不符合 V1–V9 预期")
         finish("migration_idempotent", container("migration-repeat", root_env, migrate=True), expected_success=True, migration=True)
         if before != sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;"):
             raise RuntimeError("二次迁移改变了既有迁移历史")
         report["migrationHistory"] = before.splitlines()
         actual_tables = set(sql("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='nux_buildcare' AND TABLE_TYPE='BASE TABLE';").splitlines())
         actual_triggers = set(sql("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='nux_buildcare';").splitlines())
-        if actual_tables != P3_TABLES or actual_triggers != set(TRIGGERS):
-            raise RuntimeError("迁移实际对象不符合P3二十八表/二十四trigger预期")
+        if actual_tables != P4_TABLES or actual_triggers != P4_TRIGGER_NAMES:
+            raise RuntimeError("迁移实际对象不符合P4三十三表/三十三trigger预期")
         report["checks"]["migration_objects"] = {"passed": True, "tables": len(actual_tables), "triggers": len(actual_triggers)}
         sql("CREATE USER 'buildcare_runtime'@'%' IDENTIFIED BY 'public-runtime-fixture-only';")
         runtime_created = True
@@ -217,7 +222,16 @@ def main():
         sql("GRANT DELETE ON nux_buildcare.files TO 'buildcare_runtime'@'%';")
         extra_file_delete = True
         finish("production_reject_file_delete", container("file-extra-delete", production), expected_success=False)
-        if report["jarSha256"] != hashlib.sha256(JAR.read_bytes()).hexdigest():
+        sql("REVOKE DELETE ON nux_buildcare.files FROM 'buildcare_runtime'@'%';")
+        extra_file_delete = False
+        for table, privilege in (("aftersale_submissions", "UPDATE"), ("super_deleted_records", "DELETE")):
+            sql(f"GRANT {privilege} ON nux_buildcare.{table} TO 'buildcare_runtime'@'%';")
+            extra_p4_grants.append((table, privilege))
+            name = "production_reject_" + table + "_" + privilege.lower()
+            finish(name, container(name, production), expected_success=False)
+            sql(f"REVOKE {privilege} ON nux_buildcare.{table} FROM 'buildcare_runtime'@'%';")
+            extra_p4_grants.remove((table, privilege))
+        if report["jarSha256"] != hashlib.sha256(read_checked(JAR, maximum=200 * 1024 * 1024)).hexdigest():
             raise RuntimeError("验证期间 JAR 发生变化，结果不可归属")
         report["passed"] = True
     except Exception as failure:
@@ -225,6 +239,8 @@ def main():
         report["failure"] = str(failure)
         raise
     finally:
+        for table, privilege in extra_p4_grants:
+            sql(f"REVOKE {privilege} ON nux_buildcare.{table} FROM 'buildcare_runtime'@'%';")
         if extra_file_delete and runtime_created:
             sql("REVOKE DELETE ON nux_buildcare.files FROM 'buildcare_runtime'@'%';")
         if extra_project_delete and runtime_created:
@@ -232,17 +248,22 @@ def main():
         if extra_delete and runtime_created:
             sql("REVOKE DELETE ON nux_buildcare.personnel_audit_events FROM 'buildcare_runtime'@'%';")
         cleanup = []
-        for name in created:
+        for name in reversed(created):
             state = inspect("container", name)
             if state["Config"].get("Labels", {}).get(LABEL) == identifier:
                 cleanup.append(docker("rm", "-f", name, check=False).returncode == 0)
         report["createdContainersRemoved"] = all(cleanup) and len(cleanup) == len(created)
-        report["passed"] = report.get("passed", False) and report["createdContainersRemoved"]
+        report["createdNetworkRemoved"] = not network_created
+        if network_created:
+            network = inspect("network", NETWORK)
+            if network.get("Labels", {}).get(LABEL) == identifier:
+                report["createdNetworkRemoved"] = docker("network", "rm", NETWORK, check=False).returncode == 0
+        report["passed"] = report.get("passed", False) and report["createdContainersRemoved"] and report["createdNetworkRemoved"]
         report["finishedAt"] = datetime.now(timezone.utc).isoformat()
         write_exclusive(report_path, (json.dumps(report, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
         print(json.dumps({"passed": report.get("passed", False), "checks": report["checks"],
-                          "report": str(report_path), "createdContainersRemoved": report["createdContainersRemoved"]}, ensure_ascii=False))
-        if not report["createdContainersRemoved"]:
+                          "report": str(report_path), "createdContainersRemoved": report["createdContainersRemoved"], "createdNetworkRemoved": report["createdNetworkRemoved"]}, ensure_ascii=False))
+        if not report["createdContainersRemoved"] or not report["createdNetworkRemoved"]:
             raise RuntimeError("本次probe容器未全部确认清理，结果不标通过")
 
 

@@ -9,7 +9,7 @@ export function validProjectArea(value: string) { return !value || new RegExp('^
 export type ProjectStatus = keyof typeof projectStatuses
 export type ProjectSession = Extract<Session, { authenticated: true }> & { bound: true; userId: string; csrfToken: string; role: UserRole }
 export interface Region { dataVersion: string; provinceCode: string; cityCode?: string; districtCode?: string; provinceName: string; cityName?: string; districtName?: string; manualCity: boolean; manualDistrict: boolean }
-export interface ProjectCapabilities { editBase: boolean; changeStatus: boolean; transferManager: boolean; manageMembers: boolean; viewContacts: boolean; canCreateRectification?: boolean; canUploadHidden?: boolean }
+export interface ProjectCapabilities { editBase: boolean; changeStatus: boolean; transferManager: boolean; manageMembers: boolean; viewContacts: boolean; canCreateRectification?: boolean; canUploadHidden?: boolean; canCreateAftersale?: boolean }
 export interface ProjectSummary { id: string; name: string; code: string; status: ProjectStatus; managerId: string; managerName: string; projectType?: string; version: number; capabilities: ProjectCapabilities }
 export interface ProjectDetail extends ProjectSummary { region: Region; detailAddress: string; projectDate: string; clientOrg?: string; contactName?: string; contactPhone?: string; areaSquareMeters?: string; note?: string; transferCoverage: { businessItemsIntegrated: boolean; pendingModules: string[]; integratedModules?: string[] } }
 export interface ProjectInput { name: string; code?: string; region: Region; detailAddress: string; projectDate: string; clientOrg?: string; contactName?: string; contactPhone?: string; areaSquareMeters?: string; projectType?: string; note?: string }
@@ -37,9 +37,9 @@ export function parseRegion(v: unknown): Region {
 function summary(v: unknown): ProjectSummary {
   if (!obj(v) || !text(v.id) || !v.id || !text(v.name) || !text(v.code) || !text(v.status) || !Object.hasOwn(projectStatuses, v.status) || !text(v.managerId) || !text(v.managerName) || !integer(v.version) || v.version < 1 || !obj(v.capabilities)) invalid()
   const capabilities = v.capabilities
-  for (const key of ['canCreateRectification','canUploadHidden']) if (capabilities[key] !== undefined && typeof capabilities[key] !== 'boolean') invalid()
+  for (const key of ['canCreateRectification','canUploadHidden','canCreateAftersale']) if (capabilities[key] !== undefined && typeof capabilities[key] !== 'boolean') invalid()
   for (const key of ['editBase','changeStatus','transferManager','manageMembers','viewContacts']) if (typeof capabilities[key] !== 'boolean') invalid()
-  return { id: v.id, name: v.name, code: v.code, status: v.status as ProjectStatus, managerId: v.managerId, managerName: v.managerName, projectType: optional(v.projectType), version: v.version, capabilities: { editBase: capabilities.editBase as boolean, changeStatus: capabilities.changeStatus as boolean, transferManager: capabilities.transferManager as boolean, manageMembers: capabilities.manageMembers as boolean, viewContacts: capabilities.viewContacts as boolean,canCreateRectification:capabilities.canCreateRectification as boolean|undefined,canUploadHidden:capabilities.canUploadHidden as boolean|undefined } }
+  return { id: v.id, name: v.name, code: v.code, status: v.status as ProjectStatus, managerId: v.managerId, managerName: v.managerName, projectType: optional(v.projectType), version: v.version, capabilities: { editBase: capabilities.editBase as boolean, changeStatus: capabilities.changeStatus as boolean, transferManager: capabilities.transferManager as boolean, manageMembers: capabilities.manageMembers as boolean, viewContacts: capabilities.viewContacts as boolean,canCreateRectification:capabilities.canCreateRectification as boolean|undefined,canUploadHidden:capabilities.canUploadHidden as boolean|undefined,canCreateAftersale:capabilities.canCreateAftersale as boolean|undefined } }
 }
 function detail(v: unknown): ProjectDetail {
   const base = summary(v)

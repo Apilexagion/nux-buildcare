@@ -30,6 +30,7 @@ public final class OutboxBusinessEvents implements BusinessEvents {
             String actorId, String responsibleId, String initiatorId) {
         transaction();
         if (!TYPES.contains(resourceType) || !EVENTS.contains(eventType)) throw new IllegalArgumentException("未知业务事件");
+        liveProject(projectId);
         String eventId = event(eventType, projectId, resourceType, resourceId, actorId, responsibleId, initiatorId);
         Set<String> recipients = new LinkedHashSet<>();
         if (!"HIDDEN".equals(resourceType)) {
@@ -54,6 +55,7 @@ public final class OutboxBusinessEvents implements BusinessEvents {
     @Override public Map<String, Object> transfer(String projectId, String oldManagerId, String newManagerId,
             String actorId, String reason) {
         transaction();
+        liveProject(projectId);
         // 全局安全锁由业务调用者先持有；逐条重开目标待办，支持历史经理来回交接而不撞唯一键。
         List<Map<String, Object>> rows = jdbc.queryForList("SELECT id,resource_type,resource_id,kind FROM work_todos WHERE project_id=? AND assignee_user_id=? AND status='PENDING' ORDER BY id FOR UPDATE", projectId, oldManagerId);
         List<Map<String, String>> moves = new ArrayList<>();
@@ -91,6 +93,11 @@ public final class OutboxBusinessEvents implements BusinessEvents {
         if (!P0Settings.present(tenant)) return;
         int eligible = jdbc.queryForObject("SELECT COUNT(*) FROM p0_users u WHERE u.id=? AND u.status='ACTIVE' AND u.deleted_at IS NULL AND EXISTS (SELECT 1 FROM p0_user_identities i WHERE i.user_id=u.id AND i.provider='wecom' AND i.tenant_key=?)", Integer.class, user, tenant);
         if (eligible > 0) jdbc.update("INSERT IGNORE INTO notification_outbox(id,event_id,recipient_user_id) VALUES (?,?,?)", UUID.randomUUID().toString(), eventId, user);
+    }
+    private void liveProject(String projectId) {
+        identifier(projectId);
+        if (jdbc.queryForObject("SELECT COUNT(*) FROM projects WHERE id=? AND deleted_at IS NULL", Integer.class, projectId) != 1)
+            throw new ApiException(404, "PROJECT_NOT_FOUND", "项目不存在或已删除");
     }
     private Timestamp now() { return Timestamp.from(clock.instant()); }
     private static void identifier(String value) {

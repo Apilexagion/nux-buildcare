@@ -81,6 +81,10 @@ class ProjectIntegrationIT {
         HttpResponse<String> created = send(admin.client(), "POST", "/projects", input, admin.csrf());
         assertEquals(201, created.statusCode()); assertEquals(1, json(created).get("version").getAsInt());
         assertEquals("贵州省", json(created).getAsJsonObject("region").get("provinceName").getAsString());
+        JsonObject statistics=json(created).getAsJsonObject("statistics");
+        for(String key:List.of("total","open","review","closed"))assertEquals(0,statistics.getAsJsonObject("rectifications").get(key).getAsLong());
+        assertEquals(0,statistics.getAsJsonObject("hidden").get("photos").getAsLong());assertTrue(statistics.getAsJsonObject("aftersales").get("available").getAsBoolean());
+        for(String key:List.of("total","pending","open","review","closed"))assertEquals(0,statistics.getAsJsonObject("aftersales").get(key).getAsLong());
         assertCode(409, "PROJECT_CONFLICT", send(admin.client(), "POST", "/projects", input, admin.csrf()));
         assertEquals(403, send(admin.client(), "POST", "/projects", input, null).statusCode());
         HttpResponse<String> pool = send(admin.client(), "GET", "/project-manager-candidates?q=13800000000", null, null);
@@ -182,7 +186,7 @@ class ProjectIntegrationIT {
         assertEquals(0, json(send(member.client(), "GET", "/projects", null, null)).get("total").getAsInt());
     }
 
-    @Test void concurrentTransfersHaveSingleWinnerPreserveHistoricalActorAndDisclosePendingBusinessWork() throws Exception {
+    @Test void concurrentTransfersHaveSingleWinnerPreserveHistoricalActorAndDiscloseFullBusinessIntegration() throws Exception {
         Actor admin = login(seed("ADMIN", "wecom")); Fixture old = seed("PROJECT_MANAGER", "wecom"), one = seed("PROJECT_MANAGER", "wecom"), two = seed("PROJECT_MANAGER", "wecom");
         Actor oldActor = login(old); String id = id(create(admin, old.id(), "交接项目"));
         assertCode(409, "MANAGER_HANDOVER_REQUIRED", send(admin.client(), "PATCH", "/admin/users/" + old.id() + "/status", Map.of("status", "DISABLED", "expectedVersion", 1), admin.csrf()));
@@ -196,11 +200,11 @@ class ProjectIntegrationIT {
         Actor newActor = login(winner.equals(one.id()) ? one : two);
         assertEquals(403, send(oldActor.client(), "GET", "/projects/" + id, null, null).statusCode());
         JsonObject detail = json(send(newActor.client(), "GET", "/projects/" + id, null, null));
-        assertFalse(detail.getAsJsonObject("transferCoverage").get("businessItemsIntegrated").getAsBoolean()); assertEquals(List.of("aftersales"), new Gson().fromJson(detail.getAsJsonObject("transferCoverage").getAsJsonArray("pendingModules"), List.class));
+        JsonObject coverage=detail.getAsJsonObject("transferCoverage");assertTrue(coverage.get("businessItemsIntegrated").getAsBoolean());assertEquals(List.of("rectifications","aftersales","todos"),new Gson().fromJson(coverage.getAsJsonArray("integratedModules"),List.class));assertEquals(0,coverage.getAsJsonArray("pendingModules").size());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM project_members WHERE project_id=? AND user_id=?", Integer.class, id, old.id()));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM project_audit_events WHERE project_id=? AND action='PROJECT_MANAGER_TRANSFERRED'", Integer.class, id));
         String snapshot = jdbc.queryForObject("SELECT after_snapshot FROM project_audit_events WHERE project_id=? AND action='PROJECT_MANAGER_TRANSFERRED'", String.class, id);
-        assertTrue(snapshot.contains("PROJECT_ACCESS_RECTIFICATIONS_AND_TODOS")); assertFalse(snapshot.contains("token"));
+        assertTrue(snapshot.contains("PROJECT_ACCESS_RECTIFICATIONS_AFTERSALES_AND_TODOS")); assertFalse(snapshot.contains("token"));
         assertEquals(200, send(admin.client(), "PATCH", "/admin/users/" + old.id() + "/status", Map.of("status", "DISABLED", "expectedVersion", 1), admin.csrf()).statusCode());
     }
 

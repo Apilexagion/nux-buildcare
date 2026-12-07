@@ -205,3 +205,26 @@ p { color:var(--secondary); margin-top:8px; overflow-wrap:anywhere; }
 .business-stat-grid strong { font-size:28px; font-weight:600; }
 @media(max-width:600px) { .business-photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.business-photo-button img { height:140px; }.business-upload-list .panel-heading { align-items:flex-start; flex-wrap:wrap; }.business-record-list .panel-heading { align-items:flex-start; }.business-record-list .status-badge { flex-shrink:0; } }
 @media(max-width:360px) { .business-photo-grid { grid-template-columns:1fr; }.business-photo-button img { height:180px; } }
+
+/* P4 售后与带理由修订，复用现有MeiUI视觉。 */
+.p4-repair-fields { margin:16px 0; }
+.p4-repair-fields>div { padding:12px 0; border-top:1px solid var(--line); }
+.p4-repair-fields dt { color:var(--secondary); font-size:12px; }
+.p4-repair-fields dd { margin:8px 0 0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.p4-check { display:flex; align-items:flex-start; gap:8px; margin:16px 0; font-size:14px; color:var(--ink); }
+.p4-check input { width:18px; height:18px; flex:0 0 18px; margin:1px 0 0; accent-color:var(--brand); }
+.p4-snapshot { margin:12px 0; }
+.p4-snapshot>div { display:grid; grid-template-columns:minmax(100px,1fr) minmax(0,3fr); gap:16px; padding:10px 0; border-top:1px solid var(--line); }
+.p4-snapshot dt { color:var(--secondary); font-size:12px; overflow-wrap:anywhere; }
+.p4-snapshot dd { margin:0; min-width:0; overflow-wrap:anywhere; white-space:pre-wrap; }
+.p4-snapshot details { white-space:normal; }
+.p4-snapshot summary,.p4-revision>summary { cursor:pointer; color:var(--secondary); overflow-wrap:anywhere; }
+.p4-snapshot-array { margin:12px 0; padding-left:20px; }
+.p4-snapshot-array>li { overflow-wrap:anywhere; }
+.p4-evidence-revision { padding-top:12px; margin:20px 0; border-top:1px solid var(--line); }
+.p4-retained-files { list-style:none; margin:12px 0; padding:0; }
+.p4-retained-files>li { padding:8px 0; border-top:1px solid var(--line); }
+.p4-retained-files .p4-check { margin:8px 0; }
+.p4-revision { padding:16px 0; border-top:1px solid var(--line); }
+.p4-danger-zone { border-color:var(--brand); }
+@media(max-width:600px) { .p4-snapshot>div { grid-template-columns:1fr; gap:6px; }.p4-snapshot-array { padding-left:16px; }.p4-check { line-height:1.7; } }

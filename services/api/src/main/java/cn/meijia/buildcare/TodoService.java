@@ -16,19 +16,20 @@ public final class TodoService {
 
     public PersonnelService.Page<Todo> list(AuthService.AuthContext context, String status, int page, int pageSize) {
         IdentityStore.User actor = current(context);
-        if ("AFTERSALES_REVIEWER".equals(actor.role())) throw new ApiException(403, "DEDICATED_REVIEW_REQUIRED", "请使用售后专属审核入口");
         if (!List.of("PENDING", "DONE", "ALL").contains(status) || page < 1 || page > 1_000_000 || pageSize < 1 || pageSize > 100)
             throw new ApiException(400, "TODO_QUERY_INVALID", "待办筛选或分页无效");
-        boolean management = List.of("ADMIN", "SUPER_ADMIN").contains(actor.role());
         List<Object> arguments = new ArrayList<>(); arguments.add(actor.id());
-        String where = " WHERE t.assignee_user_id=? AND t.resource_type='RECTIFICATION' AND r.deleted_at IS NULL";
+        String where = " WHERE t.assignee_user_id=? AND p.deleted_at IS NULL AND r.deleted_at IS NULL";
         if (!"ALL".equals(status)) { where += " AND t.status=?"; arguments.add(status); }
-        if (!management) {
+        if ("ADMIN".equals(actor.role())) {
+            where += " AND (t.kind='WORK' OR t.kind='REVIEW' AND t.resource_type='RECTIFICATION')";
+        } else if ("AFTERSALES_REVIEWER".equals(actor.role())) {
+            where += " AND t.kind='REVIEW' AND t.resource_type='AFTERSALE' AND EXISTS (SELECT 1 FROM aftersale_submissions s WHERE s.aftersale_id=t.resource_id)";
+        } else if ("PROJECT_MANAGER".equals(actor.role())) {
             where += " AND t.kind='WORK' AND p.manager_id=? AND EXISTS (SELECT 1 FROM p0_users m WHERE m.id=p.manager_id AND m.role='PROJECT_MANAGER' AND m.status='ACTIVE' AND m.deleted_at IS NULL)";
             arguments.add(actor.id());
-            if (!"PROJECT_MANAGER".equals(actor.role())) where += " AND 1=0";
-        }
-        String from = " FROM work_todos t JOIN projects p ON p.id=t.project_id JOIN rectifications r ON r.id=t.resource_id AND r.project_id=t.project_id";
+        } else if (!"SUPER_ADMIN".equals(actor.role())) where += " AND 1=0";
+        String from = " FROM work_todos t JOIN projects p ON p.id=t.project_id JOIN (SELECT id,project_id,title,deleted_at,'RECTIFICATION' AS resource_type FROM rectifications UNION ALL SELECT id,project_id,title,deleted_at,'AFTERSALE' AS resource_type FROM aftersales) r ON r.id=t.resource_id AND r.project_id=t.project_id AND r.resource_type=t.resource_type";
         long total = jdbc.queryForObject("SELECT COUNT(*)" + from + where, Long.class, arguments.toArray());
         arguments.add(pageSize); arguments.add((long)(page - 1) * pageSize);
         List<Todo> items = jdbc.query("SELECT t.*,p.name AS project_name,r.title" + from + where + " ORDER BY t.updated_at DESC,t.id LIMIT ? OFFSET ?",

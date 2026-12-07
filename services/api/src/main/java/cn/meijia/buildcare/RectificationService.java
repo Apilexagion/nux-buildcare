@@ -31,7 +31,7 @@ public class RectificationService {
         return page(context,actor,null,q,"review",page,size);
     }
     private PersonnelService.Page<Map<String,Object>> page(AuthService.AuthContext context,IdentityStore.User actor,String projectId,String q,String filter,int page,int size){
-        pagination(page,size); List<Object> args=new ArrayList<>(); String where=" WHERE r.deleted_at IS NULL";
+        pagination(page,size); List<Object> args=new ArrayList<>(); String where=" WHERE r.deleted_at IS NULL AND p.deleted_at IS NULL";
         if(projectId!=null){where+=" AND r.project_id=?";args.add(projectId);}
         String state=filter==null||filter.isBlank()?"all":filter;
         where+=switch(state){case "all"->"";case "open"->" AND r.status<>'CLOSED'";case "review"->" AND r.status='REVIEW'";case "done"->" AND r.status='CLOSED'";default->throw invalid("整改筛选无效");};
@@ -106,7 +106,7 @@ public class RectificationService {
             Map<String,Object> item=new LinkedHashMap<>();item.put("id",rs.getLong("id"));item.put("projectId",rs.getString("project_id"));item.put("resourceType",rs.getString("resource_type"));item.put("resourceId",rs.getString("resource_id"));item.put("actorId",rs.getString("actor_id"));item.put("action",rs.getString("action"));item.put("requestId",rs.getString("request_id"));item.put("beforeSnapshot",JSON.fromJson(rs.getString("before_snapshot"),Map.class));item.put("afterSnapshot",JSON.fromJson(rs.getString("after_snapshot"),Map.class));item.put("createdAt",rs.getTimestamp("created_at").toInstant().toString());return item;
         },projectId,size,(page-1)*size);return new PersonnelService.Page<>(items,total,page,size);
     }
-    private Row find(String id,boolean lock){identifier(id);List<Row> rows=jdbc.query("SELECT * FROM rectifications WHERE id=? AND deleted_at IS NULL"+(lock?" FOR UPDATE":""),this::row,id);if(rows.isEmpty())throw new ApiException(404,"RECTIFICATION_NOT_FOUND","整改记录不存在");return rows.get(0);}
+    private Row find(String id,boolean lock){identifier(id);List<Row> rows=jdbc.query("SELECT * FROM rectifications WHERE id=? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM projects p WHERE p.id=rectifications.project_id AND p.deleted_at IS NULL)"+(lock?" FOR UPDATE":""),this::row,id);if(rows.isEmpty())throw new ApiException(404,"RECTIFICATION_NOT_FOUND","整改记录不存在");return rows.get(0);}
     private Row row(ResultSet rs,int n)throws SQLException{return new Row(rs.getString("id"),rs.getString("project_id"),rs.getString("title"),rs.getString("area"),rs.getString("requirement"),rs.getString("due_date"),rs.getString("status"),rs.getString("responsible_id"),rs.getString("initiator_id"),fileIds(rs.getString("before_file_ids")),rs.getString("latest_submission_id"),rs.getLong("version"),rs.getTimestamp("created_at").toInstant().toString(),rs.getTimestamp("updated_at").toInstant().toString());}
     private Map<String,Object> summary(Row row,IdentityStore.User actor,String manager){
         Map<String,Object> result=new LinkedHashMap<>();result.put("id",row.id());result.put("projectId",row.projectId());result.put("title",row.title());result.put("area",row.area());result.put("requirement",row.requirement());result.put("dueDate",row.dueDate());result.put("status",row.status());result.put("responsibleId",row.responsibleId());result.put("initiatorId",row.initiatorId());result.put("version",row.version());result.put("createdAt",row.createdAt());result.put("updatedAt",row.updatedAt());

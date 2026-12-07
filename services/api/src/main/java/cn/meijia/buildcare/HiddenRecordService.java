@@ -20,7 +20,7 @@ public class HiddenRecordService {
     public HiddenRecordService(JdbcTemplate jdbc,RectificationAccess access,BusinessFiles files,BusinessEvents events){this.jdbc=jdbc;this.access=access;this.files=files;this.events=events;}
     public PersonnelService.Page<Map<String,Object>> list(AuthService.AuthContext context,String projectId,String q,int page,int size){
         IdentityStore.User actor=access.actor(context,false);Project project=access.project(projectId,actor,false);pagination(page,size);
-        List<Object> args=new ArrayList<>();args.add(projectId);String where=" WHERE project_id=? AND deleted_at IS NULL";
+        List<Object> args=new ArrayList<>();args.add(projectId);String where=" WHERE project_id=? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM projects p WHERE p.id=hidden_records.project_id AND p.deleted_at IS NULL)";
         if(q!=null&&!q.isBlank()){String value=search(q);where+=" AND (area LIKE ? ESCAPE '!' OR description LIKE ? ESCAPE '!')";args.add(value);args.add(value);}
         long total=jdbc.queryForObject("SELECT COUNT(*) FROM hidden_records"+where,Long.class,args.toArray());args.add(size);args.add((page-1)*size);
         List<Map<String,Object>> items=jdbc.query("SELECT * FROM hidden_records"+where+" ORDER BY created_at DESC,id LIMIT ? OFFSET ?",(rs,n)->view(context,row(rs,n),actor,project.managerId(),false),args.toArray());return new PersonnelService.Page<>(items,total,page,size);
@@ -59,7 +59,7 @@ public class HiddenRecordService {
         });
     }
     private void saveVersion(String id,String projectId,String actor,long version,String area,String description){jdbc.update("INSERT INTO hidden_record_versions(id,hidden_record_id,project_id,actor_id,record_version,area,description) VALUES (?,?,?,?,?,?,?)",UUID.randomUUID().toString(),id,projectId,actor,version,area,description);}
-    private Row find(String id,boolean lock){identifier(id);List<Row> rows=jdbc.query("SELECT * FROM hidden_records WHERE id=? AND deleted_at IS NULL"+(lock?" FOR UPDATE":""),this::row,id);if(rows.isEmpty())throw new ApiException(404,"HIDDEN_RECORD_NOT_FOUND","隐蔽记录不存在");return rows.get(0);}
+    private Row find(String id,boolean lock){identifier(id);List<Row> rows=jdbc.query("SELECT * FROM hidden_records WHERE id=? AND deleted_at IS NULL AND EXISTS (SELECT 1 FROM projects p WHERE p.id=hidden_records.project_id AND p.deleted_at IS NULL)"+(lock?" FOR UPDATE":""),this::row,id);if(rows.isEmpty())throw new ApiException(404,"HIDDEN_RECORD_NOT_FOUND","隐蔽记录不存在");return rows.get(0);}
     private Row row(ResultSet rs,int n)throws SQLException{Timestamp captured=rs.getTimestamp("captured_at");return new Row(rs.getString("id"),rs.getString("project_id"),rs.getString("uploader_id"),rs.getString("area"),rs.getString("description"),captured==null?null:captured.toInstant().toString(),rs.getString("file_id"),rs.getLong("version"),rs.getTimestamp("created_at").toInstant().toString(),rs.getTimestamp("updated_at").toInstant().toString());}
     private boolean canEdit(Row row,IdentityStore.User actor,String manager){return management(actor)||(manager.equals(actor.id())&&row.uploaderId().equals(actor.id()));}
     private Map<String,Object> view(AuthService.AuthContext context,Row row,IdentityStore.User actor,String manager,boolean history){

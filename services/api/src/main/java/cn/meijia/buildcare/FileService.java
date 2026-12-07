@@ -21,7 +21,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class FileService implements BusinessFiles {
     public static final int PART_BYTES=2097152;
     public static final long MAX_BYTES=52428800L;
-    private static final Set<String> PURPOSES=Set.of("RECTIFICATION_BEFORE","RECTIFICATION_AFTER","HIDDEN");
+    private static final Set<String> PURPOSES=Set.of("RECTIFICATION_BEFORE","RECTIFICATION_AFTER","HIDDEN","AFTERSALE_BEFORE","AFTERSALE_AFTER");
     private static final Set<String> READY=Set.of("WEDRIVE_READY","ARCHIVING","NAS_VERIFIED","CLEAN_ELIGIBLE","WEDRIVE_REMOVED");
     private static final String SELECT="SELECT f.*,u.expires_at,u.part_count,u.last_error FROM files f JOIN file_uploads u ON u.file_id=f.id";
     public record CreateUpload(String purpose,String fileName,String mediaType,Long bytes,String sha256) {}
@@ -80,7 +80,7 @@ public class FileService implements BusinessFiles {
 
     @Override public List<FileView> associate(AuthService.AuthContext context,String projectId,String resourceType,String resourceId,String purpose,List<String> ids){
         if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("业务附件关联必须与业务操作位于同一事务");
-        identifiers(ids);FileStore.identifier(resourceId);if(!("RECTIFICATION".equals(resourceType)&&Set.of("RECTIFICATION_BEFORE","RECTIFICATION_AFTER").contains(purpose)||"HIDDEN".equals(resourceType)&&"HIDDEN".equals(purpose)))throw invalid("附件资源及用途不匹配");
+        identifiers(ids);FileStore.identifier(resourceId);resourcePurpose(resourceType,purpose);
         jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE",Integer.class);Actor a=actor(context);project(a,projectId,purpose,true);resource(resourceType,resourceId,projectId);
         List<FileView> result=new ArrayList<>();for(String id:ids){Row r=row(id,true);
             if(!r.project().equals(projectId)||!r.uploader().equals(a.id())||!r.purpose().equals(purpose)||!READY.contains(r.state()))throw conflict("FILE_NOT_ASSOCIABLE","附件须为本人上传、同项目同用途且已通过微盘持久化验证的原件");
@@ -90,28 +90,44 @@ public class FileService implements BusinessFiles {
             result.add(fileView(r));
         }return List.copyOf(result);
     }
+    @Override public List<FileView> retain(AuthService.AuthContext context,String projectId,String resourceType,String resourceId,String purpose,List<String> ids){
+        if(!TransactionSynchronizationManager.isActualTransactionActive())throw new IllegalStateException("保留既有证据必须与业务修订同事务");
+        identifiers(ids);FileStore.identifier(resourceId);resourcePurpose(resourceType,purpose);jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE",Integer.class);Actor a=actor(context);
+        if(!"SUPER_ADMIN".equals(a.role()))throw forbidden();project(a,projectId,purpose,false);resource(resourceType,resourceId,projectId);
+        List<FileView> result=new ArrayList<>();for(String id:ids){Row r=row(id,true);if(!r.project().equals(projectId)||!r.purpose().equals(purpose)||!READY.contains(r.state()))throw forbidden();
+            List<Map<String,Object>> links=jdbc.queryForList("SELECT project_id,resource_type,resource_id,purpose FROM file_links WHERE file_id=? FOR UPDATE",id);
+            if(links.size()!=1)throw forbidden();Map<String,Object> link=links.get(0);if(!projectId.equals(link.get("project_id"))||!resourceType.equals(link.get("resource_type"))||!resourceId.equals(link.get("resource_id"))||!purpose.equals(link.get("purpose")))throw forbidden();result.add(fileView(r));
+        }return List.copyOf(result);
+    }
+    private static void resourcePurpose(String type,String purpose){if(!("RECTIFICATION".equals(type)&&Set.of("RECTIFICATION_BEFORE","RECTIFICATION_AFTER").contains(purpose)||"HIDDEN".equals(type)&&"HIDDEN".equals(purpose)||"AFTERSALE".equals(type)&&Set.of("AFTERSALE_BEFORE","AFTERSALE_AFTER").contains(purpose)))throw invalid("附件资源及用途不匹配");}
     @Override public List<FileView> describe(AuthService.AuthContext context,List<String> ids){identifiers(ids);List<FileView> result=new ArrayList<>();for(String id:ids){Row r=row(id,false);readable(context,r);result.add(fileView(r));}return List.copyOf(result);}
     public Content content(AuthService.AuthContext context,String id,String variant){Row r=row(id,false);readable(context,r);
         if(Set.of("RECEIVING","CANCELLED","EXPIRED").contains(r.state()))throw new ApiException(404,"FILE_CONTENT_UNAVAILABLE","文件内容尚不可用");
         String key,media,name;switch(variant){case "original"->{key="original";media=r.media();name=r.name();}case "thumbnail"->{if(!r.thumbnail())throw new ApiException(404,"DERIVATIVE_NOT_READY","缩略图尚未生成");key="thumbnail.jpg";media="image/jpeg";name="thumbnail.jpg";}case "preview"->{if(!r.preview())throw new ApiException(404,"DERIVATIVE_NOT_READY","预览图尚未生成");key="preview.jpg";media="image/jpeg";name="preview.jpg";}default->throw invalid("图片版本无效");}
         try{Path path=store.path(id,key);if(!Files.isRegularFile(path))throw storage();return new Content(path,media,name,Files.size(path));}catch(IOException ex){throw storage();}
     }
-    private void readable(AuthService.AuthContext context,Row r){Actor a=actor(context);project(a,r.project(),r.purpose(),false);List<Map<String,Object>> links=jdbc.queryForList("SELECT resource_type,resource_id,project_id FROM file_links WHERE file_id=?",r.id());
+    private void readable(AuthService.AuthContext context,Row r){Actor a=actor(context);List<Map<String,Object>> links=jdbc.queryForList("SELECT resource_type,resource_id,project_id,purpose FROM file_links WHERE file_id=?",r.id());
+        if("AFTERSALES_REVIEWER".equals(a.role())){
+            if(links.size()!=1||!READY.contains(r.state())||!Set.of("AFTERSALE_BEFORE","AFTERSALE_AFTER").contains(r.purpose()))throw forbidden();Map<String,Object> link=links.get(0);
+            if(!"AFTERSALE".equals(link.get("resource_type"))||!r.project().equals(link.get("project_id"))||!r.purpose().equals(link.get("purpose")))throw forbidden();
+            if(jdbc.queryForObject("SELECT COUNT(*) FROM aftersales a JOIN projects p ON p.id=a.project_id WHERE a.id=? AND a.project_id=? AND p.deleted_at IS NULL AND a.deleted_at IS NULL AND EXISTS (SELECT 1 FROM aftersale_submissions s WHERE s.aftersale_id=a.id)",Integer.class,link.get("resource_id"),r.project())!=1)throw forbidden();return;
+        }
+        project(a,r.project(),r.purpose(),false);
         if(links.isEmpty()){if(!r.uploader().equals(a.id()))throw forbidden();}
         else{Map<String,Object> l=links.get(0);if(!r.project().equals(l.get("project_id"))||!READY.contains(r.state()))throw forbidden();resource((String)l.get("resource_type"),(String)l.get("resource_id"),r.project());}
     }
-    private void resource(String type,String id,String project){String table=switch(type){case "RECTIFICATION"->"rectifications";case "HIDDEN"->"hidden_records";default->throw forbidden();};if(jdbc.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE id=? AND project_id=? AND deleted_at IS NULL",Integer.class,id,project)!=1)throw new ApiException(403,"FILE_RESOURCE_UNAVAILABLE","附件所属业务不存在、已删除或不在项目内");}
+    private void resource(String type,String id,String project){String table=switch(type){case "RECTIFICATION"->"rectifications";case "HIDDEN"->"hidden_records";case "AFTERSALE"->"aftersales";default->throw forbidden();};if(jdbc.queryForObject("SELECT COUNT(*) FROM "+table+" WHERE id=? AND project_id=? AND deleted_at IS NULL",Integer.class,id,project)!=1)throw new ApiException(403,"FILE_RESOURCE_UNAVAILABLE","附件所属业务不存在、已删除或不在项目内");}
     private Actor owner(AuthService.AuthContext context,Row r,boolean write){Actor a=actor(context);if(!r.uploader().equals(a.id()))throw forbidden();project(a,r.project(),r.purpose(),write);return a;}
     private Actor actor(AuthService.AuthContext context){
         if(context==null||context.user()==null||context.identity()==null||!context.user().id().equals(context.identity().boundUserId()))throw forbidden();
         List<Map<String,Object>> users=jdbc.queryForList("SELECT role,status,permission_version FROM p0_users WHERE id=? AND deleted_at IS NULL",context.user().id());if(users.isEmpty())throw new ApiException(401,"IDENTITY_REVOKED","人员身份已失效");Map<String,Object> u=users.get(0);
         if(!"ACTIVE".equals(u.get("status"))||((Number)u.get("permission_version")).longValue()!=context.identity().permissionVersion())throw new ApiException(401,"PERMISSIONS_CHANGED","人员权限已变化，请重新登录");
-        if("AFTERSALES_REVIEWER".equals(u.get("role"))||jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities WHERE user_id=? AND provider=? AND tenant_key=? AND external_id=?",Integer.class,context.user().id(),context.identity().provider().id(),context.identity().tenant(),context.identity().externalId())!=1)throw forbidden();
+        if(jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities WHERE user_id=? AND provider=? AND tenant_key=? AND external_id=?",Integer.class,context.user().id(),context.identity().provider().id(),context.identity().tenant(),context.identity().externalId())!=1)throw forbidden();
         return new Actor(context.user().id(),(String)u.get("role"));
     }
-    private void project(Actor a,String id,String purpose,boolean write){FileStore.identifier(id);List<String> manager=jdbc.queryForList("SELECT manager_id FROM projects WHERE id=?",String.class,id);if(manager.isEmpty())throw forbidden();boolean management=Set.of("ADMIN","SUPER_ADMIN").contains(a.role()),current="PROJECT_MANAGER".equals(a.role())&&manager.get(0).equals(a.id()),member=Set.of("DESIGNER","WORKER","CUSTOMER").contains(a.role());
+    private void project(Actor a,String id,String purpose,boolean write){FileStore.identifier(id);List<String> manager=jdbc.queryForList("SELECT manager_id FROM projects WHERE id=? AND deleted_at IS NULL",String.class,id);if(manager.isEmpty())throw forbidden();boolean management=Set.of("ADMIN","SUPER_ADMIN").contains(a.role()),current="PROJECT_MANAGER".equals(a.role())&&manager.get(0).equals(a.id()),member=Set.of("DESIGNER","WORKER","CUSTOMER").contains(a.role());
         if(!management&&!current&&(!member||jdbc.queryForObject("SELECT COUNT(*) FROM project_members WHERE project_id=? AND user_id=?",Integer.class,id,a.id())==0))throw forbidden();
-        if(write&&!("RECTIFICATION_BEFORE".equals(purpose)||"RECTIFICATION_AFTER".equals(purpose)&&(management||current)||"HIDDEN".equals(purpose)&&(management||current||"WORKER".equals(a.role()))))throw forbidden();
+        if(write&&!(Set.of("RECTIFICATION_BEFORE","AFTERSALE_BEFORE").contains(purpose)||Set.of("RECTIFICATION_AFTER","AFTERSALE_AFTER").contains(purpose)&&(management||current)||"HIDDEN".equals(purpose)&&(management||current||"WORKER".equals(a.role()))))throw forbidden();
     }
     private void capacity(long bytes){Map<String,Object> c=jdbc.queryForMap("SELECT reserved_bytes,stored_bytes FROM file_capacity WHERE id=1 FOR UPDATE");long reserved=((Number)c.get("reserved_bytes")).longValue(),stored=((Number)c.get("stored_bytes")).longValue();if(bytes>10000000000L-reserved-stored)throw new ApiException(507,"FILE_LOGICAL_CAPACITY_FULL","本应用逻辑容量不足，原件不会被自动删除，请联系管理员");jdbc.update("UPDATE file_capacity SET reserved_bytes=reserved_bytes+? WHERE id=1",bytes);}
     private Row row(String id,boolean lock){FileStore.identifier(id);List<Row> rows=jdbc.query(SELECT+" WHERE f.id=?"+(lock?" FOR UPDATE":""),this::map,id);if(rows.isEmpty())throw new ApiException(404,"UPLOAD_NOT_FOUND","上传或文件不存在");return rows.get(0);}

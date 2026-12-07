@@ -1,6 +1,6 @@
 # 项目接管
 
-当前运行仍是P0本地验证版，P0真实接入整体BLOCKED；P1人员/权限、P2项目基础、P3整改/隐蔽/文件已完成本地实现、测试及隔离产物，均未部署。整改统计/未完成整改与待办交接已接通，售后及完整事项交接待P4。先读AGENTS.md、docs/plan/tasks.md及最近进度/证据，再确认git status和最新提交，不能用交接文字覆盖实际工作区。
+当前运行仍是P0本地验证版，P0真实接入整体BLOCKED；P1–P4人员/权限、项目、整改/隐蔽/文件、售后与超管已完成本地实现及统一测试，均未部署。整改/售后统计、未完成业务与待办的完整事务交接均已接通；最终JAR12项最小账号探针通过；阶段交付状态以最新P4证据和Git/发布目录为准。先读AGENTS.md、docs/plan/tasks.md及最近进度/证据，再确认git status和最新提交，不能用交接文字覆盖实际工作区。
 
 ## 历史与当前版本
 
@@ -33,19 +33,27 @@ P3已实现V5–V7文件分片/续传、微盘适配与远端回读门槛、原�
 
 前端190项、typecheck、隔离`.runtime/p3-build/web-dist-r1`（38文件）和11项Chrome交互/14图通过；20源/测及产物冻结hash一致，运行dist前/后/root读回一致。28表/24trigger真实dump恢复1项、备份22单元、Nginx16及Compose1项通过。专属测试容器/网络/卷/镜像已精确清理。具体日志/命令/有限复用边界见[P3测试](testing/2026-12-07-p3-local.md)，提交后完整包以发布目录实际清单为准。
 
+## P4最新本地证据
+
+正式源码V8/V9已整合，售后四态、三字段多图维修、SUPER/专职售后审核、最小项目投影和精确文件scope；ADMIN可提交不能审核。超管五类查询/软删、三业务typed修订、精确retain、新提交重审、不可变版本与删除留档已完成；父项目软删统一关闭目录、子业务、审核/照片/统计/待办/邀请消费等全部普通入口。项目删除快照包含原项目与业务审计，历史不能改删。见[ADR0006](adr/0006-aftersales-review-and-super-data-history.md)。
+
+2026-12-07T13:12:22Z完整全新空库CI通过**75单元/132真实MySQL与HTTP IT**，没有沿用P3的86项冒充P4；94份构建输入与当前一致，交付同一CI JAR，SHA256 `897913e76eaacd6d592782fdd96531792809fc626570128cddc9d46c5678b50d`。首轮真实附件CHECK漏扩、夹具/旧预期与r2编译失败均保留日志，r3全绿。最终同一JAR的production最小账号12项探针于21:15:01+08全部通过并清理；反向拒权及精确报告见[P4测试](testing/2026-12-07-p4-local.md)。
+
+前端250项、typecheck、最终隔离`.runtime/p4-build/web-dist-r1`45文件及Chrome七角色/业务交互13图通过；root核22源/测及45产物hash、运行dist13文件未变，并独立读修订/深色留档图。原pre-nav构建不混包。备份24单元、Guard6、最终V8真实33表/33trigger dump恢复1项通过，恢复含AFTERSALE前/后照真实关联与CHECK拒绝测试；OpenAPI59路径/83schema/567内ref无错误。完整范围和边界见[P4进度](progress/2026-12-07-p4.md)及[P4测试](testing/2026-12-07-p4-local.md)。
+
 ## 运行、迁移与保护边界
 
 API回环18180、H5回环15173、MySQL私网均保留旧P0；演示8767单独存在，public8300未启用。原运行JAR SHA256 `c715ac09daa3482d5f62b4e82c1a407d98f0bc25c42a837faa5df17e0092b829`。既有44HTTP+15入口证据继续证明当时运行版本，不能拿它们证明P1已部署。
 
 原MySQL启用binlog且trust=0，不能让普通账号盲跑V3。参照[受控升级](p1-database-upgrade.md)和[ADR0003](adr/0003-separate-database-migration.md)：受控账号`--migrate-only`，production禁自动Flyway，buildcare_runtime只含逐表权限；原MYSQL_PASSWORD供初始化/受控备份，API_MYSQL_*独立覆盖API。准备工具只写私密文件，不执行SQL或改原配置，本轮未运行真实入口。
 
-备份/恢复工具支持原P0六表、P1十表/五trigger、P2十一表/八trigger及P3二十八表/二十四trigger，只恢复唯一新库，不覆盖原库。独立NAS/正式照片恢复未验；P3文件named volume不包含在SQL备份内。严禁清卷、prune、重启共享Docker/服务器或影响其他业务；未来共享重大变更与冷启动仍需明确安排。仅本项目资源可操作。
+备份/恢复工具支持原P0六表、P1十表/五trigger、P2十一表/八trigger、P3二十八表/二十四trigger及P4三十三表/三十三trigger，只恢复唯一新库，不覆盖原库。独立NAS/正式照片恢复未验；P3文件named volume不包含在SQL备份内。严禁清卷、prune、重启共享Docker/服务器或影响其他业务；未来共享重大变更与冷启动仍需明确安排。仅本项目资源可操作。
 
-打包前源码、测试证据须已提交；以P3 r1隔离Web执行record-evidence、打包和独立verify，完整命令见[部署说明](deployment.md)。源码/产物/路径/敏感文件检查失败即停止，RECOVERED_EXISTING_ARTIFACTS不冒充历史构建时证明；禁止将P3 JAR与P2 H5混包。
+打包前源码、测试证据须已提交；以P4 r1隔离Web执行record-evidence、打包和独立verify，完整命令见[部署说明](deployment.md)。源码/产物/路径/敏感文件检查失败即停止，RECOVERED_EXISTING_ARTIFACTS不冒充历史构建时证明；禁止将P4 JAR与P3或更早H5混包。
 
 ## 远端与外部验收
 
-用户已登录Workbench并要求助手自行操作。此前读到目标Administrator RDP，控制绑定/观察超时及快捷键点击失败；最新有界库存只剩Chrome本项目GitHub页，无Workbench/RDP或原生控制面，未循环旧失败路径。无远端命令结果、未执行检查脚本、未安装服务或改ECS；这是当前工具面限制，不能推断用户未登录。不要再次索取相同授权或要求重复同一脚本。
+用户已登录Workbench并要求助手自行操作。此前读到目标Administrator RDP，控制绑定/观察超时及快捷键点击失败；最新库存能看到目标Workbench会话，但单次绑定15秒超时且kernel reset；当前无可靠原生/浏览器控制通道，没有循环同一路径。无远端命令结果、未执行检查脚本、未安装服务或改ECS；这是当前工具面限制，不能推断用户未登录。不要再次索取相同授权或要求重复同一脚本。
 
 实例47.109.102.198/i-2vch5359jxxg1mqb9as9已确认Windows，精确版本/服务未知。权威/公共/本机A均47.109.102.198，无AAAA返回；历史DNS分歧本次未复现。正常校验强制公网IP仍TLS失败，22端口拒绝，不推断其他SSH端口。本项目ED25519密钥/ACL保留，授权/指纹/SSH连接均未通过；不读取私钥或其他项目凭证，不运行Linux部署草案。
 
@@ -53,4 +61,8 @@ API回环18180、H5回环15173、MySQL私网均保留旧P0；演示8767单独存
 
 ## 继续开发
 
-P4–P6完整保留并继续实施。P4售后后端在`.runtime/p4-stage/aftersales-api`仅5项冻结文件、16项独立MySQL/HTTP IT通过，精确hash/基础hash在`.runtime/p4-stage/aftersales-files.json`；不能整树覆盖正式P3。超管V9另在该副本开发；root的真实售后文件scope/retain/Todo/统计/交接整合副本为`.runtime/p4-root/api`，尚未标正式整合完成。P5 NAS安全基础在`.runtime/p5-stage/nas-api`，32项窄测试通过，仅本地隔离夹具，不能称真实NAS。先完成P3提交验包再逐文件整合P4。微盘安全持久化前正式业务提交必须拒绝，不能以本地替身解除门槛；真实外部、P5完整安全门与P6试点全部保留。每阶段更新任务/证据、本地提交并完整打包；测试无相关变化优先复用，外部阻塞不阻断独立开发。
+P4已正式整合并完成上述统一本地验证；阶段提交和完整部署包按实际Git/发布收据核实，不重做P3，不整树覆盖源码。当前P5继续在ignored公开源码副本推进：NAS基础`.runtime/p5-stage/nas-api`32项、下载callback`.runtime/p5-stage/download-api`21项本地测试通过；V10归档对象/jobs/不可变回执/租约补偿和V11通知/09:00催办正在各自副本开发，尚未正式接线、迁移、部署或通过真实NAS/消息。整合须逐文件核manifest/baseHash，不覆盖现有SafeHTTP绝对deadline修复。
+
+P5下一步是冻结P4交付后正式接入安全NAS基础、受控下载、归档租约/CAS及三variant回执、独立worker/配置和历史读取，再推进配额清理安全门、消息/催办和稳定性。清理执行始终关闭，本地fixture回执必须nasVerified=false；真实NAS、独立备份、24h目标、跨机锁与配额释放不由本地测试替代。微盘安全持久化前正式业务提交必须拒绝，不能以本地替身解除门槛。
+
+P6真实七角色/1–2项目试点、故障复测、培训/上线决策完整保留。每阶段更新任务/证据、本地提交并完整打包；测试无相关变化优先复用，外部阻塞不停止其他独立开发。不push、不上线、不切换原P0或修改其他项目。

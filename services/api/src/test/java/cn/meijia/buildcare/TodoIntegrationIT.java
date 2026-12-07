@@ -61,13 +61,27 @@ class TodoIntegrationIT {
         assertEquals(401, assertThrows(ApiException.class, () -> todos.list(detached, "ALL", 1, 20)).status());
     }
 
-    @Test void dedicatedReviewerAndInvalidQueriesAreRejected() {
+    @Test void dedicatedReviewerSeesOnlyActualAftersaleReviewAndInvalidQueriesAreRejected() {
         var reviewer = user("AFTERSALES_REVIEWER"); var admin = user("ADMIN");
-        assertEquals(403, assertThrows(ApiException.class, () -> todos.list(reviewer, "ALL", 1, 20)).status());
+        assertEquals(0, todos.list(reviewer, "ALL", 1, 20).total());
         assertEquals(400, assertThrows(ApiException.class, () -> todos.list(admin, "ANY", 1, 20)).status());
         assertEquals(400, assertThrows(ApiException.class, () -> todos.list(admin, "ALL", 0, 20)).status());
         assertEquals(400, assertThrows(ApiException.class, () -> todos.list(admin, "ALL", 1, 101)).status());
         assertEquals(403, assertThrows(ApiException.class, () -> todos.list(null, "ALL", 1, 20)).status());
+    }
+
+    @Test void aftersaleReviewerAndAdminVisibilityIsRecheckedByCurrentRole() {
+        var manager=user("PROJECT_MANAGER");var reviewer=user("AFTERSALES_REVIEWER");var admin=user("ADMIN");
+        String project=project(manager.user().id()),record=id();
+        jdbc.update("INSERT INTO aftersales(id,project_id,title,area,description,responsible_id,initiator_id,before_file_ids) VALUES (?,?,'售后待审','一层','说明',?,?,'[]')",record,project,manager.user().id(),manager.user().id());
+        for(var actor:java.util.List.of(reviewer,admin))jdbc.update("INSERT INTO work_todos(id,project_id,resource_type,resource_id,kind,assignee_user_id) VALUES (?,?,'AFTERSALE',?,'REVIEW',?)",id(),project,record,actor.user().id());
+        assertEquals(0,todos.list(reviewer,"PENDING",1,20).total());
+        jdbc.update("INSERT INTO aftersale_submissions(id,aftersale_id,project_id,submitted_by,attempt_number,repair_cause,repair_method,repair_result,after_file_ids) VALUES (?,?,?,?,1,'原因','方法','结果','[]')",id(),record,project,manager.user().id());
+        String rectification=resource(project,manager.user().id());todo(project,rectification,reviewer.user().id(),"REVIEW");
+        assertEquals(1,todos.list(reviewer,"PENDING",1,20).total());assertEquals("AFTERSALE",todos.list(reviewer,"PENDING",1,20).items().get(0).resourceType());assertEquals(0,todos.list(admin,"PENDING",1,20).total());
+        jdbc.update("UPDATE p0_users SET role='ADMIN' WHERE id=?",reviewer.user().id());assertEquals(401,assertThrows(ApiException.class,()->todos.list(reviewer,"ALL",1,20)).status());
+        var fresh=context(reviewer.user().id(),reviewer.identity().externalId(),"AFTERSALES_REVIEWER");assertEquals(1,todos.list(fresh,"ALL",1,20).total());assertEquals("RECTIFICATION",todos.list(fresh,"ALL",1,20).items().get(0).resourceType());
+        jdbc.update("UPDATE projects SET deleted_at=CURRENT_TIMESTAMP(6) WHERE id=?",project);assertEquals(0,todos.list(fresh,"ALL",1,20).total());
     }
 
     private AuthService.AuthContext user(String role) {

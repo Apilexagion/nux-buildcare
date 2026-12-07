@@ -38,8 +38,8 @@ public class PersonnelService {
     private static final Gson JSON = new Gson();
     private static final String COLUMNS = "u.id,u.display_name,u.phone,u.role,u.status,u.preferred_provider,u.version,u.created_at,u.updated_at,"
             + "(SELECT GROUP_CONCAT(DISTINCT i.provider ORDER BY i.provider) FROM p0_user_identities i WHERE i.user_id=u.id) AS providers,"
-            + "(SELECT COUNT(*) FROM projects p WHERE p.manager_id=u.id) AS managed_projects,"
-            + "(SELECT COUNT(*) FROM project_members m WHERE m.user_id=u.id) AS member_projects";
+            + "(SELECT COUNT(*) FROM projects p WHERE p.manager_id=u.id AND p.deleted_at IS NULL) AS managed_projects,"
+            + "(SELECT COUNT(*) FROM project_members m JOIN projects p ON p.id=m.project_id WHERE m.user_id=u.id AND p.deleted_at IS NULL) AS member_projects";
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final P0Settings settings;

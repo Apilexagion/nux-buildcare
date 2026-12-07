@@ -24,6 +24,11 @@ GRANT SELECT,INSERT ON nux_buildcare.rectification_submissions TO 'buildcare_run
 GRANT SELECT,INSERT ON nux_buildcare.rectification_reviews TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT,UPDATE ON nux_buildcare.hidden_records TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT ON nux_buildcare.hidden_record_versions TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT,UPDATE ON nux_buildcare.aftersales TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.aftersale_submissions TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.aftersale_reviews TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.super_data_revisions TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.super_deleted_records TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT ON nux_buildcare.business_command_keys TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT ON nux_buildcare.business_audit_events TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT ON nux_buildcare.business_events TO 'buildcare_runtime'@'%';

@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: 工程整改接入验证、人员项目及整改隐蔽接口
-  version: 0.4.0
+  title: 工程整改接入验证、人员项目、整改隐蔽及售后超管接口
+  version: 0.5.0
   description: >-
-    P1人员、P2项目及P3整改隐蔽为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
+    P1人员、P2项目、P3整改隐蔽及P4售后/超管数据为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
     微盘/NAS、固定出口、真机和冷启动已通过。overall 固定为 BLOCKED，自动清理固定关闭。
 servers:
   - url: /api/v1
@@ -539,7 +539,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectTransfer'
-      description: 同事务交接项目、访问授权、所有未核销整改（包括REVIEW）及待办；保留已核销责任人和全部历史操作者。永久撤销旧经理签发的本项目未消费邀请。审计清单包含整改ID和待办移交ID；售后仍pending，businessItemsIntegrated=false。
+      description: 同事务交接唯一经理、访问授权、所有未核销整改和售后（均包括REVIEW）及待办，保留已核销责任人与全部历史操作者。永久撤销旧经理签发的本项目待用邀请。审计保留两类未完事项及待办移交ID，businessItemsIntegrated=true；通知仅进入Outbox，不冒称平台已发送。
   /projects/{id}/members:
     parameters:
     - $ref: '#/components/parameters/Identifier'
@@ -1213,7 +1213,7 @@ paths:
     parameters:
     - $ref: '#/components/parameters/Identifier'
     get:
-      summary: 读取真实项目整改/隐蔽统计
+      summary: 读取真实项目整改/隐蔽/售后统计
       security:
       - sessionCookie: []
       responses:
@@ -1235,7 +1235,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/Unavailable'
-      description: open含REVIEW，hidden.photos按未软删照片记录张数。售后尚未实现只返回available=false，不用假零。
+      description: 整改与售后open均含REVIEW；售后pending仅PENDING/REWORK；hidden.photos按未软删照片记录张数。均排除已删项目/业务，售后available=true表示本地模块已实现，不等于真实微盘或部署验收。
   /projects/{projectId}/business-audit-events:
     parameters:
     - name: projectId
@@ -1274,8 +1274,8 @@ paths:
 
   /todos:
     get:
-      summary: 读取本人当前有效的整改待办
-      description: P3仅RECTIFICATION。每请求重查真实绑定、停用、权限版本、当前角色；PM仅当前负责项目的WORK，管理角色只读本人待办；售后审核员403并要求专属入口。软删或无对应业务的记录不显示，COUNT与items共用谓词。PENDING表示业务待办，不代表外部通知已发送。
+      summary: 读取本人当前有效的整改或售后待办
+      description: 每次重查真实绑定、停用、权限版本与角色。只返回本人：PM仅当前负责项目WORK；ADMIN无售后REVIEW；专职售后审核员仅有维修提交的AFTERSALE REVIEW；超管可读本人两类。普通参建角色无工作/审核项。软删项目/业务不显示，COUNT/items同谓词。PENDING不代表通知已发送。
       security:
       - sessionCookie: []
       parameters:
@@ -1317,7 +1317,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '503':
           $ref: '#/components/responses/Unavailable'
-
   /projects/{projectId}/file-uploads:
     parameters:
     - name: projectId
@@ -1551,11 +1550,10 @@ paths:
           $ref: '#/components/responses/Unavailable'
   /files/{id}/content:
     parameters:
-    - *id001
+    - $ref: '#/components/parameters/Identifier'
     get:
       summary: 鉴权读取原图、缩略图或预览图
-      description: URL均为本应用内部鉴权路径，不公开微盘ID或直链。未关联文件仅上传者且仍有项目权限可读；已关联文件按当前项目和实际业务资源（含软删状态）鉴权，售后审核员不能读取P3项目图片。original返回声明且实际校验的图片类型，衍生图返回JPEG。缩略/预览未就绪返回404
-        DERIVATIVE_NOT_READY。
+      description: URL为内部鉴权路径，不公开微盘ID或直链。未关联仅上传者且仍有项目权限可读；关联后按当前项目和真实资源/软删状态鉴权。专职售后审核员只能读取至少有维修提交的售后已关联BEFORE/AFTER附件，不能读未关联文件、整改、隐蔽或已删项目/业务文件。original返回声明且实际校验的图片类型；衍生图JPEG，未就绪404。
       security:
       - sessionCookie: []
       parameters:
@@ -1601,6 +1599,653 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /projects/{projectId}/aftersales:
+    parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 读取本项目真实售后记录
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersalePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: 管理角色全项目；当前经理仅本人负责项目；设计师/工人/客户仅成员项目。pending=PENDING或REWORK；review=REVIEW；closed=CLOSED。专职售后审核员不走项目接口。
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: filter
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - pending
+          - review
+          - closed
+          default: all
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+    post:
+      summary: 发起售后报修
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersaleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AftersaleCreate'
+      description: 项目有权的参建角色可发起；责任人由服务端设为唯一当前经理，初始PENDING。照片必须本人同项目AFTERSALE_BEFORE且已微盘校验，不接收任意URL。
+  /aftersales/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 读取售后详情及完整维修审核历史
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersaleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /aftersales/{id}/submissions:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: 管理角色或当前经理提交三项维修结果
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersaleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AftersaleSubmissionInput'
+      description: 只从PENDING/REWORK进入REVIEW，cause/method/result三项必填；追加不可变历史，expectedVersion冲突返回409，原幂等键重放相同内容。AFTERSALE_AFTER附件1至20张。
+  /aftersales/{id}/reviews:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: 超管或专职售后审核员审核最新维修提交
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersaleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AftersaleReviewInput'
+      description: 普通ADMIN及项目经理无售后审核权。只能审核latestSubmissionId且状态REVIEW；APPROVE到CLOSED，REJECT到REWORK且note必填。专职审核员响应始终裁剪为审核中心白名单，即使幂等重放也不继承此前高权缓存。
+  /aftersale-review-center:
+    get:
+      summary: 超管或专职审核员读取独立售后审核中心
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersalePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: 只含至少有一次真实维修提交的记录；all包括已提交后驳回的REWORK，review为REVIEW，done为CLOSED。不展示未提交PENDING、项目联系人或跨入项目目录能力。
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: filter
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - review
+          - done
+          default: all
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /aftersale-review-center/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 读取专属审核投影与已提交售后证据
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AftersaleDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: SUPER_ADMIN/AFTERSALES_REVIEWER；至少存在一次维修提交，否则404。project仅id/code/name，不授予项目或其他附件权限。
+  /admin/data:
+    get:
+      summary: 超管按类型检索未删除数据
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDataPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: 仅SUPER_ADMIN。kind指定五类之一，q按该类名称/标题/说明搜索；不返回已删数据及已删项目的子记录。项目和人员编辑继续复用原接口。
+      parameters:
+      - name: kind
+        in: query
+        required: true
+        schema:
+          $ref: '#/components/schemas/SuperDataKind'
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /admin/data/{kind}/{id}:
+    parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SuperDataKind'
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 超管读取数据及证据快照
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDataView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    delete:
+      summary: 超管二次确认后逻辑删除并留档
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDeleteResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuperDeleteInput'
+      description: DELETE使用JSON请求体，必须当前版本、confirm=true、1至500字原因和幂等键。人员沿用禁止自身/在任经理/最后有效企微超管守卫；不覆盖历史、不物理删文件、不启用NAS清理。
+  /admin/data/{kind}/{id}/revisions:
+    parameters:
+    - name: kind
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/SuperDataKind'
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 超管读取原记录不可变修订历史
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperRevisionPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      parameters:
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /admin/data/rectification/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: 超管更正整改并保留证据历史
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDataView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuperRectificationEdit'
+      description: 二次确认/原因/版本/幂等缺一不可。空附件数组无效，省略/null表示保留。已有附件须属于本业务证据；新附件仍须本人上传并微盘校验。整改/售后已有完成证据发生更改时追加新提交并回REVIEW，旧审核不覆盖；没有维修/完成提交时不得伪造提交。隐蔽更正追加版本历史。
+  /admin/data/aftersale/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: 超管更正售后并保留证据历史
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDataView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuperAftersaleEdit'
+      description: 二次确认/原因/版本/幂等缺一不可。空附件数组无效，省略/null表示保留。已有附件须属于本业务证据；新附件仍须本人上传并微盘校验。整改/售后已有完成证据发生更改时追加新提交并回REVIEW，旧审核不覆盖；没有维修/完成提交时不得伪造提交。隐蔽更正追加版本历史。
+  /admin/data/hidden/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    patch:
+      summary: 超管更正隐蔽并保留证据历史
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDataView'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuperHiddenEdit'
+      description: 二次确认/原因/版本/幂等缺一不可。空附件数组无效，省略/null表示保留。已有附件须属于本业务证据；新附件仍须本人上传并微盘校验。整改/售后已有完成证据发生更改时追加新提交并回REVIEW，旧审核不覆盖；没有维修/完成提交时不得伪造提交。隐蔽更正追加版本历史。
+  /admin/deleted-records:
+    get:
+      summary: 超管读取逻辑删除留档列表
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDeletedPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      parameters:
+      - name: kind
+        in: query
+        schema:
+          $ref: '#/components/schemas/SuperDataKind'
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100000
+          default: 1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+  /admin/deleted-records/{id}:
+    parameters:
+    - name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 超管读取删除时不可变快照和影响清单
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 按当前真实角色、项目范围和记录状态返回；本地实现不等于部署或真实平台验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SuperDeletedRecord'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/Unavailable'
 components:
@@ -1925,6 +2570,7 @@ components:
       - viewContacts
       - canCreateRectification
       - canUploadHidden
+      - canCreateAftersale
       properties:
         editBase:
           type: boolean
@@ -1939,6 +2585,8 @@ components:
         canCreateRectification:
           type: boolean
         canUploadHidden:
+          type: boolean
+        canCreateAftersale:
           type: boolean
     ProjectSummary:
       type: object
@@ -2037,19 +2685,19 @@ components:
             properties:
               businessItemsIntegrated:
                 type: boolean
-                const: false
+                const: true
               pendingModules:
                 type: array
                 items:
                   type: string
-                  enum:
-                  - aftersales
+                maxItems: 0
               integratedModules:
                 type: array
                 items:
                   type: string
                   enum:
                   - rectifications
+                  - aftersales
                   - todos
     NewProject:
       type: object
@@ -3003,12 +3651,32 @@ components:
               minimum: 0
         aftersales:
           type: object
-          required:
-          - available
           properties:
             available:
               type: boolean
-              const: false
+              const: true
+            total:
+              type: integer
+              minimum: 0
+            pending:
+              type: integer
+              minimum: 0
+            open:
+              type: integer
+              minimum: 0
+            review:
+              type: integer
+              minimum: 0
+            closed:
+              type: integer
+              minimum: 0
+          required:
+          - available
+          - total
+          - pending
+          - open
+          - review
+          - closed
     BusinessAuditEvent:
       type: object
       required:
@@ -3100,7 +3768,9 @@ components:
           type: string
         resourceType:
           type: string
-          const: RECTIFICATION
+          enum:
+          - RECTIFICATION
+          - AFTERSALE
         resourceId:
           type: string
           format: uuid
@@ -3170,6 +3840,8 @@ components:
       - RECTIFICATION_BEFORE
       - RECTIFICATION_AFTER
       - HIDDEN
+      - AFTERSALE_BEFORE
+      - AFTERSALE_AFTER
     FileUploadCreate:
       type: object
       required:
@@ -3273,3 +3945,845 @@ components:
           - type: string
           - type: 'null'
           description: 安全错误码，可省略；不含凭证、路径或远端URL。
+    AftersaleCreate:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+          minLength: 1
+        area:
+          type: string
+          maxLength: 100
+          minLength: 1
+        description:
+          type: string
+          maxLength: 1000
+          minLength: 1
+        beforeFileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+      required:
+      - title
+      - area
+      - description
+      - beforeFileIds
+      - idempotencyKey
+    AftersaleSubmissionInput:
+      type: object
+      properties:
+        cause:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        method:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        result:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        afterFileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        expectedVersion:
+          type: integer
+          minimum: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+      required:
+      - cause
+      - method
+      - result
+      - afterFileIds
+      - expectedVersion
+      - idempotencyKey
+    AftersaleReviewInput:
+      type: object
+      required:
+      - submissionId
+      - decision
+      - expectedVersion
+      - idempotencyKey
+      properties:
+        submissionId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+        expectedVersion:
+          type: integer
+          minimum: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+    AftersaleSummary:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        projectCode:
+          anyOf:
+          - type: string
+          - type: 'null'
+        title:
+          type: string
+          maxLength: 100
+        area:
+          type: string
+          maxLength: 100
+        description:
+          type: string
+          maxLength: 1000
+        status:
+          type: string
+          enum:
+          - PENDING
+          - REVIEW
+          - REWORK
+          - CLOSED
+        responsibleId:
+          type: string
+          format: uuid
+        initiatorId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        latestSubmissionId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        beforePhotoCount:
+          type: integer
+          minimum: 1
+        afterPhotoCount:
+          type: integer
+          minimum: 0
+        capabilities:
+          type: object
+          properties:
+            canSubmit:
+              type: boolean
+            canReview:
+              type: boolean
+          required:
+          - canSubmit
+          - canReview
+      required:
+      - id
+      - projectId
+      - title
+      - area
+      - description
+      - status
+      - version
+      - createdAt
+      - updatedAt
+      - beforePhotoCount
+      - afterPhotoCount
+      - capabilities
+      description: 项目列表补projectName/projectCode；普通项目详情/列表含responsibleId和initiatorId。审核中心省略这两字段及联系人/成员/电话，canSubmit=false。可空字段依NON_NULL约定可省略。afterPhotoCount累计所有维修提交照片。
+    AftersaleSubmission:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        attemptNumber:
+          type: integer
+          minimum: 1
+        cause:
+          type: string
+          maxLength: 2000
+        method:
+          type: string
+          maxLength: 2000
+        result:
+          type: string
+          maxLength: 2000
+        submittedBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        afterFiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessFile'
+          minItems: 1
+          maxItems: 20
+      required:
+      - id
+      - attemptNumber
+      - cause
+      - method
+      - result
+      - submittedBy
+      - createdAt
+      - afterFiles
+    AftersaleReview:
+      type: object
+      required:
+      - id
+      - submissionId
+      - reviewerId
+      - decision
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        submissionId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+      description: 可空字段遵守全局NON_NULL约定：为空时响应可省略，客户端按缺省处理。
+    AftersaleDetail:
+      allOf:
+      - $ref: '#/components/schemas/AftersaleSummary'
+      - type: object
+        properties:
+          beforeFiles:
+            type: array
+            items:
+              $ref: '#/components/schemas/BusinessFile'
+            minItems: 1
+            maxItems: 20
+          submissions:
+            type: array
+            items:
+              $ref: '#/components/schemas/AftersaleSubmission'
+          reviews:
+            type: array
+            items:
+              $ref: '#/components/schemas/AftersaleReview'
+          project:
+            type: object
+            properties:
+              id:
+                type: string
+                format: uuid
+              code:
+                anyOf:
+                - type: string
+                - type: 'null'
+              name:
+                type: string
+            required:
+            - id
+            - name
+        required:
+        - beforeFiles
+        - submissions
+        - reviews
+      description: 维修提交及审核按历史追加，不覆盖旧记录；审核中心项目投影仅id/code/name。专职审核员仅能看至少有一次真实维修提交的记录及其已关联售后附件。
+    AftersalePage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AftersaleSummary'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+    SuperDataKind:
+      type: string
+      enum:
+      - project
+      - person
+      - rectification
+      - aftersale
+      - hidden
+    SuperRawRecord:
+      type: object
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+          format: uuid
+        project_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 1
+        created_at:
+          type: string
+        updated_at:
+          type: string
+        deleted_at:
+          anyOf:
+          - type: string
+          - type: 'null'
+      required:
+      - id
+      description: 仅超管返回的实际SQL行，键保留snake_case，JSON列解析为JSON对象/数组，时间为SQL字符串。按kind返回projects/p0_users安全字段/rectifications/aftersales/hidden_records列。person显式排除external_id、token、Secret、邀请核验码；不表示普通项目API联系人裁剪失效。
+    SuperSnapshot:
+      type: object
+      properties:
+        record:
+          $ref: '#/components/schemas/SuperRawRecord'
+        submissions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        reviews:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        versions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        superRevisions:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        memberProjectIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        boundProviders:
+          type: array
+          items:
+            type: string
+            enum:
+            - wecom
+            - wechat
+        memberIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        rectificationRecords:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        aftersaleRecords:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        hiddenRecords:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+      required:
+      - record
+      description: 按类型附带证据历史：整改/售后为submissions、reviews、superRevisions；隐蔽为versions、superRevisions；人员为memberProjectIds/boundProviders；项目为memberIds及三个*Records递归快照。不携带文件原始字节或平台秘密。
+    SuperDataView:
+      type: object
+      properties:
+        kind:
+          $ref: '#/components/schemas/SuperDataKind'
+        id:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        record:
+          $ref: '#/components/schemas/SuperSnapshot'
+        existingEditPath:
+          type: string
+        existingCreatePath:
+          type: string
+      required:
+      - kind
+      - id
+      - version
+      - record
+      description: record内再包含record原始行；project/person只复用既有创建/编辑接口，路径由existingEditPath/existingCreatePath返回。
+    SuperDataPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuperRawRecord'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+    SuperRectificationEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+        area:
+          type: string
+          maxLength: 100
+          minLength: 1
+        requirement:
+          type: string
+          maxLength: 500
+          minLength: 1
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        beforeFileIds:
+          anyOf:
+          - type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 20
+            uniqueItems: true
+          - type: 'null'
+        afterFileIds:
+          anyOf:
+          - type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 20
+            uniqueItems: true
+          - type: 'null'
+        expectedVersion:
+          type: integer
+          minimum: 1
+        confirm:
+          type: boolean
+          const: true
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+      required:
+      - title
+      - area
+      - requirement
+      - expectedVersion
+      - confirm
+      - reason
+      - idempotencyKey
+    SuperAftersaleEdit:
+      type: object
+      properties:
+        title:
+          type: string
+          maxLength: 100
+          minLength: 1
+        area:
+          type: string
+          maxLength: 100
+          minLength: 1
+        description:
+          type: string
+          maxLength: 1000
+          minLength: 1
+        cause:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+        method:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+        result:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            minLength: 1
+          - type: 'null'
+        beforeFileIds:
+          anyOf:
+          - type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 20
+            uniqueItems: true
+          - type: 'null'
+        afterFileIds:
+          anyOf:
+          - type: array
+            items:
+              type: string
+              format: uuid
+            minItems: 1
+            maxItems: 20
+            uniqueItems: true
+          - type: 'null'
+        expectedVersion:
+          type: integer
+          minimum: 1
+        confirm:
+          type: boolean
+          const: true
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+      required:
+      - title
+      - area
+      - description
+      - expectedVersion
+      - confirm
+      - reason
+      - idempotencyKey
+    SuperHiddenEdit:
+      type: object
+      properties:
+        area:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        description:
+          type: string
+          maxLength: 500
+          minLength: 1
+        fileId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        expectedVersion:
+          type: integer
+          minimum: 1
+        confirm:
+          type: boolean
+          const: true
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+      required:
+      - description
+      - expectedVersion
+      - confirm
+      - reason
+      - idempotencyKey
+    SuperDeleteInput:
+      type: object
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+        confirm:
+          type: boolean
+          const: true
+        reason:
+          type: string
+          maxLength: 500
+          minLength: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+      required:
+      - expectedVersion
+      - confirm
+      - reason
+      - idempotencyKey
+    SuperDeleteResult:
+      type: object
+      properties:
+        archiveId:
+          type: string
+          format: uuid
+        kind:
+          $ref: '#/components/schemas/SuperDataKind'
+        id:
+          type: string
+          format: uuid
+        deleted:
+          type: boolean
+          const: true
+        effects:
+          type: object
+          properties:
+            completedTodos:
+              type: integer
+              minimum: 0
+            canceledPendingOutbox:
+              type: integer
+              minimum: 0
+            uncertainOutboxNotRecalled:
+              type: integer
+              minimum: 0
+            revokedProjectInvites:
+              type: integer
+              minimum: 0
+          required:
+          - completedTodos
+          - canceledPendingOutbox
+          - uncertainOutboxNotRecalled
+          - revokedProjectInvites
+      required:
+      - archiveId
+      - kind
+      - id
+      - deleted
+      - effects
+      description: 逻辑留档，关闭相关待办/撤销尚未发送的outbox与项目邀请；SENDING/UNKNOWN仅计数，不冒称已召回。无恢复、物理擦除、NAS已验证或清理执行接口。
+    SuperRevision:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        resource_kind:
+          $ref: '#/components/schemas/SuperDataKind'
+        resource_id:
+          type: string
+          format: uuid
+        project_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        actor_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+        request_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+        previous_version:
+          type: integer
+          minimum: 1
+        resulting_version:
+          type: integer
+          minimum: 1
+        before_snapshot:
+          $ref: '#/components/schemas/SuperSnapshot'
+        after_snapshot:
+          $ref: '#/components/schemas/SuperSnapshot'
+        created_at:
+          type: string
+      required:
+      - id
+      - resource_kind
+      - resource_id
+      - actor_id
+      - reason
+      - previous_version
+      - resulting_version
+      - before_snapshot
+      - after_snapshot
+      - created_at
+    SuperRevisionPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuperRevision'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+    SuperDeletedRecord:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        resource_kind:
+          $ref: '#/components/schemas/SuperDataKind'
+        resource_id:
+          type: string
+          format: uuid
+        project_id:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        actor_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          maxLength: 500
+        request_id:
+          anyOf:
+          - type: string
+            maxLength: 36
+          - type: 'null'
+        record_version:
+          type: integer
+          minimum: 1
+        snapshot:
+          $ref: '#/components/schemas/SuperSnapshot'
+        effects:
+          type: object
+          properties:
+            completedTodos:
+              type: integer
+              minimum: 0
+            canceledPendingOutbox:
+              type: integer
+              minimum: 0
+            uncertainOutboxNotRecalled:
+              type: integer
+              minimum: 0
+            revokedProjectInvites:
+              type: integer
+              minimum: 0
+          required:
+          - completedTodos
+          - canceledPendingOutbox
+          - uncertainOutboxNotRecalled
+          - revokedProjectInvites
+        created_at:
+          type: string
+      required:
+      - id
+      - resource_kind
+      - resource_id
+      - actor_id
+      - reason
+      - record_version
+      - effects
+      - created_at
+      description: 列表不含snapshot；按留档id读取详情时返回snapshot。均只超管可读，字段保持SQL snake_case，时间不是业务DTO的Instant格式。
+    SuperDeletedPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/SuperDeletedRecord'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+      required:
+      - items
+      - total
+      - page
+      - pageSize

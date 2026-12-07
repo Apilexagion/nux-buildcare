@@ -5,6 +5,7 @@ import ErrorNotice from '../components/ErrorNotice.vue'
 import { ApiError, asApiError, getSession } from '../lib/api'
 import type { Session } from '../lib/api'
 import { directoryAllowed } from '../lib/projects'
+import { aftersaleReviewAllowed } from '../lib/aftersales'
 
 const session = ref<Session | null>(null)
 const loading = ref(false)
@@ -33,7 +34,7 @@ onMounted(load)
       <div class="notice"><p>{{ session.bound ? '业务功能按角色与项目授权开放，访问时会重新确认权限。' : '完成内部人员绑定后，系统才能确认业务角色与授权项目。' }}</p></div>
       <RouterLink v-if="session.bound && ['ADMIN', 'SUPER_ADMIN'].includes(session.role || '')" class="text-link" to="/admin/users">进入人员管理</RouterLink>
       <div v-if="directoryAllowed(session)" class="personnel-actions"><van-button type="primary" to="/projects">进入项目目录</van-button></div>
-      <div class="stack-actions"><van-button v-if="!session.bound" type="primary" block to="/bind">输入邀请信息</van-button><van-button block plain @click="load">刷新身份状态</van-button></div>
+      <div v-if="aftersaleReviewAllowed(session)" class="personnel-actions"><van-button type="primary" to="/aftersale-review-center">进入独立售后审核中心</van-button></div><div class="stack-actions"><van-button v-if="!session.bound" type="primary" block to="/bind">输入邀请信息</van-button><van-button block plain @click="load">刷新身份状态</van-button></div>
     </template>
   </section>
 </template>

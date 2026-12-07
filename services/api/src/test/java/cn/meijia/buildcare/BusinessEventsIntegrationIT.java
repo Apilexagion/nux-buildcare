@@ -24,7 +24,7 @@ class BusinessEventsIntegrationIT {
     @DynamicPropertySource static void database(DynamicPropertyRegistry registry) { P0IntegrationIT.database(registry); }
 
     @Test void businessRollbackAlsoRollsBackEventsTodoAndOutbox() {
-        String manager = user("PROJECT_MANAGER", "wecom"), resource = id(), project = id();
+        String manager = user("PROJECT_MANAGER", "wecom"), resource = id(), project = project(manager);
         assertThrows(IllegalStateException.class, () -> transactions.executeWithoutResult(tx -> {
             lock(); events.publish("CREATED", project, "RECTIFICATION", resource, manager, manager, manager);
             throw new IllegalStateException("fixture rollback");
@@ -37,7 +37,7 @@ class BusinessEventsIntegrationIT {
 
     @Test void lifecycleProducesCurrentWorkReviewTodosAndImmutableHistoryWithoutSending() {
         String manager = user("PROJECT_MANAGER", "wecom"), admin = user("ADMIN", "wecom"), superAdmin = user("SUPER_ADMIN", "wecom"), reporter = user("CUSTOMER", "wechat");
-        String project = id(), resource = id();
+        String project = project(manager), resource = id();
         publish("CREATED", project, resource, reporter, manager, reporter);
         assertEquals(1, pending(resource, manager, "WORK"));
         String first = jdbc.queryForObject("SELECT id FROM business_events WHERE resource_id=?", String.class, resource);
@@ -61,7 +61,7 @@ class BusinessEventsIntegrationIT {
 
     @Test void managerTransferBackReopensCorrectTodoWithoutChangingOldEventActors() {
         String first = user("PROJECT_MANAGER", "wecom"), second = user("PROJECT_MANAGER", "wecom"), admin = user("ADMIN", "wecom");
-        String project = id(), resource = id(); publish("CREATED", project, resource, admin, first, admin);
+        String project = project(first), resource = id(); publish("CREATED", project, resource, admin, first, admin);
         Map<String, Object> there = transactions.execute(tx -> { lock(); return events.transfer(project, first, second, admin, "fixture forward"); });
         assertEquals(1, there.get("todoCount")); assertEquals(0, pending(resource, first, "WORK")); assertEquals(1, pending(resource, second, "WORK"));
         Map<String, Object> back = transactions.execute(tx -> { lock(); return events.transfer(project, second, first, admin, "fixture back"); });
@@ -73,9 +73,16 @@ class BusinessEventsIntegrationIT {
     }
 
     @Test void hiddenUploadRecordsHistoryButCreatesNoConstructionTodo() {
-        String manager = user("PROJECT_MANAGER", "wecom"), worker = user("WORKER", "wecom"), project = id(), resource = id();
+        String manager = user("PROJECT_MANAGER", "wecom"), worker = user("WORKER", "wecom"), project = project(manager), resource = id();
         transactions.executeWithoutResult(tx -> { lock(); events.publish("CREATED", project, "HIDDEN", resource, worker, manager, worker); });
         assertEquals(1, count("business_events", "resource_id", resource)); assertEquals(0, count("work_todos", "resource_id", resource));
+    }
+    @Test void deletedProjectCannotCreateEventsOrReopenTransferTodos() {
+        String manager=user("PROJECT_MANAGER","wecom"),next=user("PROJECT_MANAGER","wecom"),project=project(manager),resource=id();
+        jdbc.update("UPDATE projects SET deleted_at=CURRENT_TIMESTAMP(6) WHERE id=?",project);
+        assertEquals(404,assertThrows(ApiException.class,()->publish("CREATED",project,resource,manager,manager,manager)).status());
+        assertEquals(404,assertThrows(ApiException.class,()->transactions.execute(tx->{lock();return events.transfer(project,manager,next,manager,"deleted fixture");})).status());
+        assertEquals(0,count("business_events","resource_id",resource));assertEquals(0,count("work_todos","resource_id",resource));
     }
     private void publish(String type, String project, String resource, String actor, String manager, String initiator) {
         transactions.executeWithoutResult(tx -> { lock(); events.publish(type, project, "RECTIFICATION", resource, actor, manager, initiator); });
@@ -89,6 +96,7 @@ class BusinessEventsIntegrationIT {
         return jdbc.queryForObject("SELECT COUNT(*) FROM work_todos WHERE resource_id=? AND assignee_user_id=? AND kind=? AND status='PENDING'", Integer.class, resource, user, kind);
     }
     private int count(String table, String key, String id) { return jdbc.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE " + key + "=?", Integer.class, id); }
+    private String project(String manager) {String id=id();jdbc.update("INSERT INTO projects(id,name,manager_id) VALUES (?,'事件隔离项目',?)",id,manager);return id;}
     private void lock() { jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE", Integer.class); }
     private static String id() { return UUID.randomUUID().toString(); }
 }

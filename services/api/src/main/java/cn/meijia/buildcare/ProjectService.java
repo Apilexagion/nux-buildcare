@@ -38,7 +38,8 @@ public class ProjectService {
     public record ExternalInput(String displayName, String phone, String role, String preferredProvider,
             Long expectedVersion, Integer expiresInMinutes) {}
     public record Capabilities(boolean editBase, boolean changeStatus, boolean transferManager,
-            boolean manageMembers, boolean viewContacts, boolean canCreateRectification, boolean canUploadHidden) {}
+            boolean manageMembers, boolean viewContacts, boolean canCreateRectification, boolean canUploadHidden,
+            boolean canCreateAftersale) {}
     public record Candidate(String id, String displayName, String role, boolean bound) {}
     public record Member(String id, String displayName, String role, String status, boolean bound,
             List<String> boundProviders, String preferredProvider, boolean currentManager) {}
@@ -71,7 +72,7 @@ public class ProjectService {
     public PersonnelService.Page<Map<String, Object>> list(AuthService.AuthContext context, String q, String status, int page, int pageSize) {
         IdentityStore.User actor = bound(context); pagination(page, pageSize);
         List<Object> args = new ArrayList<>();
-        String where = " WHERE 1=1";
+        String where = " WHERE p.deleted_at IS NULL";
         if (!management(actor)) {
             if ("PROJECT_MANAGER".equals(actor.role())) where += " AND p.manager_id=?";
             else if (MEMBER_ROLES.contains(actor.role())) where += " AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=?)";
@@ -157,10 +158,12 @@ public class ProjectService {
             manifest.put("managerId", changed.managerId()); manifest.put("reason", reason);
             List<String> rectificationIds = jdbc.queryForList("SELECT id FROM rectifications WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' ORDER BY id FOR UPDATE", String.class, id);
             int moved = jdbc.update("UPDATE rectifications SET responsible_id=?,updated_at=? WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED'", input.managerId(), Timestamp.from(clock.instant()), id);
+            List<String> aftersaleIds = jdbc.queryForList("SELECT id FROM aftersales WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' ORDER BY id FOR UPDATE", String.class, id);
+            int aftersaleMoved = jdbc.update("UPDATE aftersales SET responsible_id=?,updated_at=? WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED'", input.managerId(), Timestamp.from(clock.instant()), id);
             Map<String, Object> todos = businessEvents.transfer(id, target.managerId(), input.managerId(), actor.id(), reason);
-            manifest.put("scope", "PROJECT_ACCESS_RECTIFICATIONS_AND_TODOS"); manifest.put("businessItemsIntegrated", false);
+            manifest.put("scope", "PROJECT_ACCESS_RECTIFICATIONS_AFTERSALES_AND_TODOS"); manifest.put("businessItemsIntegrated", true);
             manifest.put("rectificationIds", rectificationIds); manifest.put("rectificationCount", moved); manifest.put("todoTransfer", todos);
-            manifest.put("pendingModules", List.of("aftersales"));
+            manifest.put("aftersaleIds", aftersaleIds); manifest.put("aftersaleCount", aftersaleMoved); manifest.put("pendingModules", List.of());
             manifest.put("revokedProjectInvites", revoked);
             audit(id, actor.id(), "PROJECT_MANAGER_TRANSFERRED", Map.of("managerId", target.managerId()), manifest, requestId);
             return detail(changed, actor);
@@ -262,8 +265,8 @@ public class ProjectService {
 
     public PersonnelService.Page<AuditEvent> auditEvents(AuthService.AuthContext context, String projectId, int page, int pageSize) {
         IdentityStore.User actor = bound(context); requireManagement(actor); pagination(page, pageSize);
-        List<Object> args = new ArrayList<>(); String where = "";
-        if (projectId != null) { identifier(projectId); where = " WHERE project_id=?"; args.add(projectId); }
+        List<Object> args = new ArrayList<>(); String where = " WHERE EXISTS (SELECT 1 FROM projects p WHERE p.id=project_audit_events.project_id AND p.deleted_at IS NULL)";
+        if (projectId != null) { find(projectId, false); where += " AND project_id=?"; args.add(projectId); }
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM project_audit_events" + where, Long.class, args.toArray());
         args.add(pageSize); args.add((page - 1) * pageSize);
         List<AuditEvent> events = jdbc.query("SELECT * FROM project_audit_events" + where + " ORDER BY id DESC LIMIT ? OFFSET ?", (rs, n) -> new AuditEvent(rs.getLong("id"), rs.getString("project_id"), rs.getString("action"), rs.getString("actor_user_id"), rs.getString("request_id"), JSON.fromJson(rs.getString("before_snapshot"), Map.class), JSON.fromJson(rs.getString("after_snapshot"), Map.class), rs.getTimestamp("created_at").toInstant()), args.toArray());
@@ -272,7 +275,7 @@ public class ProjectService {
 
     private PersonnelService.IssuedInvite issueLocked(IdentityStore.User actor, Row project, String userId, String source, Integer expiry, String requestId) {
         Member target = invitationTarget(project, userId, true); String provider = provider(source);
-        List<String> projectGrants = jdbc.queryForList("SELECT project_id FROM project_members WHERE user_id=? UNION SELECT id FROM projects WHERE manager_id=?", String.class, userId, userId);
+        List<String> projectGrants = jdbc.queryForList("SELECT m.project_id FROM project_members m JOIN projects p ON p.id=m.project_id WHERE m.user_id=? AND p.deleted_at IS NULL UNION SELECT id FROM projects WHERE manager_id=? AND deleted_at IS NULL", String.class, userId, userId);
         if (target.bound() || projectGrants.size() != 1 || !project.id().equals(projectGrants.get(0)))
             throw conflict("PROJECT_INVITE_REQUIRES_GLOBAL_MANAGEMENT", "项目邀请仅限本项目唯一授权且未绑定的人员；已有身份或跨项目人员请由人员管理员核验邀请");
         if (!provider.equals(target.preferredProvider())) throw conflict("INVITE_IDENTITY_MISMATCH", "首次绑定必须匹配人员档案身份来源");
@@ -348,7 +351,7 @@ public class ProjectService {
                 field(input.projectType(), 80, false, false), field(input.note(), 500, false, true));
     }
     private Row find(String id, boolean lock) {
-        identifier(id); List<Row> rows = jdbc.query(SELECT + " WHERE p.id=?" + (lock ? " FOR UPDATE" : ""), this::row, id);
+        identifier(id); List<Row> rows = jdbc.query(SELECT + " WHERE p.id=? AND p.deleted_at IS NULL" + (lock ? " FOR UPDATE" : ""), this::row, id);
         if (rows.isEmpty()) throw new ApiException(404, "PROJECT_NOT_FOUND", "项目不存在");
         return rows.get(0);
     }
@@ -356,7 +359,7 @@ public class ProjectService {
         java.sql.Date date = rs.getDate("project_date");
         return new Row(rs.getString("id"), rs.getString("name"), rs.getString("code"), rs.getString("manager_id"), rs.getString("manager_name"), rs.getString("status"), JSON.fromJson(rs.getString("region_snapshot"), RegionCatalog.RegionSnapshot.class), rs.getString("detail_address"), date == null ? null : date.toLocalDate(), rs.getString("client_org"), rs.getString("contact_name"), rs.getString("contact_phone"), rs.getBigDecimal("area_square_meters"), rs.getString("project_type"), rs.getString("note"), rs.getLong("version"));
     }
-    private Capabilities capabilities(Row project, IdentityStore.User actor) { boolean manage = management(actor), current = project.managerId().equals(actor.id()); return new Capabilities("SUPER_ADMIN".equals(actor.role()), manage, manage, manage || current, manage || current, true, manage || current || "WORKER".equals(actor.role())); }
+    private Capabilities capabilities(Row project, IdentityStore.User actor) { boolean manage = management(actor), current = project.managerId().equals(actor.id()); return new Capabilities("SUPER_ADMIN".equals(actor.role()), manage, manage, manage || current, manage || current, true, manage || current || "WORKER".equals(actor.role()), true); }
     private Map<String, Object> summary(Row row, IdentityStore.User actor) {
         Map<String, Object> result = new LinkedHashMap<>(); result.put("id", row.id()); result.put("name", row.name()); result.put("code", row.code());
         result.put("status", row.status()); result.put("managerId", row.managerId()); result.put("managerName", row.managerName());
@@ -367,7 +370,7 @@ public class ProjectService {
         result.put("projectDate", row.projectDate() == null ? null : row.projectDate().toString()); optional(result, "clientOrg", row.clientOrg());
         if (capabilities(row, actor).viewContacts()) { optional(result, "contactName", row.contactName()); optional(result, "contactPhone", row.contactPhone()); }
         optional(result, "areaSquareMeters", row.areaSquareMeters() == null ? null : row.areaSquareMeters().toPlainString()); optional(result, "note", row.note());
-        result.put("transferCoverage", Map.of("businessItemsIntegrated", false, "integratedModules", List.of("rectifications", "todos"), "pendingModules", List.of("aftersales"))); return result;
+        result.put("transferCoverage", Map.of("businessItemsIntegrated", true, "integratedModules", List.of("rectifications", "aftersales", "todos"), "pendingModules", List.of())); return result;
     }
     public Map<String, Object> statistics(AuthService.AuthContext context, String id) {
         IdentityStore.User actor = bound(context); Row project = find(id, false); access(actor, project); return statistics(id);
@@ -376,7 +379,10 @@ public class ProjectService {
         Map<String, Object> counts = jdbc.queryForMap("SELECT COUNT(*) AS total,COALESCE(SUM(status<>'CLOSED'),0) AS open,COALESCE(SUM(status='REVIEW'),0) AS review,COALESCE(SUM(status='CLOSED'),0) AS closed FROM rectifications WHERE project_id=? AND deleted_at IS NULL", id);
         Map<String, Object> rectifications = new LinkedHashMap<>();
         for (String key : List.of("total", "open", "review", "closed")) rectifications.put(key, ((Number) counts.get(key)).longValue());
-        return Map.of("rectifications", rectifications, "hidden", Map.of("photos", jdbc.queryForObject("SELECT COUNT(*) FROM hidden_records WHERE project_id=? AND deleted_at IS NULL", Long.class, id)), "aftersales", Map.of("available", false));
+        Map<String, Object> aftersaleCounts = jdbc.queryForMap("SELECT COUNT(*) AS total,COALESCE(SUM(status IN ('PENDING','REWORK')),0) AS pending,COALESCE(SUM(status<>'CLOSED'),0) AS open,COALESCE(SUM(status='REVIEW'),0) AS review,COALESCE(SUM(status='CLOSED'),0) AS closed FROM aftersales WHERE project_id=? AND deleted_at IS NULL", id);
+        Map<String, Object> aftersales = new LinkedHashMap<>(); aftersales.put("available", true);
+        for (String key : List.of("total", "pending", "open", "review", "closed")) aftersales.put(key, ((Number) aftersaleCounts.get(key)).longValue());
+        return Map.of("rectifications", rectifications, "hidden", Map.of("photos", jdbc.queryForObject("SELECT COUNT(*) FROM hidden_records WHERE project_id=? AND deleted_at IS NULL", Long.class, id)), "aftersales", aftersales);
     }
     private Map<String, Object> snapshot(Row row) { return detail(row, new IdentityStore.User("", "", "SUPER_ADMIN", "ACTIVE")); }
     private void audit(String projectId, String actor, String action, Object before, Object after, String requestId) {

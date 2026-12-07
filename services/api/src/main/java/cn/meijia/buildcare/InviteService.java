@@ -88,12 +88,12 @@ public class InviteService {
     }
     /** 项目签发者无权关联既有全局人员身份；消费时在同安全锁内重新核验全部授权。 */
     private Outcome projectScopeFailure(Invite invite, IdentityStore.User target, String preferredProvider, int bindingCount) {
-        List<String> grants = jdbc.queryForList("SELECT project_id FROM project_members WHERE user_id=? UNION SELECT id FROM projects WHERE manager_id=?", String.class, target.id(), target.id());
+        List<String> grants = jdbc.queryForList("SELECT m.project_id FROM project_members m JOIN projects p ON p.id=m.project_id WHERE m.user_id=? AND p.deleted_at IS NULL UNION SELECT id FROM projects WHERE manager_id=? AND deleted_at IS NULL", String.class, target.id(), target.id());
         if (!List.of("DESIGNER", "WORKER", "CUSTOMER").contains(target.role()) || bindingCount != 0
                 || !invite.provider().equals(preferredProvider) || grants.size() != 1 || !invite.projectId().equals(grants.get(0))
                 || jdbc.queryForObject("SELECT COUNT(*) FROM project_members WHERE project_id=? AND user_id=?", Integer.class, invite.projectId(), target.id()) != 1)
             return failure(403, "PROJECT_INVITE_SCOPE_CHANGED", "项目邀请的首次绑定或授权范围已变更，请由人员管理员重新核验");
-        List<String> managers = jdbc.queryForList("SELECT manager_id FROM projects WHERE id=? FOR UPDATE", String.class, invite.projectId());
+        List<String> managers = jdbc.queryForList("SELECT manager_id FROM projects WHERE id=? AND deleted_at IS NULL FOR UPDATE", String.class, invite.projectId());
         if (managers.isEmpty()) return failure(403, "PROJECT_INVITE_SCOPE_CHANGED", "项目授权已变更，请由人员管理员重新核验");
         List<IdentityStore.User> issuers = jdbc.query("SELECT id,display_name,role,status FROM p0_users WHERE id=? AND deleted_at IS NULL FOR UPDATE", (rs, row) -> new IdentityStore.User(rs.getString("id"), rs.getString("display_name"), rs.getString("role"), rs.getString("status")), invite.issuerUserId());
         if (issuers.isEmpty()) return failure(403, "PROJECT_INVITE_ISSUER_UNAVAILABLE", "邀请签发人的授权已变更，请重新申请邀请");

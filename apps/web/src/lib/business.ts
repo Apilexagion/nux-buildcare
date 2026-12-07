@@ -11,7 +11,7 @@ export interface Rectification {id:string;projectId:string;projectName?:string;t
 export interface RectificationDetail extends Rectification {beforeFiles:FileView[];submissions:{id:string;attemptNumber:number;submittedBy:string;createdAt:string;afterFiles:FileView[]}[];reviews:{id:string;submissionId:string;reviewerId:string;decision:'APPROVE'|'REJECT';note?:string;createdAt:string}[]}
 export interface HiddenRecord {id:string;projectId:string;uploaderId:string;area?:string;description:string;capturedAt?:string;version:number;createdAt:string;updatedAt:string;files:FileView[];capabilities:{canEdit:boolean}}
 export interface HiddenDetail extends HiddenRecord {versions:{id:string;actorId:string;version:number;area?:string;description:string;createdAt:string}[]}
-export interface ProjectStatistics {rectifications:{total:number;open:number;review:number;closed:number};hidden:{photos:number};aftersales:{available:false}}
+export interface ProjectStatistics {rectifications:{total:number;open:number;review:number;closed:number};hidden:{photos:number};aftersales:{available:false}|{available:true;total:number;pending:number;open:number;review:number;closed:number}}
 export interface Todo {id:string;projectId:string;projectName:string;resourceType:string;resourceId:string;title:string;kind:'WORK'|'REVIEW';status:'PENDING'|'DONE';version:number;createdAt:string;updatedAt:string}
 export const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v)
 const text=(v:unknown):v is string=>typeof v==='string'
@@ -40,9 +40,10 @@ export function parseHiddenDetail(v:unknown):HiddenDetail{
 }
 function paged<T>(v:unknown,parse:(value:unknown)=>T):Page<T>{if(!object(v)||!Array.isArray(v.items)||!integer(v.total)||!integer(v.page)||v.page<1||!integer(v.pageSize)||v.pageSize<1||v.pageSize>100)invalid();return {items:v.items.map(parse),total:v.total,page:v.page,pageSize:v.pageSize}}
 export function parseStatistics(v:unknown):ProjectStatistics{
-  if(!object(v)||!object(v.rectifications)||!object(v.hidden)||!object(v.aftersales)||v.aftersales.available!==false)invalid()
+  if(!object(v)||!object(v.rectifications)||!object(v.hidden)||!object(v.aftersales)||typeof v.aftersales.available!=='boolean')invalid()
   const r=v.rectifications;for(const key of ['total','open','review','closed'])if(!integer(r[key]))invalid();if(!integer(v.hidden.photos)||Number(r.open)+Number(r.closed)!==r.total||Number(r.review)>Number(r.open))invalid()
-  return {rectifications:{total:r.total as number,open:r.open as number,review:r.review as number,closed:r.closed as number},hidden:{photos:v.hidden.photos},aftersales:{available:false}}
+  let aftersales:ProjectStatistics['aftersales']={available:false};if(v.aftersales.available){const a=v.aftersales;for(const key of ['total','pending','open','review','closed'])if(!integer(a[key]))invalid();if(Number(a.pending)+Number(a.review)!==a.open||Number(a.open)+Number(a.closed)!==a.total)invalid();aftersales={available:true,total:a.total as number,pending:a.pending as number,open:a.open as number,review:a.review as number,closed:a.closed as number}}
+  return {rectifications:{total:r.total as number,open:r.open as number,review:r.review as number,closed:r.closed as number},hidden:{photos:v.hidden.photos},aftersales}
 }
 const projectPath=(id:string)=>'/api/v1/projects/'+encodeURIComponent(id)
 const params=(q:string,page:number)=>new URLSearchParams({q:q.trim(),page:String(page),pageSize:'20'})
@@ -61,12 +62,12 @@ export async function createHidden(projectId:string,input:{area?:string;descript
 export const updateHidden=async(item:HiddenRecord,area:string,description:string,actor:ProjectSession)=>parseHiddenDetail(await requestJson('/api/v1/hidden-records/'+encodeURIComponent(item.id),json('PATCH',{area:area.trim()||undefined,description:description.trim(),expectedVersion:item.version},actor)))
 export const getStatistics=async(projectId:string)=>parseStatistics(await requestJson(projectPath(projectId)+'/statistics'))
 export async function listTodos(status:'PENDING'|'DONE'|'ALL',page=1){const query=new URLSearchParams({status,page:String(page),pageSize:'20'});return paged(await requestJson('/api/v1/todos?'+query),v=>{if(!object(v)||!['WORK','REVIEW'].includes(String(v.kind))||!['PENDING','DONE'].includes(String(v.status)))invalid();required(v,['id','projectId','projectName','resourceType','resourceId','title','createdAt','updatedAt']);version(v);return {...v} as unknown as Todo})}
-export function useBusinessResource<T>(loader:()=>Promise<T>){
+export function useBusinessResource<T>(loader:()=>Promise<T>,sessionLoader:()=>Promise<ProjectSession>=requireProjectSession){
   const session=ref<ProjectSession|null>(null),data=ref<T|null>(null),loading=ref(false),saving=ref(false),error=ref<ApiError|null>(null);let generation=0,disposed=false
   function clear(){data.value=null;session.value=null}
   function failed(failure:unknown){error.value=asApiError(failure);if([401,403,409].includes(error.value.status||0)){generation++;clear()}}
-  async function load(){if(saving.value||disposed)return;const current=++generation;clear();loading.value=true;error.value=null;try{const actor=await requireProjectSession(),value=await loader();if(current===generation&&!disposed){session.value=actor;data.value=value as typeof data.value}}catch(failure){if(current===generation)failed(failure)}finally{if(!disposed)loading.value=false}}
-  async function mutate(operation:(value:T,actor:ProjectSession)=>Promise<T|void>){if(!data.value||saving.value||loading.value||disposed)return false;const current=generation;saving.value=true;error.value=null;try{const actor=await requireProjectSession();if(actor.userId!==session.value?.userId)throw new ApiError('IDENTITY_CHANGED','登录身份已变化，请重新获取。',undefined,401);const value=await operation(data.value as T,actor);if(current!==generation||disposed){clear();return false}session.value=actor;if(value)data.value=value as typeof data.value;return true}catch(failure){failed(failure);return false}finally{if(disposed)clear();saving.value=false}}
+  async function load(){if(saving.value||disposed)return;const current=++generation;clear();loading.value=true;error.value=null;try{const actor=await sessionLoader(),value=await loader();if(current===generation&&!disposed){session.value=actor;data.value=value as typeof data.value}}catch(failure){if(current===generation)failed(failure)}finally{if(!disposed)loading.value=false}}
+  async function mutate(operation:(value:T,actor:ProjectSession)=>Promise<T|void>){if(!data.value||saving.value||loading.value||disposed)return false;const current=generation;saving.value=true;error.value=null;try{const actor=await sessionLoader();if(actor.userId!==session.value?.userId)throw new ApiError('IDENTITY_CHANGED','登录身份已变化，请重新获取。',undefined,401);const value=await operation(data.value as T,actor);if(current!==generation||disposed){clear();return false}session.value=actor;if(value)data.value=value as typeof data.value;return true}catch(failure){failed(failure);return false}finally{if(disposed)clear();saving.value=false}}
   function dispose(){disposed=true;generation++;clear()}
   return {session,data,loading,saving,error,load,mutate,failed,dispose}
 }

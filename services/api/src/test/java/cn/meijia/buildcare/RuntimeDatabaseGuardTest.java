@@ -38,6 +38,18 @@ class RuntimeDatabaseGuardTest {
         assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("other_project", "NONE", grants()));
         assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("nux_buildcare", "`role`@`%`", grants()));
     }
+    @Test void p4RequiresAllFiveNewTablesWithoutGrantingHistoricalMutationOrPhysicalDelete() {
+        assertEquals(33, RuntimeDatabaseGuard.REQUIRED.size());
+        for (String table : List.of("aftersales", "aftersale_submissions", "aftersale_reviews", "super_data_revisions", "super_deleted_records")) {
+            assertEquals(table.equals("aftersales") ? java.util.Set.of("SELECT", "INSERT", "UPDATE") : java.util.Set.of("SELECT", "INSERT"), RuntimeDatabaseGuard.REQUIRED.get(table));
+            List<String> missing = grants(); missing.removeIf(grant -> grant.contains(".`" + table + "`"));
+            assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("nux_buildcare", "NONE", missing), table);
+            for (String privilege : table.equals("aftersales") ? List.of("DELETE", "DROP", "TRIGGER") : List.of("UPDATE", "DELETE", "DROP", "TRIGGER")) {
+                List<String> extra = grants(); extra.add("GRANT " + privilege + " ON `nux_buildcare`.`" + table + "` TO `u`@`%`");
+                assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("nux_buildcare", "NONE", extra), table + ":" + privilege);
+            }
+        }
+    }
     @Test void developmentDoesNotReadDatabaseOrChangeExistingAccounts() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         P0Settings settings = new P0Settings("development", "", 300, "", 0, null, null, null);

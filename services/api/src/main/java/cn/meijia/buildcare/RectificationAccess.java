@@ -23,25 +23,33 @@ public class RectificationAccess {
     private final Clock clock;
     public RectificationAccess(JdbcTemplate jdbc, TransactionTemplate transactions, Clock clock) { this.jdbc=jdbc; this.transactions=transactions; this.clock=clock; }
     <T> T write(AuthService.AuthContext context, Function<IdentityStore.User,T> action) {
+        return write(context,action,false);
+    }
+    <T> T writeAftersaleReview(AuthService.AuthContext context,Function<IdentityStore.User,T> action){return write(context,action,true);}
+    private <T> T write(AuthService.AuthContext context,Function<IdentityStore.User,T> action,boolean reviewerAllowed){
         try { return transactions.execute(status -> {
             jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE", Integer.class);
-            return action.apply(actor(context, true));
+            return action.apply(actor(context, true,reviewerAllowed));
         }); } catch (DuplicateKeyException duplicate) { throw conflict("BUSINESS_RECORD_CONFLICT","照片或业务记录已被使用，请刷新后重试"); }
     }
     IdentityStore.User actor(AuthService.AuthContext context, boolean lock) {
+        return actor(context,lock,false);
+    }
+    IdentityStore.User actorAftersaleReview(AuthService.AuthContext context,boolean lock){return actor(context,lock,true);}
+    private IdentityStore.User actor(AuthService.AuthContext context,boolean lock,boolean reviewerAllowed){
         if (context==null || context.user()==null || context.identity()==null || !context.user().id().equals(context.identity().boundUserId())) throw forbidden();
         List<IdentityStore.User> rows=jdbc.query("SELECT id,display_name,role,status,permission_version FROM p0_users WHERE id=? AND deleted_at IS NULL"+(lock?" FOR UPDATE":""),
             (rs,n)->new IdentityStore.User(rs.getString("id"),rs.getString("display_name"),rs.getString("role"),rs.getString("status"),rs.getLong("permission_version")),context.user().id());
         if(rows.isEmpty() || !"ACTIVE".equals(rows.get(0).status())) throw new ApiException(401,"ACCOUNT_DISABLED","账号已停用，请重新登录");
         IdentityStore.User actor=rows.get(0);
         if(actor.permissionVersion()!=context.identity().permissionVersion()) throw new ApiException(401,"PERMISSIONS_CHANGED","权限已更新，请重新登录");
-        if("AFTERSALES_REVIEWER".equals(actor.role())) throw forbidden();
+        if("AFTERSALES_REVIEWER".equals(actor.role())&&!reviewerAllowed) throw forbidden();
         if(jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities WHERE user_id=? AND provider=? AND tenant_key=? AND external_id=?",Integer.class,actor.id(),context.identity().provider().id(),context.identity().tenant(),context.identity().externalId())!=1) throw new ApiException(401,"IDENTITY_REVOKED","身份已变化，请重新登录");
         return actor;
     }
     Project project(String id, IdentityStore.User actor, boolean lock) {
         identifier(id);
-        List<Project> rows=jdbc.query("SELECT id,manager_id FROM projects WHERE id=?"+(lock?" FOR UPDATE":""),(rs,n)->new Project(rs.getString("id"),rs.getString("manager_id")),id);
+        List<Project> rows=jdbc.query("SELECT id,manager_id FROM projects WHERE id=? AND deleted_at IS NULL"+(lock?" FOR UPDATE":""),(rs,n)->new Project(rs.getString("id"),rs.getString("manager_id")),id);
         if(rows.isEmpty()) throw new ApiException(404,"PROJECT_NOT_FOUND","项目不存在");
         Project project=rows.get(0);
         if(!management(actor) && !project.managerId().equals(actor.id()) && (!Set.of("DESIGNER","WORKER","CUSTOMER").contains(actor.role()) || jdbc.queryForObject("SELECT COUNT(*) FROM project_members WHERE project_id=? AND user_id=?",Integer.class,id,actor.id())==0)) throw forbidden();
