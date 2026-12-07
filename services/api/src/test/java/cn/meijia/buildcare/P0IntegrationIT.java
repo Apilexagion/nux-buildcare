@@ -80,16 +80,45 @@ class P0IntegrationIT {
     }
     @Test void healthAndStatusUseRealMySQLWhileExternalGatesStayUnverified() throws Exception {
         HttpClient client = browser();
-        assertEquals(200, get(client, "/health").statusCode());
+        HttpResponse<String> health = get(client, "/health");
+        assertEquals(200, health.statusCode());
+        assertEquals(1, json(health).size());
+        assertEquals("UP", json(health).get("status").getAsString());
         assertEquals(401, get(client, "/me").statusCode());
         JsonObject status = json(get(client, "/p0/status"));
-        assertEquals("BLOCKED", status.get("overall").getAsString());
-        assertEquals(52_428_800L, status.getAsJsonObject("storage").get("maxFileBytes").getAsLong());
-        assertFalse(status.getAsJsonObject("storage").get("autoCleanupEnabled").getAsBoolean());
-        assertEquals("LOCAL_VERIFIED", status.getAsJsonArray("checks").get(0).getAsJsonObject().get("status").getAsString());
-        assertTrue(status.getAsJsonArray("checks").asList().stream().anyMatch(item -> "wecom_oauth".equals(item.getAsJsonObject().get("id").getAsString())
-                && "CONFIGURED_UNVERIFIED".equals(item.getAsJsonObject().get("status").getAsString())));
+        assertEquals(1, status.size());
+        assertEquals(2, status.getAsJsonObject("capabilities").size());
+        assertTrue(status.getAsJsonObject("capabilities").get("wecom").getAsBoolean());
+        assertTrue(status.getAsJsonObject("capabilities").get("wechat").getAsBoolean());
+        assertFalse(status.toString().contains("mysql"));
+        assertFalse(status.toString().contains("checks"));
+        assertEquals(401, get(client, "/p0/status/details").statusCode());
         assertEquals(404, post(client, "/invites", "{}", null).statusCode());
+    }
+    @Test void detailedDiagnosticsRequireBoundCurrentSuperAdminAndRecheckRoleAndStatus() throws Exception {
+        HttpClient unbound = login("wechat", "unbound-diagnostics-viewer");
+        assertEquals(403, get(unbound, "/p0/status/details").statusCode());
+        String customerId = user("CUSTOMER");
+        Invitation customerInvite = invite(customerId, Provider.WECHAT, "test-app", Instant.now().plusSeconds(3600));
+        String csrf = json(get(unbound, "/me")).get("csrfToken").getAsString();
+        assertEquals(200, post(unbound, "/invites/consume", customerInvite.body(), csrf).statusCode());
+        assertEquals(403, get(unbound, "/p0/status/details?role=SUPER_ADMIN").statusCode());
+        jdbc.update("UPDATE p0_users SET role='ADMIN' WHERE id=?", customerId);
+        assertEquals(403, get(unbound, "/p0/status/details").statusCode());
+        HttpClient exactAdmin = login("wecom", "exact-admin");
+        HttpResponse<String> response = get(exactAdmin, "/p0/status/details");
+        assertEquals(200, response.statusCode());
+        JsonObject detailed = json(response);
+        assertEquals("BLOCKED", detailed.get("overall").getAsString());
+        assertEquals(52_428_800L, detailed.getAsJsonObject("storage").get("maxFileBytes").getAsLong());
+        assertFalse(detailed.getAsJsonObject("storage").get("autoCleanupEnabled").getAsBoolean());
+        assertEquals("LOCAL_VERIFIED", detailed.getAsJsonArray("checks").get(0).getAsJsonObject().get("status").getAsString());
+        assertTrue(detailed.getAsJsonArray("checks").asList().stream().anyMatch(item -> "wecom_oauth".equals(item.getAsJsonObject().get("id").getAsString())
+                && "CONFIGURED_UNVERIFIED".equals(item.getAsJsonObject().get("status").getAsString())));
+        jdbc.update("UPDATE p0_users SET role='ADMIN' WHERE role='SUPER_ADMIN'");
+        assertEquals(403, get(exactAdmin, "/p0/status/details").statusCode());
+        jdbc.update("UPDATE p0_users SET status='DISABLED' WHERE role='ADMIN'");
+        assertEquals(401, get(exactAdmin, "/p0/status/details").statusCode());
     }
     @Test void callbackRequiresSameBrowserAndSingleUseStateAndDoesNotExposeExternalIdentity() throws Exception {
         HttpClient owner = browser();

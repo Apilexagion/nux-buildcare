@@ -1,0 +1,44 @@
+# 独立草案，尚未安装。使用前确认专用EasyTier地址已存在和限源防火墙已生效。
+[Unit]
+Description=Buildcare dedicated EasyTier CONNECT egress
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=buildcare-egress
+Group=buildcare-egress
+WorkingDirectory=/opt/buildcare-egress
+ExecStart=/usr/bin/node /opt/buildcare-egress/connect-proxy.mjs --config /etc/buildcare-egress/config.json
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+TasksMax=32
+LimitNOFILE=128
+MemoryMax=192M
+CPUQuota=100%
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=buildcare-egress
+
+[Install]
+WantedBy=multi-user.target

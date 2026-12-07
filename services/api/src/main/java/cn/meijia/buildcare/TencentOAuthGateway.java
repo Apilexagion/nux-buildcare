@@ -14,6 +14,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import javax.net.ssl.SSLParameters;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -33,12 +34,13 @@ public class TencentOAuthGateway implements OAuthGateway {
     TencentOAuthGateway(P0Settings settings, Clock clock, OAuthDiagnostics diagnostics, HttpClient http) {
         this.settings = settings; this.clock = clock; this.diagnostics = diagnostics; this.http = http;
     }
-    private static HttpClient createClient(P0Settings settings) {
+    static HttpClient createClient(P0Settings settings) {
+        settings.validateNetworkConfiguration();
+        SSLParameters tls = new SSLParameters();
+        tls.setEndpointIdentificationAlgorithm("HTTPS");
         HttpClient.Builder builder = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3))
-                .followRedirects(HttpClient.Redirect.NEVER);
-        if (P0Settings.present(settings.egressProxyHost())) {
-            if (settings.egressProxyPort() < 1 || settings.egressProxyPort() > 65535)
-                throw new IllegalStateException("固定出口代理端口配置无效");
+                .sslParameters(tls).followRedirects(HttpClient.Redirect.NEVER);
+        if (settings.egressProxyConfigured()) {
             builder.proxy(ProxySelector.of(new InetSocketAddress(settings.egressProxyHost(), settings.egressProxyPort())));
         }
         return builder.build();

@@ -8,6 +8,7 @@ export class ApiError extends Error {
 export const checkStatuses = ['LOCAL_VERIFIED', 'CONFIGURED_UNVERIFIED', 'NOT_CONFIGURED', 'BLOCKED', 'NOT_RUN'] as const
 export type CheckStatus = typeof checkStatuses[number]
 export interface Check { id: string; name: string; status: CheckStatus; detail: string }
+export interface LoginCapabilities { capabilities: { wecom: boolean; wechat: boolean } }
 export interface P0Status {
   phase: 'P0'
   overall: string
@@ -55,8 +56,15 @@ export async function requestJson(path: string, options: RequestInit = {}): Prom
   } finally { clearTimeout(timeout) }
 }
 
-export async function getP0Status(): Promise<P0Status> {
+export async function getLoginCapabilities(): Promise<LoginCapabilities> {
   const data = await requestJson('/api/v1/p0/status')
+  if (!object(data) || !object(data.capabilities) || typeof data.capabilities.wecom !== 'boolean' || typeof data.capabilities.wechat !== 'boolean') invalid()
+  // 公共接口仅消费登录入口开关，不将额外字段作为诊断信息传给页面。
+  return { capabilities: { wecom: data.capabilities.wecom, wechat: data.capabilities.wechat } }
+}
+
+export async function getP0StatusDetails(): Promise<P0Status> {
+  const data = await requestJson('/api/v1/p0/status/details')
   if (!object(data) || data.phase !== 'P0' || typeof data.overall !== 'string' || !Array.isArray(data.checks) || !object(data.capabilities) || !object(data.storage)) invalid()
   if (typeof data.capabilities.wecom !== 'boolean' || typeof data.capabilities.wechat !== 'boolean' || typeof data.storage.maxFileBytes !== 'number' || !Number.isSafeInteger(data.storage.maxFileBytes) || data.storage.maxFileBytes <= 0 || typeof data.storage.autoCleanupEnabled !== 'boolean') invalid()
   for (const check of data.checks) {

@@ -32,13 +32,27 @@ paths:
                 required: [status]
   /p0/status:
     get:
-      summary: 返回准确的配置和本地验证状态
+      summary: 匿名仅返回最小登录能力
       responses:
         '200':
-          description: 能力布尔值只表示必需配置齐备
+          description: 仅供登录按钮决定是否可用；不包含内部配置诊断，不代表真实接入验收通过
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LoginCapabilities'}
+  /p0/status/details:
+    get:
+      summary: 返回仅供已绑定超级管理员查看的详细接入诊断
+      description: 只使用真实 OAuth 会话与服务端人员记录鉴权；每次查询重新检查绑定、角色与停用状态
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 当前数据库连接和本地检查状态；外部真实接入仍须独立实测
           content:
             application/json:
               schema: {$ref: '#/components/schemas/P0Status'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /me:
     get:
       summary: 查询当前 OAuth 会话及绑定状态
@@ -176,7 +190,7 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Forbidden:
-      description: CSRF、身份来源或目标账号不允许该操作
+      description: CSRF、身份来源、超级管理员权限或目标账号不允许该操作
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -208,6 +222,18 @@ components:
         displayName: {type: string}
         role: {type: string, enum: [SUPER_ADMIN, ADMIN, PROJECT_MANAGER, DESIGNER, WORKER, CUSTOMER, AFTERSALES_REVIEWER]}
         csrfToken: {type: string, description: 当前浏览器会话的 CSRF 凭据，不得持久化到日志}
+    LoginCapabilities:
+      type: object
+      additionalProperties: false
+      required: [capabilities]
+      properties:
+        capabilities:
+          type: object
+          additionalProperties: false
+          required: [wecom, wechat]
+          properties:
+            wecom: {type: boolean, description: 仅表示企微授权所需配置齐备}
+            wechat: {type: boolean, description: 仅表示微信授权所需配置齐备}
     P0Status:
       type: object
       required: [phase, overall, checks, capabilities, storage]

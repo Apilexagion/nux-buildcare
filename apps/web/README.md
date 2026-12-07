@@ -42,11 +42,15 @@ npm run build
 
 | 路由 | 能力 | 接口 |
 | --- | --- | --- |
-| `/p0` | 当前检查状态与真实 OAuth 入口 | `GET /api/v1/p0/status`、`GET /api/v1/auth/wecom/authorize`、`GET /api/v1/auth/wechat/authorize` |
+| `/p0` | 真实登录入口；仅超级管理员附加技术接入诊断 | `GET /api/v1/p0/status`、`GET /api/v1/me`、符合权限时 `GET /api/v1/p0/status/details`，及两个 OAuth authorize 接口 |
 | `/auth/result` | 当前登录与绑定结果 | `GET /api/v1/me` |
 | `/bind?token=...` | 邀请凭证与独立验证码绑定 | `GET /api/v1/me`、`POST /api/v1/invites/consume` |
 | `/p0/media` | 拍照、多选、格式与大小检查、本地预览 | 无上传请求 |
-| `/p0/storage` | 存储限制、自动清理开关及真实归档检查项 | `GET /api/v1/p0/status` |
+| `/p0/storage` | 仅超级管理员可见的存储策略及真实归档检查项 | `GET /api/v1/me`，符合权限时 `GET /api/v1/p0/status/details` |
+
+公共状态接口仅返回 `{capabilities:{wecom:boolean,wechat:boolean}}`，页面只将其用于登录按钮可用性，不据此声明真实接入通过。完整诊断仅在本次 `/me` 明确返回 `authenticated:true`、`bound:true`、`role:'SUPER_ADMIN'` 后请求；匿名、未绑定人员和普通角色不发送诊断请求。页面不缓存会话角色或诊断结果，刷新时先清除上次详情；会话过期、降权或后端拒绝均不回退旧结果。API 对当前启用状态与超级管理员权限执行最终鉴权。
+
+照片页仅使用本地格式及大小规则，不读取后台诊断。归档页没有公共诊断模式，匿名只显示登录提示，普通人员只显示权限提示；内部存储策略和检查说明均置于授权成功后的区域。
 
 身份接口的 `401` 表示未登录，其他错误保留错误语义。邀请提交为 `{token, verificationCode}`；仅在 `/me` 提供 `csrfToken` 时发送 `X-CSRF-Token`。成功兼容 JSON 或 `204`，之后重新读取真实会话。邀请查询值读取后从地址中移除，仅保留于当前页面内存，不写入浏览器存储。
 
@@ -58,4 +62,4 @@ OAuth 由后端生成授权地址、校验 state、交换授权码并建立会�
 
 基于 MeiUI 变量映射 Vant：默认浅色、中性色背景、局部品牌红、正文 14px、辅助文字 12px；可切换深色主题。浏览器存储只记录主题选择。移动导航横向滚动，支持安全区及键盘焦点。
 
-Vitest 验证错误传递、请求超时、未知响应拒绝、401/403区分、授权跳转、CSRF按需发送和 50 MiB 边界。替身只位于 `tests/`，不进入运行时代码。真实 OAuth、跨设备拍照、归档落盘与清理需在服务和设备接入后验证，页面不会将本地单测结果显示为接入通过。
+Vitest 验证公共接口字段最小化、超级管理员诊断请求顺序及角色收紧、错误传递、请求超时、未知响应拒绝、401/403区分、授权跳转、CSRF按需发送和 50 MiB 边界。替身只位于 `tests/`，不进入运行时代码。真实 OAuth、跨设备拍照、归档落盘与清理需在服务和设备接入后验证，页面不会将本地单测结果显示为接入通过。

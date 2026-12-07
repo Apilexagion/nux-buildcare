@@ -1,0 +1,43 @@
+{
+  "date": "2026-12-07",
+  "runtime": "Node.js v24.14.1 / Windows",
+  "status": "LOCAL_PROTOCOL_TESTS_PASS_REAL_EGRESS_UNVERIFIED",
+  "tests": {
+    "command": "node --test tools/p0/egress*.test.mjs",
+    "total": 20,
+    "passed": 20,
+    "failed": 0,
+    "scope": "Only local temporary TCP listeners; injected DNS records and upstream connector; no Tencent API calls and no remote deployment"
+  },
+  "syntax": {
+    "node_service": "PASS",
+    "node_management_tool": "PASS",
+    "standalone_compose_config": "PASS",
+    "systemd_linux_runtime": "NOT_RUN"
+  },
+  "real_checks": {
+    "ecs_service_deployment": "NOT_RUN",
+    "easytier_identity_acl_and_source": "NOT_RUN",
+    "server_firewall_and_public_exposure": "NOT_RUN",
+    "fixed_public_egress": "NOT_RUN",
+    "management_https_through_proxy": "NOT_RUN",
+    "tencent_https_through_proxy": "NOT_RUN",
+    "dns_rebinding_real_network": "NOT_RUN"
+  },
+  "safety": {
+    "credential_files_read": false,
+    "remote_operations": false,
+    "external_writes": false,
+    "existing_compose_nginx_env_modified": false,
+    "management_echo_enabled_by_default": false,
+    "tls_interception": false,
+    "tls_path_whitelist_claimed": false
+  },
+  "remaining": [
+    "Authorize and review dedicated Linux deployment and verified maintained runtime/image digest",
+    "Verify EasyTier authenticated peer ownership and source-interface firewall restrictions",
+    "Verify ECS fixed public IP, management TLS echo and Tencent HTTPS via the dedicated proxy",
+    "Verify disallowed source/target rejection and no direct fallback on actual network",
+    "Disable temporary management echo after verification"
+  ]
+}

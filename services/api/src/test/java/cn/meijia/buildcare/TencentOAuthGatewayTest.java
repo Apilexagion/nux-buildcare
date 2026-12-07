@@ -8,9 +8,45 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Clock;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TencentOAuthGatewayTest {
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Test void tokenAndIdentityRequestsUseOnlyFixedHttpsHostsPathsAndBoundedTimeouts() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        OAuthDiagnostics diagnostics = mock(OAuthDiagnostics.class);
+        List<HttpRequest> requests = new ArrayList<>();
+        when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenAnswer(invocation -> {
+            HttpRequest request = invocation.getArgument(0);
+            requests.add(request);
+            HttpResponse response = mock(HttpResponse.class);
+            when(response.statusCode()).thenReturn(200);
+            String body = request.uri().getPath().endsWith("/gettoken")
+                    ? "{\"errcode\":0,\"access_token\":\"test-only-token\",\"expires_in\":7200}"
+                    : request.uri().getPath().endsWith("/getuserinfo") ? "{\"errcode\":0,\"userid\":\"real-protocol-user\"}"
+                    : "{\"openid\":\"real-protocol-openid\",\"access_token\":\"test-only-token\"}";
+            when(response.body()).thenReturn(body);
+            return response;
+        });
+        var gateway = new TencentOAuthGateway(OAuthStateStoreTest.settings(), Clock.systemUTC(), diagnostics, http);
+        assertEquals("real-protocol-user", gateway.exchange(Provider.WECOM, "code&redirect=https://attacker.invalid", null).externalId());
+        assertEquals("real-protocol-openid", gateway.exchange(Provider.WECHAT, "code&redirect=https://attacker.invalid", null).externalId());
+        assertEquals(3, requests.size());
+        assertEquals(List.of("qyapi.weixin.qq.com", "qyapi.weixin.qq.com", "api.weixin.qq.com"), requests.stream().map(request -> request.uri().getHost()).toList());
+        assertEquals(List.of("/cgi-bin/gettoken", "/cgi-bin/auth/getuserinfo", "/sns/oauth2/access_token"), requests.stream().map(request -> request.uri().getPath()).toList());
+        for (HttpRequest request : requests) {
+            URI uri = request.uri();
+            assertEquals("https", uri.getScheme());
+            assertEquals(-1, uri.getPort());
+            assertNull(uri.getUserInfo());
+            assertEquals("GET", request.method());
+            assertEquals(java.time.Duration.ofSeconds(10), request.timeout().orElseThrow());
+            assertFalse(uri.getRawQuery().contains("&redirect="));
+        }
+    }
     @SuppressWarnings({"unchecked", "rawtypes"})
     @Test void upstreamErrorOnlyPersistsIntegerCodeAndNeverExposesResponseOrCause() throws Exception {
         HttpClient http = mock(HttpClient.class);

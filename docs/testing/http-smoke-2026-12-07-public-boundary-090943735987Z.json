@@ -1,0 +1,322 @@
+{
+  "recordedAt": "2026-12-07T09:09:43+00:00",
+  "scope": "LOCAL_RUNNING_CONTAINERS_ONLY",
+  "checks": [
+    {
+      "path": "/api/v1/health",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/p0/status",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/me",
+      "method": "GET",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/p0/status/details",
+      "method": "GET",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/p0/status/details",
+      "method": "GET",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/invites/consume",
+      "method": "POST",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/logout",
+      "method": "POST",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wecom/authorize",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wecom/callback",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wechat/authorize",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wechat/callback",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/unsupported/authorize",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/p0/smoke-does-not-exist",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/p0/status",
+      "method": "POST",
+      "status": 405,
+      "expected": 405,
+      "passed": true
+    },
+    {
+      "path": "/p0",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/auth/result",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/bind",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/p0/media",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/p0/storage",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/.env",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.env.example",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.git/config",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.private/api.env",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.private/test.env",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.private/domain-verification/manifest.json",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.runtime/releases/",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/.ssh/id_ed25519",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/src/main.ts",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/services/api/pom.xml",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/infra/compose.p0.yml",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/tools/dev/prepare_env.py",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/docs/handoff.md",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/backups/",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/node_modules/",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/target/",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/package.json",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/package-lock.json",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/WW_verify_P0SMOKE840005b0e8dc414da0ad3f84c40d2d07.txt",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/WW_verify_P0SMOKE840005b0e8dc414da0ad3f84c40d2d07.txt",
+      "method": "HEAD",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/MP_verify_P0SMOKE5c21465708d14a91bb4f86f9e8a43d2b.txt",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/MP_verify_P0SMOKE5c21465708d14a91bb4f86f9e8a43d2b.txt",
+      "method": "HEAD",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/assets/p0-smoke-does-not-exist-9e9a9657f2114ee2a551a24604f16c90.js",
+      "method": "GET",
+      "status": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "path": "/assets/index-BgDIfpRr.js",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/assets/index-C39xXKDE.css",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    }
+  ],
+  "sensitiveQueryAbsentFromLogs": true,
+  "sensitiveBodyAndHeadersAbsentFromLogs": true,
+  "logScope": "CURRENT_RUN_PROJECT_API_AND_WEB_ONLY",
+  "anonymousDiagnosticsHidden": true,
+  "localCredentialFilesRead": false,
+  "realOAuthExecuted": false,
+  "publicIngressVerified": false,
+  "overallExternalGate": "BLOCKED"
+}

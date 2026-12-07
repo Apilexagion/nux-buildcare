@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, consumeInvite, getAuthorizationUrl, getP0Status, getSession, requestJson } from '../src/lib/api'
+import { ApiError, consumeInvite, getAuthorizationUrl, getLoginCapabilities, getP0StatusDetails, getSession, requestJson } from '../src/lib/api'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers() })
 function mockResponse(body: unknown, status = 200) {
@@ -11,9 +11,23 @@ function mockResponse(body: unknown, status = 200) {
 const response = () => ({ phase: 'P0', overall: 'BLOCKED', checks: [{ id: 'oauth', name: '身份接入', status: 'NOT_CONFIGURED', detail: '尚未配置' }], capabilities: { wecom: false, wechat: false }, storage: { maxFileBytes: 52428800, autoCleanupEnabled: false } })
 
 describe('真实接口客户端', () => {
+  it('公共状态只读取登录入口开关，忽略额外诊断字段', async () => {
+    const fetchMock = mockResponse(response())
+    expect(await getLoginCapabilities()).toEqual({ capabilities: { wecom: false, wechat: false } })
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/p0/status')
+  })
+  it('公共接口无需诊断字段即可返回可用入口，不将入口开放解释为验收通过', async () => {
+    mockResponse({ capabilities: { wecom: true, wechat: false } })
+    expect(await getLoginCapabilities()).toEqual({ capabilities: { wecom: true, wechat: false } })
+  })
+  it.each([{}, { capabilities: { wecom: true } }, { capabilities: { wecom: 'true', wechat: false } }])('拒绝错误登录入口响应 %j', async (value) => {
+    mockResponse(value)
+    await expect(getLoginCapabilities()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+  })
   it('保留服务真实未配置状态，不把可读响应当作接入通过', async () => {
-    mockResponse(response())
-    const result = await getP0Status()
+    const fetchMock = mockResponse(response())
+    const result = await getP0StatusDetails()
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/v1/p0/status/details')
     expect(result.overall).toBe('BLOCKED')
     expect(result.capabilities.wecom).toBe(false)
     expect(result.checks[0]?.status).toBe('NOT_CONFIGURED')
@@ -22,11 +36,11 @@ describe('真实接口客户端', () => {
     const value = response()
     value.checks[0]!.status = 'DEMO_PASSED'
     mockResponse(value)
-    await expect(getP0Status()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
+    await expect(getP0StatusDetails()).rejects.toMatchObject({ code: 'INVALID_RESPONSE' })
   })
   it('网络失败明确报错，不回退本地假数据', async () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('connection refused')))
-    await expect(getP0Status()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
+    await expect(getLoginCapabilities()).rejects.toMatchObject({ code: 'NETWORK_ERROR' })
   })
   it('保留结构化错误与请求编号', async () => {
     mockResponse({ code: 'INVITE_EXPIRED', message: '邀请已过期', requestId: 'request-123' }, 409)
@@ -34,7 +48,7 @@ describe('真实接口客户端', () => {
   })
   it('非 JSON 错误页不会作为正文显示', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>internal code and stack</html>', { status: 502 })))
-    await expect(getP0Status()).rejects.toMatchObject({ code: 'HTTP_502', message: '暂时无法完成请求，请稍后重试。' })
+    await expect(getLoginCapabilities()).rejects.toMatchObject({ code: 'HTTP_502', message: '暂时无法完成请求，请稍后重试。' })
   })
   it('只有401转换为未登录；403仍为权限错误', async () => {
     mockResponse({ code: 'UNAUTHENTICATED', message: '未登录' }, 401)

@@ -1,0 +1,29 @@
+# Linux专用独立部署草案；不包含本项目已有容器。不得与systemd实例同时运行。
+name: buildcare-egress
+services:
+  connect-egress:
+    build:
+      context: .
+    image: buildcare-egress:local-p0
+    container_name: buildcare-dedicated-egress
+    # 仅Linux。程序只bind 10.126.126.1；不存在该地址即启动失败，无0.0.0.0回退。
+    network_mode: host
+    read_only: true
+    user: "1000:1000"
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    pids_limit: 32
+    mem_limit: 192m
+    cpus: 1.0
+    ulimits:
+      nofile:
+        soft: 128
+        hard: 128
+    volumes:
+      - /etc/buildcare-egress/config.json:/etc/buildcare-egress/config.json:ro
+    restart: "no"
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "2"

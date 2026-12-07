@@ -49,6 +49,13 @@ public class AuthService {
         return new Me(true, user != null, context.identity().provider().id(), user == null ? null : user.displayName(),
                 user == null ? null : user.role(), (String) request.getSession(false).getAttribute(CSRF));
     }
+    public void requireSuperAdmin(HttpServletRequest request) {
+        AuthContext context = resolve(request, true);
+        if (context.user() == null || context.identity().boundUserId() == null
+                || !context.identity().boundUserId().equals(context.user().id())
+                || !"SUPER_ADMIN".equals(context.user().role()))
+            throw new ApiException(403, "SUPER_ADMIN_REQUIRED", "该操作需要已绑定的超级管理员账号");
+    }
     public void requireCsrf(HttpServletRequest request) {
         resolve(request, true);
         String expected = (String) request.getSession(false).getAttribute(CSRF);

@@ -10,12 +10,19 @@ server {
     # OAuth与邀请query禁止进入请求行日志；使用API脱敏requestId诊断。
     access_log off;
     error_log /dev/null crit;
+    if ($host != gczg.mmjai.cn) { return 444; }
     location / {
         # TODO: 实测EasyTier及宿主机限定来源后才能开放此上游。
         proxy_pass http://10.126.126.3:8300;
         proxy_set_header Host gczg.mmjai.cn;
         proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-Host gczg.mmjai.cn;
         proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header Forwarded "";
+        proxy_set_header X-Real-IP "";
+        # 由 prepare_ingress.py 生成 gateway-header.conf，安全传输至下方固定私密路径。
+        # 内容为固定 proxy_set_header，不能透传客户端的入口头；缺失时 nginx -t 失败。
+        include /etc/nginx/private/nux-buildcare-ingress-header.conf;
         proxy_connect_timeout 5s;
         proxy_read_timeout 30s;
     }

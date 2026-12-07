@@ -13,16 +13,18 @@
 | `MYSQL_DATABASE` / `MYSQL_USERNAME` | `nux_buildcare` / `buildcare` |
 | `MYSQL_PASSWORD` | 必须由本机受控环境注入，不能提交仓库或发进聊天 |
 | `MYSQL_SSL_MODE` | `PREFERRED`，适用于隔离开发私网；部署时按数据库 TLS 策略设置 |
-| `P0_ENVIRONMENT` | `development`；生产设置 `production` |
-| `P0_PUBLIC_BASE_URL` | 默认空。设置独立 HTTPS 源，如 `https://工程测试域名`；不允许路径、用户信息、查询或片段。本地开发仅接受 `http://localhost` 或 `http://127.0.0.1`，可带端口 |
+| `P0_ENVIRONMENT` | `development`；公网生产必须设置 `production`；其他拼写直接拒绝启动 |
+| `P0_PUBLIC_BASE_URL` | 开发默认空。生产必须为有效 HTTPS 公网域名源，本项目为 `https://gczg.mmjai.cn`；不允许 IP、localhost、内部/保留域名、路径、用户信息、查询或片段。本地开发仅接受 `http://localhost` 或 `http://127.0.0.1`，可带端口 |
 | `SESSION_COOKIE_SECURE` | 默认 `true`；本地 HTTP 验证需显式设置 `false`。生产设置为 `false` 会拒绝启动 |
 | `WECOM_CORP_ID` / `WECOM_AGENT_ID` / `WECOM_SECRET` | 默认空；缺一不提供企微授权入口 |
 | `P0_BOOTSTRAP_SUPERADMIN_USER_ID` | 默认空；仅精确匹配配置 CorpID 下真实 OAuth 返回的企微 UserID 时创建初始超管 |
 | `WECHAT_APP_ID` / `WECHAT_APP_SECRET` | 默认空；必须使用有网页授权能力的服务号 |
 | `WEDRIVE_SPACE_ID` | 默认空；仅用于显示配置状态，当前尚未实现微盘上传适配 |
-| `P0_EGRESS_PROXY_HOST` / `P0_EGRESS_PROXY_PORT` | 默认空 / `0`；可选标准 HTTP CONNECT 出口代理，目标为官方 HTTPS API。未配置时开发进程可能直连，但固定出口检查仍为 `NOT_CONFIGURED` |
+| `P0_EGRESS_PROXY_HOST` / `P0_EGRESS_PROXY_PORT` | 开发默认空 / `0`；生产必须完整配置标准 HTTP CONNECT 出口代理主机及 1–65535 端口，缺失/半配/格式错误直接拒绝启动。只在明确的开发模式允许未配置代理直接出站，详细诊断保持 `NOT_CONFIGURED` |
 
-出口代理必须在 ECS 自身限制来源、目标、方法/路径和服务身份，不能开放公网通用代理。应用只使用固定官方 API 地址、校验 TLS 证书、不跟随重定向，连接超时 3 秒、单请求超时 10 秒。仅设置代理参数不证明流量实际从 ECS 公网 IP 发出。
+出口代理必须在 ECS 自身限制来源、目标、方法/路径和服务身份，不能开放公网通用代理。应用只使用固定官方 API 地址、使用正常证书信任链并显式启用 HTTPS 主机名验证、不跟随重定向，连接超时 3 秒、单请求超时 10 秒。生产代理选择结果始终为已配置代理，不包含直接连接候选；代理失败返回脱敏平台失败，不会改用直连。仅设置代理参数不证明流量实际从 ECS 公网 IP 发出。
+
+启动时同时检查环境名称、HTTPS 公网源、安全会话 Cookie 和固定出口配置，出错即停止；OAuth 客户端构造时也独立检查网络约束。域名校验是配置格式与常见内部/保留域名检查，不会解析 DNS，也不能替代 ECS、DNS、证书与公网入口的真实验收。不要将 `development` 模式发布到公网。
 
 使用 Maven 17 容器时，在根项目网络中注入环境即可构建、启动。Flyway 启动时迁移 `p0_users`、`p0_user_identities`、`p0_identity_invites`、`p0_auth_audit` 和 `p0_oauth_diagnostics`；默认禁止 Flyway clean。数据库未就绪或迁移失败不会降级到内存数据源。
 
@@ -40,8 +42,9 @@ java -jar target/buildcare-p0-api-0.1.0-SNAPSHOT.jar
 
 | 方法与路径 | 返回或限制 |
 | --- | --- |
-| `GET /api/v1/health` | MySQL 可连接且 Flyway V1 成功时 `200 {"status":"UP"}`，否则 503 |
-| `GET /api/v1/p0/status` | `phase`、`overall`、逐项 `checks`、`capabilities`、`storage`；只有当前数据库连接/迁移检查可标记 `LOCAL_VERIFIED` |
+| `GET /api/v1/health` | 仅返回 `200 {"status":"UP"}` 或 `503 {"status":"DOWN"}`，不提供组件、迁移、配置或异常详情 |
+| `GET /api/v1/p0/status` | 匿名只返回 `{capabilities:{wecom:boolean,wechat:boolean}}`，供登录按钮决定是否可用，不包含内部配置诊断 |
+| `GET /api/v1/p0/status/details` | 要求真实 OAuth 后已绑定、当前启用的 `SUPER_ADMIN` 会话；返回 `phase`、`overall`、逐项 `checks`、`capabilities`、`storage`。匿名 401，未绑定及其他角色 403；角色/状态逐请求重新查询 |
 | `GET /api/v1/me` | 匿名 401；OAuth 后返回 `authenticated:true`、`bound`、`provider`、`csrfToken`；已绑定时另有 `displayName`、`role` |
 | `GET /api/v1/auth/wecom/authorize` | 缺配置返回 503；否则 `{authorizationUrl}`；同一浏览器必须保留会话 Cookie |
 | `GET /api/v1/auth/wechat/authorize` | 同上，使用服务号 `snsapi_base` |
@@ -51,7 +54,9 @@ java -jar target/buildcare-p0-api-0.1.0-SNAPSHOT.jar
 
 授权回调 URL 固定为 `P0_PUBLIC_BASE_URL + /api/v1/auth/{wecom|wechat}/callback`，不信任请求 Host 或转发头拼接回调地址。授权完成后尚未绑定的用户只能得到身份结果与邀请绑定所需能力。本 P0 没有全业务数据接口。
 
-`capabilities.wecom/wechat=true` 只表示必需配置齐备，可生成授权地址；不表示已通过真机接入。单图上限固定为 52,428,800 字节（50MiB），`storage.autoCleanupEnabled` 固定为 `false`，当前没有公开上传或清理操作。微盘适配和 NAS 归档未实现，不会用本机文件冒充真实外部存储。
+`capabilities.wecom/wechat=true` 只表示必需配置齐备，可生成授权地址；不表示已通过真机接入。单图上限固定为 52,428,800 字节（50MiB），超管详细响应中的 `storage.autoCleanupEnabled` 固定为 `false`，当前没有公开上传或清理操作。微盘适配和 NAS 归档未实现，不会用本机文件冒充真实外部存储。
+
+前端登录页继续读取 `/p0/status` 的 `capabilities`。详细 P0 看板必须先通过 `/me` 确认已绑定超管，再访问 `/p0/status/details`；不得从匿名状态响应推导基础设施或外部验收结论。传入 `role`、`userId`、请求头或查询参数均不能取得超管权限。
 
 通用错误格式为 `{code,message,requestId}`，不返回 SQL、异常栈、平台响应原文或凭证。会话每次 API 请求重新查询身份和人员启用状态，停用或解绑后原会话立即拒绝。服务端不记录 code、state、token、Secret 或完整 OAuth URL，部署网关也需要关闭/脱敏回调查询日志。
 
@@ -73,7 +78,7 @@ python tools/prepare_invite.py --target-user-id <人员UUID> --provider wechat -
 
 ## 验证范围
 
-本地单测验证 state 的浏览器绑定/过期/单次、未配置入口失败、停用/解绑失效和 CSRF。真实数据库集成测试仅允许数据库名 `nux_buildcare_test`，会清空该库的五张 P0 测试表；绝不回退到业务数据库或 H2。
+本地单测验证 state 的浏览器绑定/过期/单次、未配置入口失败、停用/解绑失效、CSRF、生产配置启动失败、固定出口选择、TLS 主机验证、固定官方主机/路径及脱敏上游失败。真实数据库集成测试仅允许数据库名 `nux_buildcare_test`，会清空该库的五张 P0 测试表；绝不回退到业务数据库或 H2。
 
 ```powershell
 # 以下变量由受控环境注入；不要打印密码。
@@ -83,6 +88,6 @@ python tools/prepare_invite.py --target-user-id <人员UUID> --provider wechat -
 mvn -B -ntp -Pintegration verify
 ```
 
-集成测试覆盖真实 Flyway/SQL、HTTP 安全失败路径、邀请核验/过期/锁定/并发一次性、身份冲突约束、停用和精确初始超管边界。仅测试源码替换身份平台适配器，以验证本地回调协议；运行包没有此适配器或测试入口。这类测试不证明腾讯接口、ECS 固定出口、真机、微盘/NAS、备份恢复和冷启动已通过。
+集成测试覆盖真实 Flyway/SQL、HTTP 安全失败路径、匿名最小响应、详细诊断超管隔离与实时降权/停用、邀请核验/过期/锁定/并发一次性、身份冲突约束、停用和精确初始超管边界。仅测试源码替换身份平台适配器，以验证本地回调协议；运行包没有此适配器或测试入口。这类测试不证明腾讯接口、ECS 固定出口、真机、微盘/NAS、备份恢复和冷启动已通过。
 
 P0 退出仍需记录员工与未关注服务号客户在 Android/iOS 的真实结果、各链路真实出口与错误码、50MiB 上传/读图耗时、NAS 哈希/断网恢复、安全清理及真实配额释放、冷启动记录，并明确存储方案和降级决策。

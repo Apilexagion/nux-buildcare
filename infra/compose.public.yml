@@ -1,0 +1,7 @@
+# 只有完成 ECS 检查、来源限制和固定出口实测后才启用。主 Compose 保持本地可运行。
+services:
+  web:
+    ports:
+      - "10.126.126.3:8300:8080"
+    volumes:
+      - ../.private/ingress/nginx.conf:/etc/nginx/conf.d/buildcare-public.conf:ro

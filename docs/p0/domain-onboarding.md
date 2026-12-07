@@ -1,8 +1,54 @@
-# gczg.mmjai.cn接入草案（尚未应用）
+# gczg.mmjai.cn接入与待核查状态
 
-2026-12-07用户选定该三级域名，父域mmjai.cn已有管理权限；尚未保存本项目域名/网关配置。
+2026-12-07用户选定该三级域名，父域mmjai.cn已有管理权限。最新用户已将A记录配置为47.109.102.198，并授权本项目最小、可回滚的公网入口/固定出口变更，已登录Workbench要求自行操作；无需再次请求相同授权。重大共享服务变更、重启及可能影响其他业务的操作仍需确认。
 
-只读实测：本机DNS及dns.google公共解析均返回10.126.126.3；本机该地址属于EasyTier接口et_5_fd08。HTTPS HEAD通过正常证书验证后返回既有nginx/1.26.3的404，未绕过证书验证。可能是已有泛域名/内网解析与默认虚拟主机，本次未读其配置、未添加记录或修改网关。此结果不表示手机公网可访问；私网A记录不能作为公网手机回调验收。
+## 最新观察与历史快照
+
+接管新增快照：权威 `dns1.hichina.com`、公共 `223.5.5.5`、默认解析器 A 均为 `47.109.102.198`，AAAA 未返回地址；强制该 IP 的 HTTPS 仍握手失败，22/TCP 拒绝连接。下表为 GC01 期间的历史观察，本次未复现此前 DNS 分歧，不代表手机/公网链路通过。原始命令和范围见 [恢复验证](../testing/2026-12-07-recovery.md)。
+
+| 观察 | 结果与边界 |
+|---|---|
+| 用户后台配置 | 已报告A指47.109.102.198；不等于各递归/权威节点已一致 |
+| 指定223.5.5.5查询 | 返回10.126.126.3，属于私网地址 |
+| 本机默认DNS查询 | 返回A 47.109.102.198及AAAA `240e:39a:322:1c21:1fb2:4e65:8387:331d`，IPv6来源和实际服务未确认 |
+| 直连DoH | 请求超时，不能用来确认权威记录 |
+| 强制47.109.102.198的HTTPS | TLS失败，尚未证明目标证书/监听可用；没有关闭证书验证 |
+| 云助手实例表（最新） | 已确认47.109.102.198对应成都Windows实例i-2vch5359jxxg1mqb9as9；精确系统版本及既有服务仍未知 |
+| 远端命令 | 浏览器多次超时，没有有效执行结果，已停止云助手重试；不能把画面、命令草稿或点击当作执行完成 |
+| 专用SSH | 本机密钥已生成，私钥ACL仅当前用户/SYSTEM；远端授权、指纹和SSH连接未验证 |
+
+历史早期只读检查曾见本机DNS及dns.google返回10.126.126.3，本机该地址属于EasyTier接口et_5_fd08，正常证书验证后的HTTPS HEAD到既有nginx/1.26.3返回404。保留这一快照用于比较，不覆盖最新分歧，也不推断该nginx位于ECS。私网404、默认解析的新A或用户保存DNS，均不能单独作为公网手机回调通过证据。
+
+早期Workbench仅显示Administrator Windows RDP、当时尚未确认实例身份的观察保留为历史；最新实例表确认优先。当前唯一用户操作为执行本项目 [Windows只读脚本](../../tools/dev/inspect_ecs_windows.ps1) 并返回脱敏结果，执行细节以专项说明为准；保留专用SSH密钥，不安装新服务，不继续云助手超时重试。
+
+## Windows 只读检查与后续 SSH
+
+先将本交付包中的 `tools/dev/inspect_ecs_windows.ps1` 原样复制到目标 Windows ECS 的 `C:\Temp\nux-buildcare\inspect_ecs_windows.ps1`。通过当前已可信登录的 RDP/控制台，在该服务器的 PowerShell 中执行下列命令；如普通权限只能取得部分信息，可在已有管理员会话中执行，不安装组件、不调整服务或防火墙：
+
+```powershell
+powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File 'C:\Temp\nux-buildcare\inspect_ecs_windows.ps1' |
+    Out-File -LiteralPath 'C:\Temp\nux-buildcare\ecs-inspection.json' -Encoding utf8
+Get-Content -LiteralPath 'C:\Temp\nux-buildcare\ecs-inspection.json' -Raw
+```
+
+`-ExecutionPolicy Bypass` 只作用于这一次新进程，不永久修改执行策略。复制脚本与保存 JSON 仅写入上述专用临时目录；检查脚本本身不写文件、不联网、不安装或调整服务、防火墙、SSH 配置与密钥。它读取系统/目标服务元数据、相关及 22/80/443 监听、EasyTier 地址、有限工具版本；仅在已经运行的 `sshd` 服务与进程路径一致、路径及祖先均非重解析点时，调用该既有 `sshd.exe -T` 检查配置，并仅读取对应 Ed25519 **公钥 `.pub`**。脚本不读取私钥、Secret、应用环境变量或其他项目配置，也不输出完整服务命令行、配置全文、其他项目日志。
+
+JSON 含当前账号/SID、路径、IP 和公钥指纹，是诊断资料；回传前可遮盖无关账号和路径中的用户目录，但请保留 Windows 版本、`sshd` 状态/`configurationStatus`、端口、目标 EasyTier 地址及 `notes`。不要追加 `.env`、密码、私钥、完整 SSH 配置或授权密钥文件。出现 `INSPECTION_PARTIAL_ERROR_DETAILS_REDACTED` 时代表部分检查失败，不能按空数组推断服务或监听不存在。
+
+默认 `connectionContext=GLOBAL_ONLY_NOT_AUTHORIZATION_DECISION` 不证明指定账号可以登录；Windows 管理员常有单独的 `Match` 授权文件和 ACL，须在检查结果到达后按实际账号、组和现有配置继续核验。只有实际连接两端地址已确定时，才能追加 `-TargetUser`、`-ClientAddress`、`-LocalAddress`、`-LocalPort` 得到对应 `sshd -T -C` 结果；其中 `host` 暂以客户端 IP 填写，`Match Host` 仍需另验。`SSHD_T_SUCCEEDED_RUNTIME_RELOAD_UNVERIFIED` 只证明磁盘配置可解析，不能证明运行进程已经重载；默认公钥发现也不证明它正在被服务器使用。
+
+当前不要求安装 OpenSSH、授权公钥或连接 SSH。本机专用密钥继续保留，不必重新运行准备工具。`prepare_ssh.py` 已修复为只准备本机密钥及 Windows 待验证记录，不再生成 Linux 授权脚本；如存在历史 `.private/ssh/authorize-buildcare-key.sh`，保留原文件并标记 `HISTORICAL_LINUX_NOT_APPLICABLE_DO_NOT_EXECUTE`，不得在 Windows 执行。工具仅对自己的目录/密钥设置 ACL，不能用它代替远端授权。
+
+待真实端口、账号、现有授权文件及 ACL 核实，并通过可信控制台核验服务器实际呈现的 Ed25519 指纹后，才把核实后的公钥写入本项目专用 `.private/ssh/known_hosts`。后续连接命令形态如下，尖括号字段按真实结果填写；此模板当前尚未执行，缺少已核验的 known_hosts 时必须失败，不能关闭严格校验或自动接受新指纹：
+
+```powershell
+ssh.exe -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes `
+    -o 'UserKnownHostsFile=F:\CODE\工程整改与售后\nux-buildcare\.private\ssh\known_hosts' `
+    -i "$env:USERPROFILE\.ssh\nux-buildcare\id_ed25519" `
+    -p <已核实端口> '<已核实账号>@47.109.102.198' whoami
+```
+
+`known_hosts` 的主机字段在 22 端口使用 `47.109.102.198`，其他端口使用 `[47.109.102.198]:端口`；用户密钥指纹与服务器主机密钥指纹是两类不同证据。仅凭 `ssh-keyscan` 网络输出、目录中存在 `.pub` 或本机密钥已生成，均不能认定远端身份和 SSH 已通过。专项本地验证见 [Windows/SSH 工具测试](../testing/2026-12-07-windows-ssh.md)。
 
 ## 平台中填写的准确地址
 
@@ -16,15 +62,17 @@
 | 绑定入口 | `https://gczg.mmjai.cn/bind?token=<单次邀请>`；核验码独立交付 |
 | 会话配置 | `SESSION_COOKIE_SECURE=true`；HTTPS生产使用 `P0_ENVIRONMENT=production` |
 
-平台要求的域名校验文件由你在对应后台下载后放入本项目受控目录，核对文件名与内容，再在该虚拟主机精确提供静态文件。不能套用其他项目校验文件或公开任意本机目录。本机.env尚未启用上述公共地址，避免配置状态被误认为已开放。
+平台要求的域名校验文件由负责人在对应后台下载后，通过本项目导入工具按原始字节保存并精确提供单文件路由，见domain-verification.md。不能套用其他项目校验文件或公开任意本机目录。域名工具23项Linux容器、15项入口隔离及44项本机整合HTTP已通过，证据见 [本轮部署](../testing/2026-12-07-public-boundary.md) 和 [入口测试](../testing/2026-12-07-ingress.md)；它们只证明本地边界，不证明平台校验或公网可达。配置工具不自动启用production/Secure，本记录不读取真实.env判断配置是否齐备。
 
 ## 网关与网络实施顺序
 
-1. 你确认域名解析要供手机公网使用，并授权为本项目新增独立虚拟主机/证书。先备份既有网关配置，保留80/443现有业务路由。
-2. 核对真实ECS公网地址（计划47.109.102.198目前未核验）及EasyTier链路。将本项目公网A记录指向核实的HTTPS入口，不能盲目把计划IP写入DNS。
-3. 实测ECS经EasyTier可到宿主机。经批准后新增只绑定EasyTier地址的本项目8300入口，源仅允许ECS；当前15173/18180仍仅localhost，DB不开放端口。不修改既有8188/3010等服务。
-4. ECS新增独立server_name gczg.mmjai.cn，TLS证书挂载/续期由现有证书体系管理；代理仅到经验证的10.126.126.3:8300。草案见infra/nginx/gateway.p0.conf.example，所有TODO填实测值后nginx -t再由你确认启用。
-5. 可信IP使用真实受控出口。ECS入站反代不等于固定出站；应用与微盘工具的可选CONNECT参数只提供传输能力，尚无已配置代理。CONNECT只能限制目标主机/端口，TLS内路径/方法需应用固定端点或专用API网关执行，不能宣称普通CONNECT已实现全路径白名单/服务认证。需要在真实网关设计中补齐并实测，禁止公网通用代理。
-6. 平台可信域名/IP及可见范围配置后，执行双手机OAuth与50MiB闭环，记录真实错误码、请求ID、出口IP及耗时，再决定P0是否通过。
+1. 当前先由用户在已确认的成都Windows实例执行本项目只读脚本，取得精确系统版本、网络接口、80/443监听及服务管理方式的脱敏结果。实例身份已确认，无需重复查证OS大类；浏览器无有效远端命令结果且已停止重试。专用SSH密钥保留，先不授权、不安装新服务；禁止执行Linux安装/授权脚本，不因已有草案假定远端存在nginx/Caddy。
+2. 核对域名平台当前权威NS、A、AAAA和TTL，分别记录权威/递归结果及时间，解释223.5.5.5与默认DNS分歧。核实AAAA是否属于本项目受控入口，避免手机优先IPv6落到其他服务；不得先删除共享记录或反复覆盖用户已保存A。DoH超时和TLS失败按阶段分别排查，不关闭证书校验。
+3. 核查47.109.102.198的实际HTTPS入口和EasyTier链路，备份相关路由/证书引用及回滚方式，保留已有业务。按真实OS选择独立站点与证书配置；现有Linux/nginx示例只有在环境被证明适用后才可转换为实施方案。证书名称、链、到期和SNI均须正常验证。
+4. 实测ECS经EasyTier到宿主机后，按已授权范围启用本项目独立8300入口；只绑定10.126.126.3、限ECS来源，并核验项目入口认证。公共Compose为待启用草案，不能把文件存在当已开放。当前15173/18180仍仅localhost，DB不映射宿主机，不改既有8188/3010等服务。
+5. 核对真实受控出口和EasyTier节点认证/ACL。专用CONNECT实现及本地20项测试见egress.md，远端尚未部署/验收；只限制精确目标主机/443与已校验数值IP，不检查TLS内路径/方法，也不能冒称应用层服务认证。应用固定腾讯端点、验证证书并禁重定向；production必须完整固定代理且失败关闭，禁止通用公网代理和直连降级。
+6. 本轮本机整合HTTP已完成；在真实公网入口和固定出口通过后，再配置真实平台可信域名/IP及可见范围，执行Android/iOS企微/微信OAuth与微盘50MiB闭环。保留脱敏错误码、请求ID、出口证据和耗时，完成独立NAS/备份/清理语义及冷启动验收后再决定P0是否通过。
 
-本文件是可审查草案，未执行DNS、证书、EasyTier、防火墙或既有网关变更。
+本文件记录用户已完成的DNS配置及最新只读观察；未将证书、EasyTier、防火墙、ECS站点、固定出口或真实OAuth标记为已通过。具体实施和回退由专项部署/SSH文档持续记录，不能拿Linux测试或本机预览替代远端证据。
+
+本轮8个等权交付包中，本地安全边界、配置工具、域名校验工具、部署HTTP4项已验；SSH、公网HTTPS、固定出口、真实平台与存储设备4项未验。50%是本轮完成估计，不是整个项目或P0验收比例，原定范围不缩减，P0外部仍BLOCKED。

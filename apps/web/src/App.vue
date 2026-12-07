@@ -12,7 +12,7 @@ watch(dark, (value) => {
   try { localStorage.setItem('buildcare-theme', value ? 'dark' : 'light') } catch { /* 不影响页面。 */ }
 })
 const navigation = [
-  { to: '/p0', label: '接入状态' },
+  { to: '/p0', label: '登录' },
   { to: '/auth/result', label: '身份验证' },
   { to: '/bind', label: '邀请绑定' },
   { to: '/p0/media', label: '照片验证' },
@@ -25,7 +25,7 @@ const navigation = [
     <a class="skip-link" href="#main">跳转到正文</a>
     <header class="app-header">
       <div class="header-inner">
-        <RouterLink class="brand" to="/p0" aria-label="工程整改与售后，前往接入状态"><span class="brand-mark" aria-hidden="true">工</span><span>工程整改与售后</span></RouterLink>
+        <RouterLink class="brand" to="/p0" aria-label="工程整改与售后，前往登录"><span class="brand-mark" aria-hidden="true">工</span><span>工程整改与售后</span></RouterLink>
         <button class="theme-button" :aria-pressed="dark" :aria-label="dark ? '切换浅色主题' : '切换深色主题'" @click="dark = !dark">
           <svg v-if="dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19" /></svg>
           <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z" /></svg>

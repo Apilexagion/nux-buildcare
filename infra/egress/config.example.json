@@ -1,0 +1,17 @@
+{
+  "listenHost": "10.126.126.1",
+  "listenPort": 18443,
+  "allowedSource": "10.126.126.3",
+  "additionalDownloadHosts": [],
+  "enableManagementEcho": false,
+  "maxConnections": 8,
+  "maxRequestsPerMinute": 60,
+  "maxHeaderBytes": 8192,
+  "headerTimeoutMs": 5000,
+  "dnsTimeoutMs": 3000,
+  "connectTimeoutMs": 5000,
+  "idleTimeoutMs": 30000,
+  "tunnelTimeoutMs": 180000,
+  "maxBytesPerTunnel": 268435456,
+  "bytesPerSecondPerTunnel": 8388608
+}
