@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+# 需求/视觉基线按字节保留，禁止自动换行归一化破坏SHA256。
+/电竞工程整改_多角色实操演示_V5.6.html -text -whitespace
+/电竞工程整改_多角色实操演示_V5.6_MeiUI.html -text -whitespace
+/docs/baseline/MeiUI.md -text
+*.png -text
+*.jpg -text
+*.docx -text

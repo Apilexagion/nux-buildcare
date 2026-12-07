@@ -1,0 +1,30 @@
+{
+  "recordedAt": "2026-12-07",
+  "files": [
+    {
+      "path": "电竞工程质量整改管理平台_完整开发计划书_V2.1.docx",
+      "bytes": 514786,
+      "sha256": "7507d8920fac9c66422a526697cd0e7858cb8a9b084450817d7b4b26cb5fc168"
+    },
+    {
+      "path": "电竞工程_完整人员权限矩阵_V5.6.png",
+      "bytes": 408738,
+      "sha256": "b18b3cc345ffbf9e83d9e472a1929ffd354859a3f235814c23b90857e4b42e67"
+    },
+    {
+      "path": "电竞工程整改_多角色实操演示_V5.6.html",
+      "bytes": 174458,
+      "sha256": "d50458ffdd758e52b4bbbb956670089d29558ac94a6defa0b32c8830050524e2"
+    },
+    {
+      "path": "电竞工程整改_多角色实操演示_V5.6_MeiUI.html",
+      "bytes": 202262,
+      "sha256": "69382b972b5a85786ec482e60804e955d18725bf53a502bc6bc2c7117fb4465d"
+    },
+    {
+      "path": "docs/baseline/MeiUI.md",
+      "bytes": 17305,
+      "sha256": "47f6979cf4d615d61564c187f2bb318d6e1d159632d9460ec840c83ff48f5d6a"
+    }
+  ]
+}

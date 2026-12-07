@@ -1,0 +1,92 @@
+{
+  "recordedAt": "2026-12-07",
+  "scope": "LOCAL_RUNNING_CONTAINERS_ONLY",
+  "checks": [
+    {
+      "path": "/api/v1/health",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/p0/status",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/me",
+      "method": "GET",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wecom/authorize",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wechat/authorize",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/invites/consume",
+      "method": "POST",
+      "status": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "path": "/api/v1/auth/wechat/callback",
+      "method": "GET",
+      "status": 503,
+      "expected": 503,
+      "passed": true
+    },
+    {
+      "path": "/p0",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/auth/result",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/bind",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/p0/media",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "path": "/p0/storage",
+      "method": "GET",
+      "status": 200,
+      "expected": 200,
+      "passed": true
+    }
+  ],
+  "sensitiveQueryAbsentFromLogs": true,
+  "overallExternalGate": "BLOCKED"
+}

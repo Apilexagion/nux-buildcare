@@ -1,0 +1,152 @@
+{
+  "captured_at": "2026-12-07T07:15:01.017Z",
+  "scope": "LOCAL_AND_UNAUTHENTICATED_NETWORK_ONLY",
+  "tests": {
+    "command": "node --test tools/p0/p0-probe.test.mjs",
+    "passed": true,
+    "count": 9,
+    "failed": 0,
+    "controlled_proxy_test": "本地CONNECT故障注入，验证fetch确经配置代理且NO_PROXY=*不绕过；未验证真实固定出口"
+  },
+  "fixture_manifest": {
+    "schema_version": 1,
+    "command": "manifest",
+    "started_at": "2026-12-07T07:03:25.308Z",
+    "completed_at": "2026-12-07T07:03:26.021Z",
+    "status": "LOCAL_MANIFEST_ONLY",
+    "bytes": 52428800,
+    "sha256": "090a7283b2113087512f73847003a40be801d08da89659d968a1cbbed5ffba35",
+    "sha1": "a753ccdc2a88f458104007468ffb1c3996503b1c",
+    "block_bytes": 2097152,
+    "block_sha": [
+      "4ef305694d60792f79a7d75d7661ef6224b411d2",
+      "2332025f423508b242164321ecc422e3ee3d47b7",
+      "0481d814b66cb9840018a1ccac7100638c80cba7",
+      "fa78f3077edcacfff969176635f2f09eed1c63ff",
+      "5b239651f3ce8a0c84c93e37d17f47b21bdb9e8c",
+      "65b2e2ca87fe2be79ee8e97570850b31cfb111b8",
+      "7456df56e99a5079b530024fc4e6298e1ac538c5",
+      "2e735716d05a79a0f4935c7a9477f0b7ecb77c36",
+      "61c2d251c9a986918ef917976ec80c55752554dc",
+      "3a55b1bdbdea8cf5d5685826e84d1124774bbc2a",
+      "54b5da950173a5eff8cd326af309da0640988aca",
+      "f8c1e99c700ea2a80ad55af118356f52d25176bc",
+      "391e103ed0aa724f21994a31a560e768b3100527",
+      "36db82b4d1a4a81b79f2e6f0db7531403f3ee6f8",
+      "53e13271e8abd9619e7a14ab498488cf00b448c0",
+      "cfb6393a12b8cf6a07c14caa28e6c0972f9913ec",
+      "e18ce37413d702446b38313281cf5e11a081b113",
+      "56222352029e503a6d8614fe1e926f45344f6ae7",
+      "77c12f4653ba10c22ed15c71ecd912a82210c558",
+      "6443e774f9f715d19233969dd2c8c8b39f46d4d2",
+      "bbc096326a34ad4d28a13dc26f7ea2d254f68973",
+      "52770a04049460b314309d3ebde4a8ac281a47fd",
+      "4324534dce83e40d0ee59c353e58cc0f161f467c",
+      "9941110a077ffaec3c35477861d2848d291ddf38",
+      "a753ccdc2a88f458104007468ffb1c3996503b1c"
+    ]
+  },
+  "network": {
+    "schema_version": 1,
+    "command": "network",
+    "started_at": "2026-12-07T07:12:13.583Z",
+    "completed_at": "2026-12-07T07:12:14.391Z",
+    "status": "PASS_TLS_ONLY",
+    "checks": [
+      {
+        "host": "qyapi.weixin.qq.com",
+        "status": "TLS_REACHABLE",
+        "dns_records": 2,
+        "http_status": 403,
+        "milliseconds": 139
+      },
+      {
+        "host": "api.weixin.qq.com",
+        "status": "TLS_REACHABLE",
+        "dns_records": 4,
+        "http_status": 405,
+        "milliseconds": 137
+      },
+      {
+        "host": "open.weixin.qq.com",
+        "status": "TLS_REACHABLE",
+        "dns_records": 12,
+        "http_status": 200,
+        "milliseconds": 202
+      },
+      {
+        "host": "developer.work.weixin.qq.com",
+        "status": "TLS_REACHABLE",
+        "dns_records": 2,
+        "http_status": 200,
+        "milliseconds": 789
+      },
+      {
+        "host": "developers.weixin.qq.com",
+        "status": "TLS_REACHABLE",
+        "dns_records": 12,
+        "http_status": 302,
+        "milliseconds": 280
+      }
+    ],
+    "route": {
+      "kind": "DEFAULT_NETWORK_UNVERIFIED"
+    },
+    "egress": {
+      "status": "BLOCKED",
+      "reason": "尚未核验受控固定出口；单次连通性不代表固定出口"
+    },
+    "note": "不代表 OAuth、微盘权限、企业可信 IP 或真实业务链路通过"
+  },
+  "wedrive": {
+    "schema_version": 1,
+    "command": "wedrive",
+    "started_at": "2026-12-07T07:04:09.120Z",
+    "completed_at": "2026-12-07T07:04:09.121Z",
+    "status": "BLOCKED",
+    "missing": [
+      "WECOM_CORP_ID",
+      "WECOM_WEDRIVE_SECRET（或 WECOM_SECRET）",
+      "WEDRIVE_SPACE_ID",
+      "WEDRIVE_FOLDER_ID",
+      "WEDRIVE_DOWNLOAD_HOSTS"
+    ],
+    "external_write_performed": false
+  },
+  "nas": {
+    "schema_version": 1,
+    "command": "archive",
+    "started_at": "2026-12-07T07:03:25.309Z",
+    "completed_at": "2026-12-07T07:03:25.310Z",
+    "status": "BLOCKED",
+    "reason": "缺少明确配置的 BUILDCARE_P0_NAS_ROOT 或 --nas-root"
+  },
+  "local_archive": {
+    "schema_version": 1,
+    "command": "archive",
+    "started_at": "2026-12-07T07:04:14.590Z",
+    "completed_at": "2026-12-07T07:04:16.284Z",
+    "status": "LOCAL_PASS_NAS_UNVERIFIED",
+    "kind": "LOCAL_OR_UNVERIFIED_MOUNT",
+    "mount_verified": false,
+    "run_id": "65b97ad5-1d12-4930-b1b7-5d4998392633",
+    "target_fingerprint": "e30a23a948467804",
+    "bytes": 52428800,
+    "sha256": "090a7283b2113087512f73847003a40be801d08da89659d968a1cbbed5ffba35",
+    "readback_sha256": "090a7283b2113087512f73847003a40be801d08da89659d968a1cbbed5ffba35",
+    "retained": true,
+    "note": "仅验证新建 P0 测试文件的写入、落盘及回读；文件保留，未删除任何数据。未验证快照、异机恢复或 NAS 备份策略。"
+  },
+  "independent_sha256_check": {
+    "tool": "PowerShell Get-FileHash -Algorithm SHA256",
+    "matched": true
+  },
+  "not_verified": [
+    "REAL_OAUTH",
+    "REAL_WEDRIVE_UPLOAD_DOWNLOAD",
+    "REAL_NAS",
+    "FIXED_EGRESS",
+    "RECYCLE_BIN_CAPACITY_RELEASE",
+    "COLD_START"
+  ]
+}

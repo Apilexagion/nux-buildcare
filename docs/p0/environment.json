@@ -1,0 +1,25 @@
+{
+  "recordedAt": "2026-12-07",
+  "os": "Windows 10 Pro 10.0.19045",
+  "cpu": "Intel Core i7-10700F (8C/16T)",
+  "memoryGiBApprox": 32,
+  "disk": "F: NTFS;约119.7GB可用（启动检查值）",
+  "java": "17.0.18",
+  "node": "24.14.1",
+  "npm": "11.11.0",
+  "dockerEngine": "29.4.3",
+  "compose": "5.1.3",
+  "mavenOnHost": false,
+  "finalHostConfirmedByUser": true,
+  "apiPort": 18180,
+  "webPort": 15173,
+  "databasePublished": false,
+  "existingWorkloads": "既有业务容器ID/状态仅保存在.private/containers-before.txt；不读取其环境变量或凭证",
+  "limits": "P0: MySQL768MiB/1CPU,API768MiB/1.5CPU,Nginx128MiB/0.5CPU；构建临时1536MiB/2CPU",
+  "notVerified": [
+    "Windows安全更新/ESU支持状态",
+    "EasyTier/ECS/NAS真实网络",
+    "实际3Mbps出口瓶颈",
+    "主机无人登录冷启动及故障恢复"
+  ]
+}

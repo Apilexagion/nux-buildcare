@@ -1,0 +1,23 @@
+# 草案，未启用。必须先确认本项目EasyTier:8300入口、TLS路径及源限制。
+# 不可复制覆盖现有nginx.conf；仅作为新增独立虚拟主机的review模板。
+server {
+    listen 443 ssl;
+    server_name gczg.mmjai.cn;
+    ssl_certificate /TODO/managed/gczg.mmjai.cn/fullchain.pem;
+    ssl_certificate_key /TODO/managed/gczg.mmjai.cn/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    client_max_body_size 51m;
+    # OAuth与邀请query禁止进入请求行日志；使用API脱敏requestId诊断。
+    access_log off;
+    error_log /dev/null crit;
+    location / {
+        # TODO: 实测EasyTier及宿主机限定来源后才能开放此上游。
+        proxy_pass http://10.126.126.3:8300;
+        proxy_set_header Host gczg.mmjai.cn;
+        proxy_set_header X-Forwarded-Proto https;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_connect_timeout 5s;
+        proxy_read_timeout 30s;
+    }
+    # TODO: 平台域名校验文件按准确文件名另加location，不能公开任意目录。
+}

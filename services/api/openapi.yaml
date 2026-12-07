@@ -1,0 +1,238 @@
+openapi: 3.1.0
+info:
+  title: 工程整改 P0 技术接入验证接口
+  version: 0.1.0
+  description: >-
+    仅覆盖最小技术接入。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
+    微盘/NAS、固定出口、真机和冷启动已通过。overall 固定为 BLOCKED，自动清理固定关闭。
+servers:
+  - url: /api/v1
+paths:
+  /health:
+    get:
+      summary: 检查当前 MySQL 连接与 Flyway 迁移
+      responses:
+        '200':
+          description: MySQL 可用且 V1 迁移记录存在
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, const: UP}
+                required: [status]
+        '503':
+          description: 数据库或迁移不可用
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: {type: string, const: DOWN}
+                required: [status]
+  /p0/status:
+    get:
+      summary: 返回准确的配置和本地验证状态
+      responses:
+        '200':
+          description: 能力布尔值只表示必需配置齐备
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/P0Status'}
+  /me:
+    get:
+      summary: 查询当前 OAuth 会话及绑定状态
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 已完成 OAuth，可尚未绑定人员；不返回外部身份 ID 或平台凭证
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /auth/{provider}/authorize:
+    get:
+      summary: 生成真实 OAuth 授权地址并将 state 绑定到当前浏览器会话
+      parameters:
+        - {$ref: '#/components/parameters/Provider'}
+      responses:
+        '200':
+          description: state 为 256 位随机值的 64 位十六进制，5 分钟单次有效；浏览器需要保留 Cookie
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorizationUrl: {type: string, format: uri}
+                required: [authorizationUrl]
+        '404': {$ref: '#/components/responses/NotFound'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /auth/{provider}/callback:
+    get:
+      summary: 消费浏览器绑定 state 并在服务端换取真实身份
+      parameters:
+        - {$ref: '#/components/parameters/Provider'}
+        - name: code
+          in: query
+          required: true
+          schema: {type: string, minLength: 1, maxLength: 2048}
+          description: 平台一次性凭据，不得记录到网关日志或前端持久化
+        - name: state
+          in: query
+          required: true
+          schema: {type: string, maxLength: 128}
+      responses:
+        '302':
+          description: 成功建立或更新 OAuth 会话，轮换会话 ID 与 CSRF；未匹配人员时 bound=false
+          headers:
+            Location:
+              schema: {type: string, const: /auth/result}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '502':
+          description: 平台身份验证失败；整数 errcode 按 requestId 脱敏存入受控数据库，不返回平台响应原文
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /invites/consume:
+    post:
+      summary: 将已通过 OAuth 的真实身份绑定到受邀非超管人员
+      description: >-
+        只接受既有邀请；没有公开创建邀请或自注册。令牌及核验码只存哈希，MySQL 行锁与唯一约束保护
+        原子消费。错误核验累计五次锁定，邀请不得授予或绑定超级管理员。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, verificationCode]
+              properties:
+                token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', writeOnly: true}
+                verificationCode: {type: string, pattern: '^[0-9]{8}$', writeOnly: true}
+      responses:
+        '200':
+          description: 绑定成功，返回已绑定人员与轮换后的 CSRF
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Me'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409':
+          description: 邀请重放或身份绑定冲突
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '410':
+          description: 邀请已过期或撤销
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '423':
+          description: 核验错误次数达到上限
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Error'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /auth/logout:
+    post:
+      summary: 销毁当前服务端会话
+      security: [{sessionCookie: [], csrfToken: []}]
+      responses:
+        '204': {description: 会话已失效}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: BUILDCARE_SESSION
+      description: HttpOnly、SameSite=Lax，生产环境必须 Secure
+    csrfToken:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: 从当前 /me 响应获取；OAuth 和绑定完成后轮换
+  parameters:
+    Provider:
+      name: provider
+      in: path
+      required: true
+      schema: {type: string, enum: [wecom, wechat]}
+  responses:
+    BadRequest:
+      description: 请求格式、state 或邀请核验失败
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unauthorized:
+      description: 未登录、账号停用或身份绑定已撤销
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Forbidden:
+      description: CSRF、身份来源或目标账号不允许该操作
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    NotFound:
+      description: 身份来源或接口不存在
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+    Unavailable:
+      description: 接入未配置或数据库暂时不可用
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
+  schemas:
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+        requestId: {type: string, format: uuid}
+    Me:
+      type: object
+      required: [authenticated, bound, provider, csrfToken]
+      properties:
+        authenticated: {type: boolean, const: true}
+        bound: {type: boolean}
+        provider: {type: string, enum: [wecom, wechat]}
+        displayName: {type: string}
+        role: {type: string, enum: [SUPER_ADMIN, ADMIN, PROJECT_MANAGER, DESIGNER, WORKER, CUSTOMER, AFTERSALES_REVIEWER]}
+        csrfToken: {type: string, description: 当前浏览器会话的 CSRF 凭据，不得持久化到日志}
+    P0Status:
+      type: object
+      required: [phase, overall, checks, capabilities, storage]
+      properties:
+        phase: {type: string, const: P0}
+        overall: {type: string, const: BLOCKED}
+        checks:
+          type: array
+          items:
+            type: object
+            required: [id, name, status, detail]
+            properties:
+              id: {type: string}
+              name: {type: string}
+              status: {type: string, enum: [LOCAL_VERIFIED, CONFIGURED_UNVERIFIED, NOT_CONFIGURED, BLOCKED, NOT_RUN]}
+              detail: {type: string}
+        capabilities:
+          type: object
+          required: [wecom, wechat]
+          properties:
+            wecom: {type: boolean, description: 仅表示必需配置齐备}
+            wechat: {type: boolean, description: 仅表示必需配置齐备}
+        storage:
+          type: object
+          required: [maxFileBytes, autoCleanupEnabled]
+          properties:
+            maxFileBytes: {type: integer, const: 52428800}
+            autoCleanupEnabled: {type: boolean, const: false}

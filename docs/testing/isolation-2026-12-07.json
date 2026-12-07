@@ -1,0 +1,17 @@
+{
+  "recordedAt": "2026-12-07",
+  "baselineExistingContainerCount": 7,
+  "remainingExistingContainerCount": 5,
+  "remainingContainerIdsUnchanged": true,
+  "remainingContainersStillRunning": true,
+  "externalConcurrentChanges": {
+    "removedContainers": [
+      "mmj_wechat_dev-api-1",
+      "mmj_wechat_dev-mysql-1"
+    ],
+    "confirmedByUser": "其他任务正在调整（2026-12-07用户确认）"
+  },
+  "projectResources": "nux-buildcare-p0",
+  "existingContainerSecretsRead": false,
+  "limitations": "只比较容器ID/运行状态，未对其他业务功能回归；不能声称全部原容器未变化。"
+}

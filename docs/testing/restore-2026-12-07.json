@@ -1,0 +1,19 @@
+{
+  "createdAt": "2026-12-07T07:28:30.822726+00:00",
+  "outcome": "LOCAL_DATABASE_RESTORE_VERIFIED",
+  "scope": "仅本项目同一 MySQL 实例的新库恢复验证，不等于 NAS 独立备份验收。",
+  "originalDatabasesUntouched": true,
+  "restoreDatabaseRetained": true,
+  "backupHashVerified": true,
+  "configurationHashVerified": true,
+  "expectedBackupTableRowCounts": {
+    "flyway_schema_history": 2,
+    "p0_auth_audit": 0,
+    "p0_identity_invites": 0,
+    "p0_oauth_diagnostics": 0,
+    "p0_user_identities": 0,
+    "p0_users": 0
+  },
+  "restoredMatchesBackupTableRowCounts": true,
+  "migrationHistoryMatchesCurrentSource": true
+}

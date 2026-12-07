@@ -1,0 +1,7 @@
+**
+!services/
+!services/api/
+!services/api/target/
+!services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar
+!infra/
+!infra/Dockerfile.api-local

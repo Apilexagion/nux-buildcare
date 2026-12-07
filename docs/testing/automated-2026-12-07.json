@@ -1,0 +1,77 @@
+{
+  "recordedAt": "2026-12-07",
+  "backend": [
+    {
+      "kind": "unit",
+      "suite": "cn.meijia.buildcare.AuthServiceTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "timeSeconds": 2.109,
+      "cases": [
+        "csrfIsRequiredEvenForAnUnboundOAuthSession",
+        "everyRequestRechecksDisabledAndRevokedUsers"
+      ]
+    },
+    {
+      "kind": "unit",
+      "suite": "cn.meijia.buildcare.OAuthStateStoreTest",
+      "tests": 5,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "timeSeconds": 0.041,
+      "cases": [
+        "stateIsBoundToBrowserAndCanOnlyBeConsumedOnce",
+        "expiredAndCrossProviderStatesAreRejected",
+        "configurationToStringDoesNotExposeCredentials",
+        "unconfiguredProviderDoesNotIssueAuthorizationOrCreateASession",
+        "reissuingAuthorizationInvalidatesPreviousState"
+      ]
+    },
+    {
+      "kind": "unit",
+      "suite": "cn.meijia.buildcare.TencentOAuthGatewayTest",
+      "tests": 2,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "timeSeconds": 0.343,
+      "cases": [
+        "upstreamErrorOnlyPersistsIntegerCodeAndNeverExposesResponseOrCause",
+        "timeoutAndMalformedJsonFailClosedWithSanitizedDiagnostics"
+      ]
+    },
+    {
+      "kind": "mysql-integration",
+      "suite": "cn.meijia.buildcare.P0IntegrationIT",
+      "tests": 7,
+      "failures": 0,
+      "errors": 0,
+      "skipped": 0,
+      "timeSeconds": 9.002,
+      "cases": [
+        "callbackRequiresSameBrowserAndSingleUseStateAndDoesNotExposeExternalIdentity",
+        "concurrentConsumptionCommitsExactlyOneBindingAndOneAudit",
+        "healthAndStatusUseRealMySQLWhileExternalGatesStayUnverified",
+        "wrongVerificationAttemptsPersistAndEventuallyLockTheInvite",
+        "inviteNeedsCsrfBindsOnceAndDisabledUserLosesAccessImmediately",
+        "onlyExactConfiguredWecomUserCanBootstrapSuperAdmin",
+        "expirationProviderMismatchAndSuperAdminInvitesAreRejected"
+      ]
+    }
+  ],
+  "frontend": {
+    "numTotalTests": 31,
+    "numPassedTests": 31,
+    "numFailedTests": 0,
+    "numPendingTests": 0,
+    "success": true
+  },
+  "toolTests": {
+    "passed": 9,
+    "failed": 0
+  },
+  "scope": "后端OAuth上游仅src/test适配器，本地测试不证明真实企微/微信成功；MySQL为真实8.4.9，无H2；前端未模拟正式数据。"
+}

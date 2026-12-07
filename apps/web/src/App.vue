@@ -1,0 +1,39 @@
+<script setup lang="ts">
+import { onMounted, ref, watch } from 'vue'
+import { ConfigProvider as VanConfigProvider } from 'vant'
+
+const dark = ref(false)
+onMounted(() => {
+  try { dark.value = localStorage.getItem('buildcare-theme') === 'dark' } catch { /* 浏览器禁用存储时仍可切换主题。 */ }
+})
+watch(dark, (value) => {
+  document.documentElement.dataset.theme = value ? 'dark' : 'light'
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#111418' : '#F8F9FA')
+  try { localStorage.setItem('buildcare-theme', value ? 'dark' : 'light') } catch { /* 不影响页面。 */ }
+})
+const navigation = [
+  { to: '/p0', label: '接入状态' },
+  { to: '/auth/result', label: '身份验证' },
+  { to: '/bind', label: '邀请绑定' },
+  { to: '/p0/media', label: '照片验证' },
+  { to: '/p0/storage', label: '归档验证' },
+]
+</script>
+
+<template>
+  <van-config-provider :theme="dark ? 'dark' : 'light'">
+    <a class="skip-link" href="#main">跳转到正文</a>
+    <header class="app-header">
+      <div class="header-inner">
+        <RouterLink class="brand" to="/p0" aria-label="工程整改与售后，前往接入状态"><span class="brand-mark" aria-hidden="true">工</span><span>工程整改与售后</span></RouterLink>
+        <button class="theme-button" :aria-pressed="dark" :aria-label="dark ? '切换浅色主题' : '切换深色主题'" @click="dark = !dark">
+          <svg v-if="dark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" /><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19m0-14-1.5 1.5m-11 11L5 19" /></svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z" /></svg>
+        </button>
+      </div>
+    </header>
+    <nav class="app-nav" aria-label="接入验证导航"><div class="nav-inner"><RouterLink v-for="item in navigation" :key="item.to" :to="item.to">{{ item.label }}</RouterLink></div></nav>
+    <main id="main" class="page-shell" tabindex="-1"><RouterView /></main>
+    <footer class="app-footer">P0 接入验证 · 状态以服务实际返回为准</footer>
+  </van-config-provider>
+</template>

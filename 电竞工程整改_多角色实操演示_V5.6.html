@@ -1,0 +1,1490 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>电竞工程整改 · 多角色实操原型 V5.6</title><style>
+:root{--ink:#203349;--muted:#63768c;--blue:#28649d;--line:#dce4ed;--bg:#f1f5f9}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px system-ui,-apple-system,'Microsoft YaHei',sans-serif}button,select{font:inherit;cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid #71a8dd;outline-offset:2px}button{border:0}button:disabled{opacity:.35;cursor:default}.shell{max-width:1460px;margin:auto;padding:22px 36px}.top{display:flex;align-items:center;justify-content:space-between;gap:15px;margin-bottom:17px}.brand{display:flex;gap:12px;align-items:center}.mark{display:grid;place-items:center;background:#244766;color:white;border-radius:12px;width:44px;height:44px;font-size:23px;font-weight:750}.brand small{display:block;font-size:10px;letter-spacing:1.6px;color:var(--muted);margin-bottom:3px}.brand strong{font-size:21px}.tools{display:flex;gap:7px;flex-wrap:wrap}.plain,select{background:white;border:1px solid var(--line);border-radius:8px;padding:9px 12px;color:#435a72;font-size:12px}.progress{display:flex;align-items:center;gap:12px;color:#62768b;font-size:12px;margin-bottom:13px}.track{height:4px;background:#dfe7ef;flex:1;border-radius:9px;overflow:hidden}.track i{display:block;height:100%;background:#3276b5;transition:width .3s}.stage{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(350px,1fr);border:1px solid var(--line);border-radius:18px;background:white;overflow:hidden;box-shadow:0 12px 30px #23415c0c;min-height:650px}.explain{padding:34px 40px 24px;display:flex;flex-direction:column}.eyebrow{font-size:12px;font-weight:700;color:#326da0;letter-spacing:2px;display:flex;align-items:center;gap:9px}.eyebrow:before{content:'';width:24px;height:3px;background:#397cb6}.stephead{display:flex;align-items:center;gap:12px;margin:16px 0 3px}.num{font-size:48px;line-height:1;font-weight:750;color:#b8cde2;letter-spacing:-2px}.actor{color:#63758a;border-left:1px solid var(--line);padding-left:12px;font-size:12px;font-weight:650}h1{font-size:clamp(29px,3.2vw,45px);letter-spacing:-1px;line-height:1.2;margin:10px 0 13px}.lead{font-size:17px;line-height:1.8;color:#52667b;margin:0 0 24px}.items{display:grid;gap:13px}.item{display:flex;gap:12px;align-items:flex-start}.item .n{flex:0 0 28px;height:28px;background:#eaf1f9;color:#326594;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700}.item b{display:block;margin:1px 0 4px;font-size:14px}.item p{margin:0;color:#65768a;font-size:13px;line-height:1.65}.rule{margin-top:20px;padding:12px 15px;background:#f4f7fb;border-left:3px solid #5686b7;border-radius:0 7px 7px 0;color:#425b75;font-size:13px;line-height:1.6}.rule b{display:block;font-size:11px;letter-spacing:1px;margin-bottom:4px}.meta{margin-top:auto;padding-top:20px;display:flex;gap:7px;flex-wrap:wrap}.tag{font-size:11px;padding:6px 9px;background:#f0f4f8;color:#53687e;border-radius:5px}.tag.active{background:#e5f0fb;color:#27659b;font-weight:650}.phonearea{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;background:radial-gradient(ellipse at 50% 32%,#fcfdfe,#e8eef5);border-left:1px solid var(--line);padding:15px}.device{font-size:12px;font-weight:650;color:#4c647d}.device:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:#278a67;margin-right:8px}.phone{width:316px;height:590px;background:#1b2838;border-radius:34px;padding:7px;box-shadow:0 17px 32px #213b5833;position:relative}.screen{height:100%;border-radius:28px;background:#f3f5f8;overflow:hidden;display:flex;flex-direction:column;position:relative}.statusbar{background:#fff;height:31px;display:flex;align-items:center;justify-content:space-between;padding:5px 18px 0;font-size:10px;font-weight:700;flex:none}.island{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:68px;height:15px;background:#1b2838;border-radius:10px}.appbar{background:#fff;display:flex;justify-content:space-between;align-items:center;height:42px;padding:0 12px;border-bottom:1px solid #e5eaf0;font-weight:650;font-size:13px;flex:none}.appbar span:first-child{font-size:21px;font-weight:400}.body{padding:11px;flex:1;overflow:auto;scrollbar-width:thin}.p-card{background:white;border:1px solid #e5ebf1;border-radius:9px;padding:10px;margin-bottom:9px}.p-card h3{font-size:15px;line-height:1.4;margin:6px 0}.body p{font-size:11px;color:#62768a;line-height:1.6;margin:5px 0}.p-title{font-size:11px;color:#72849a;font-weight:650;margin-bottom:7px}.p-row{display:flex;justify-content:space-between;align-items:center;gap:7px;font-size:11px;padding:7px 0;border-bottom:1px solid #edf0f4}.p-row:last-child{border:0}.p-row span{color:#718297}.p-row b{text-align:right;font-weight:650}.pill{display:inline-block;font-size:10px;font-weight:650;padding:4px 7px;border-radius:5px;background:#e7effb;color:#2f6399}.green{background:#e4f3ea!important;color:#197653!important}.red{background:#fbeaea!important;color:#ad3d3d!important}.amber{background:#fff2df!important;color:#94621d!important}.purple{background:#eee9fa!important;color:#7655a6!important}.phonefoot{background:white;padding:9px 11px 14px;border-top:1px solid #e5eaf0;display:flex;gap:6px;flex:none}.phonefoot button{flex:1;background:#2869a6;color:white;min-height:36px;border-radius:7px;font-size:12px;font-weight:650;padding:6px}.phonefoot .secondary{background:#f0f3f7;color:#51657c}.homebar{position:absolute;bottom:5px;left:50%;transform:translateX(-50%);width:85px;height:3px;background:#b1bdc9;border-radius:5px}.photo{position:relative;border-radius:6px;overflow:hidden;background:#293748;line-height:0}.photo svg{width:100%;height:auto;display:block}.corner{position:absolute;bottom:4px;left:4px;padding:4px;background:#1a2839dd;color:white;font-size:9px;border-radius:4px;line-height:1}.photos{display:grid;grid-template-columns:1fr 1fr;gap:6px}.metrics{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:8px 0}.metric{background:#f2f6fa;border-radius:7px;padding:8px 4px;text-align:center}.metric strong{display:block;font-size:20px}.metric span{font-size:10px;color:#718297}.field{font-size:11px;color:#718297;margin:7px 0 4px}.inputfake{background:#f5f7fa;border:1px solid #e6ebf1;border-radius:6px;padding:7px;font-size:11px;color:#3f536a;line-height:1.5}.notice{padding:9px;background:#eaf2fb;color:#365d86;border-radius:7px;font-size:11px;line-height:1.6;margin:8px 0}.log{position:relative;border-left:2px solid #dbe5ef;padding:7px 0 7px 10px;margin-left:4px}.log:before{content:'';position:absolute;left:-5px;top:11px;width:8px;height:8px;border-radius:50%;background:#7096b8}.log b{display:block;font-size:11px}.log small{font-size:10px;color:#73859a}.caption{font-size:11px;color:#77899c;text-align:center}.bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:14px}.stepnav{display:flex;gap:5px;overflow:auto;flex:1;scrollbar-width:thin}.dot{flex:0 0 auto;width:30px;height:30px;border-radius:7px;background:#e4ebf3;color:#63798f;font-weight:700;font-size:11px}.dot.done{background:#dceaf8;color:#2e6499}.dot.active{background:#285d94;color:white}.actions{display:flex;gap:7px}.actions button{padding:10px 16px;background:white;color:#415a73;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:650;white-space:nowrap}.actions .next{background:#285d94;color:white;border-color:#285d94}.footer{display:flex;justify-content:space-between;color:#8292a3;font-size:11px;margin-top:11px;gap:12px}.toast{display:none;position:fixed;bottom:28px;left:50%;transform:translateX(-50%);background:#213951;color:white;padding:12px 20px;border-radius:9px;z-index:10}.toast.show{display:block}.fade{animation:fade .23s ease-out}@keyframes fade{from{opacity:.5;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}@media(min-width:1200px) and (min-height:950px){.stage{min-height:710px}.phone{height:650px;width:338px}.explain{padding:45px 50px 30px}}@media(max-width:850px){.shell{padding:13px}.top{flex-wrap:wrap}.stage{grid-template-columns:1fr}.phonearea{border-left:0;border-top:1px solid var(--line)}.explain{padding:24px 22px}.lead{font-size:15px}.bottom{flex-wrap:wrap}.stepnav{width:100%;flex:auto}.actions{margin-left:auto}.footer{flex-wrap:wrap}}@media(max-width:365px){.phone{width:285px}.shell{padding:7px}.brand strong{font-size:17px}}
+
+/* 汇报版：流程导航与业务说明分区 */
+.shell{max-width:1580px;padding:18px 28px}.stage{grid-template-columns:minmax(0,1.85fr) minmax(330px,1fr);min-height:0;align-items:stretch}.leftpanel{min-width:0;display:flex;flex-direction:column}.flowpanel{padding:15px 22px 9px;border-bottom:1px solid var(--line);background:#fbfcfe}.flowheading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}.flowheading strong{font-size:15px;color:#294969}.flowheading small{font-size:11px;color:#64768a}.flowgraph{display:block;width:100%;max-height:360px}.flowgraph .edge{fill:none;stroke:#92a1b1;stroke-width:1.55;marker-end:url(#flow-arrow)}.flowgraph .edge.good{stroke:#298461;marker-end:url(#flow-green)}.flowgraph .edge.bad{stroke:#cb6262;marker-end:url(#flow-red)}.flowgraph .edge.dash{stroke-dasharray:5 4}.flowgraph .node{cursor:pointer;outline:none}.flowgraph .node rect,.flowgraph .node polygon{stroke-width:1.15;transition:stroke-width .15s,filter .15s}.flowgraph .node:hover rect,.flowgraph .node:hover polygon,.flowgraph .node:focus-visible rect,.flowgraph .node:focus-visible polygon{stroke-width:2.4;filter:brightness(.98)}.flowgraph .node.selected rect,.flowgraph .node.selected polygon{stroke:#235f9b;stroke-width:2.8;filter:drop-shadow(0 2px 3px #235f9b30)}.flowgraph .node.selected .node-index{fill:#235f9b}.flowgraph .node.selected .node-index-text{fill:#fff}.flowgraph text{user-select:none}.flowgraph .edge-label{font-size:11px;font-weight:650}.flowgraph .selected-label{font-size:10px;font-weight:700;fill:#235f9b}.flowlegend{display:flex;gap:14px;flex-wrap:wrap;font-size:11px;color:#64768a;margin-top:3px;justify-content:center}.flowlegend span{display:flex;align-items:center;gap:5px}.legendline{width:19px;height:0;border-top:2px solid #92a1b1}.legendline.redline{border-color:#cb6262}.legendline.greenline{border-color:#298461}.legendline.dashed{border-top-style:dashed}.explain{padding:15px 23px 17px;flex:1}.eyebrow{font-size:11px;letter-spacing:1px}.stephead{margin:9px 0 0;gap:9px}.num{font-size:29px;letter-spacing:-1px}.actor{font-size:11px}.explain h1{font-size:25px;line-height:1.25;margin:7px 0 6px;letter-spacing:0}.lead{font-size:13px;line-height:1.65;margin:0 0 12px}.items{grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.item{gap:6px;min-width:0}.item .n{flex-basis:21px;height:21px;font-size:10px}.item b{font-size:12px;margin:1px 0 3px}.item p{font-size:11px;line-height:1.5}.rule{margin-top:12px;padding:8px 11px;font-size:12px;line-height:1.5}.rule b{display:inline;margin-right:6px}.meta{padding-top:9px;margin-top:0}.phonearea{padding:15px 10px}.phone{width:316px;height:590px}.bottom{padding-top:10px}.footer{margin-top:7px}.progress{margin-bottom:10px}.top{margin-bottom:12px}.flowpanel .node-index-text{font-size:10px;font-weight:700}.flowpanel .node-title{font-size:13px;font-weight:650}.flowpanel .node-sub{font-size:10px}.flowpanel .node-title-small{font-size:12px;font-weight:650}
+@media(min-width:1200px) and (min-height:950px){.stage{min-height:0}.phone{height:650px;width:338px}.explain{padding:18px 25px}.flowgraph{max-height:390px}}@media(max-width:1000px){.shell{padding:13px}.flowpanel{padding:12px}.explain{padding:13px}.items{grid-template-columns:1fr}.item p{font-size:12px}}@media(max-width:850px){.stage{grid-template-columns:1fr}.flowgraph{max-height:none}.phonearea{border-left:0;border-top:1px solid var(--line)}.items{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:560px){.items{grid-template-columns:1fr}.flowheading{flex-wrap:wrap}.flowpanel{overflow-x:auto}.flowgraph{min-width:540px}.phone{width:min(316px,95%)}.explain h1{font-size:22px}}
+
+body{font-family:system-ui,-apple-system,"Microsoft YaHei","Noto Sans CJK SC",sans-serif}.shell{max-width:1500px;padding:18px 24px}.brand strong{font-size:20px}.tools{align-items:center}.tools label{font-size:12px;color:#52677e}.stage{grid-template-columns:minmax(0,1.65fr) minmax(345px,1fr);align-items:stretch}.flowpanel{padding:15px 20px 10px}.flowgraph{max-height:440px}.explain{min-height:220px}.phone{width:340px;height:655px}.phonearea{padding:15px 18px}.body{padding:12px}.phone .p-card{padding:12px}.body input:not([type=file]),.body select,.body textarea{width:100%;font:inherit;font-size:12px;padding:9px;border:1px solid #d8e1eb;border-radius:6px;background:#fff;color:#243a50}.body textarea{min-height:63px;resize:vertical}.body input[type=file]{font-size:11px;width:100%}.body button{font-size:12px}.p-card button.link{background:#edf4fb;color:#28649d;border-radius:6px;padding:8px;width:100%;margin-top:7px;text-align:left;font-weight:650}.body .task{display:block;width:100%;text-align:left;background:white;border:1px solid #dce4ed;border-radius:9px;padding:11px;margin-bottom:8px;color:#263d54}.task:hover{border-color:#28649d}.task h3{font-size:14px;margin:6px 0}.task .line{display:flex;justify-content:space-between;gap:4px}.task small{font-size:10px;color:#6c7f92}.body .upload{border:1px dashed #9db4cd;border-radius:8px;padding:10px;background:#f8fbfe;margin:7px 0}.upload button{background:#e4eef9;color:#285d94;padding:8px;border-radius:5px;width:100%;margin:5px 0}.photo img{width:100%;height:125px;object-fit:contain;display:block}.phonefoot button.danger{background:#fbeaea;color:#ad3d3d}.statebar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:0 0 12px}.statebar .counter{padding:8px 12px;background:white;border:1px solid var(--line);border-radius:8px;color:#54677e;font-size:12px}.statebar .counter b{font-size:16px;color:#233d59;margin-right:4px}.statebar .current{margin-left:auto;font-size:12px;color:#52677e}.node.locked{opacity:.45;cursor:not-allowed!important}.node .locktext{font-size:9px;fill:#64748b}.node.selected{opacity:1}.smallbtn{background:#e9f0f7;color:#345b82;padding:7px 10px;border-radius:6px}.filterrow{display:flex;gap:5px;margin:7px 0}.filterrow button{flex:1;background:#e8edf3;padding:7px 3px;border-radius:5px;color:#53677c}.filterrow button.active{background:#dceafa;color:#245d98;font-weight:650}.appbar button{background:none;font-size:20px;color:#435a72;padding:0 4px}.phonefoot:empty{display:none}.hint{font-size:11px;color:#63768c;line-height:1.5}.empty{padding:25px 12px;text-align:center;color:#708197;font-size:12px}.empty strong{display:block;color:#344f69;margin-bottom:8px}.chip{display:inline-block;background:#e9eff5;padding:4px 7px;border-radius:4px;font-size:10px;color:#50667c}.descgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}.descgrid div{border:1px solid #e4eaf0;border-radius:7px;padding:9px;font-size:12px;color:#53677c;line-height:1.6}.descgrid b{display:block;color:#2d455d}.flowheading small{line-height:1.4}.footer{line-height:1.5}.notice.warn{background:#fff2df;color:#94621d}.notice.error{background:#fceaea;color:#a13a3a}.notice.ok{background:#e4f3ea;color:#197653}.p-row b{overflow-wrap:anywhere}.p-card p{overflow-wrap:anywhere}.toast{max-width:90%;text-align:center}.flowgraph{min-width:0}.flowgraph .node text{pointer-events:none}.screen .body{overscroll-behavior:contain}.demo-label{font-size:11px;color:#63768c}.formerror{color:#ad3d3d;font-size:11px}.phonefoot button:disabled{opacity:.5}.draftpic{margin:6px 0}.appbar #appname{font-size:13px}.rolebadge{display:inline-block;padding:5px 8px;background:#e7eef7;color:#375a7c;border-radius:5px;font-size:11px}.flowgraph .node-title{font-size:13px}.flowgraph .node-sub{font-size:10px}@media(max-height:850px) and (min-width:900px){.phone{height:590px;width:322px}.flowgraph{max-height:365px}.shell{padding-top:12px}.explain{min-height:180px}.descgrid div{padding:6px}.flowpanel{padding-top:10px}}@media(max-width:850px){.stage{grid-template-columns:1fr}.phone{width:min(340px,96%);height:640px}.statebar .current{margin-left:0}.descgrid{grid-template-columns:1fr}.flowgraph{min-width:0;max-height:none}.flowpanel{overflow:visible}.shell{padding:10px}.tools{gap:5px}}
+
+.upload .upload-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:7px 0}.upload .upload-actions button{margin:0;padding:10px 4px}.upload .upload-actions .shoot{background:#28649d;color:white}.upload input[type=file]{display:none}.upload .filemeta{font-size:11px;color:#52677e;overflow-wrap:anywhere;margin:5px 0}.camera-dialog{border:0;border-radius:14px;padding:18px;width:min(520px,94vw);background:white;color:#203349;box-shadow:0 20px 80px #17273855}.camera-dialog::backdrop{background:#142639aa}.camera-dialog video{width:100%;max-height:58vh;background:#172738;border-radius:8px;display:block}.camera-dialog h3{margin:0 0 12px}.camera-buttons{display:flex;gap:8px;margin-top:12px}.camera-buttons button{flex:1;padding:12px;border-radius:7px;color:#28649d;background:#e4eef9}.camera-buttons button.primary{background:#28649d;color:white}.camera-dialog p{font-size:12px;color:#63768c}.storage-indicator{font-size:11px;color:#63768c}
+.appbar{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:4px;text-align:center}.appbar #back{width:32px;height:32px;background:transparent;color:#28649d;font-size:27px;line-height:1;display:grid;place-items:center;padding:0;border-radius:6px}.appbar #back:hover{background:#edf4fb}.appbar #back[hidden]{display:none}.appbar #appname{grid-column:2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.appbar-spacer{grid-column:3;pointer-events:none}.projectitem{border:1px solid #dce5ef;background:white;border-radius:10px;padding:12px;margin:0 0 9px;text-align:left;width:100%;color:#263a50;display:block}.projectitem h3{margin:6px 0;font-size:15px}.projectitem p{margin:4px 0;font-size:12px;color:#66788b}.projectitem:hover{border-color:#7499d1}.projectitem .line{display:flex;justify-content:space-between;align-items:center}.p-card select,.p-card input{max-width:100%;box-sizing:border-box}.p-card select{width:100%;padding:9px;border:1px solid #cbd5e1;border-radius:6px;background:white;color:#263a50}.p-card .link{margin-top:5px}.project-hint{font-size:12px;line-height:1.6;color:#64748b}.memberline{padding:8px 0;border-bottom:1px solid #e4eaf1}.memberline:last-child{border:0}.memberline small{display:block;color:#64748b}.form2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.form2 input{width:100%}.join-actions{display:flex;gap:6px;margin:8px 0}.join-actions button{flex:1;padding:8px;font-size:12px}.danger{color:#b33c3c}.projectitem:focus-visible{outline:2px solid #28649d}.address-picker{display:grid;gap:7px}.address-picker select,.address-picker input{width:100%;min-width:0}.address-picker [hidden]{display:none!important} .metrics4{grid-template-columns:repeat(2,1fr);gap:7px}.metric{border:1px solid #e2e9f2;color:#26435f;cursor:pointer;transition:background .15s,border-color .15s}.metric:hover{border-color:#28649d;background:#e6f0fb}.metric strong{font-size:24px}.stat-open strong{color:#b5781f}.stat-review strong{color:#7655a6}.stat-done strong{color:#197653}.hidden-stat{display:flex;justify-content:space-between;width:100%;padding:10px;background:#edf5f1;color:#226b49;border-radius:7px;margin-top:8px;text-align:left}.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:10px}.admin-grid .link{margin:0!important;text-align:center!important}.person-card{display:block;width:100%;text-align:left;color:#263a50;background:white;border:1px solid #dce5ef;border-radius:9px;padding:10px;margin:6px 0}.person-card:hover{border-color:#28649d}.person-card .line{display:flex;justify-content:space-between;gap:5px}.person-card h3{font-size:14px;margin:0}.counter[data-action]:hover{border-color:#28649d;cursor:pointer}.memberline{display:flex;justify-content:space-between;align-items:center;gap:6px}.memberline select{width:auto;max-width:112px}.flowgraph .node.locked{pointer-events:none}.bind-code{overflow-wrap:anywhere;font-size:11px;background:#f3f6fa;padding:8px;border-radius:6px}.identity-note{font-size:10px;color:#64748b}.svc-evidence{border:1px solid #dce4ed;border-radius:8px;padding:7px;margin:6px 0;overflow-wrap:anywhere}.svc-evidence small{color:#64748b;font-size:11px}.svc-download{color:#28649d;font-weight:600;font-size:11px;white-space:nowrap}.svc-wrap{white-space:pre-wrap;overflow-wrap:anywhere}.svc-active{outline:2px solid #28649d;outline-offset:-2px}.svc-file{font-size:11px;max-width:100%}.add-person{background:#28649d!important;color:white!important;padding:7px 10px!important;border-radius:6px}.qr-wrap{display:grid;place-items:center;margin:12px 0}.invite-qr{width:210px;max-width:100%;height:auto;background:white;border:1px solid #dce5ef}.bind-code{user-select:all;word-break:break-all}.p-card .line{display:flex;justify-content:space-between;align-items:center;gap:8px}.project-manager-name{color:#385570!important;font-size:12px!important;margin:5px 0 8px!important;line-height:1.5}.project-manager-name strong{color:#244e8b;font-weight:650}
+.people-picker{border:1px solid #dce4ed;border-radius:8px;padding:9px;background:#f8fafc}.people-picker .picker-list{max-height:190px;overflow:auto;margin:7px 0}.people-picker .picker-row{display:flex;align-items:center;gap:9px;padding:9px 5px;border-bottom:1px solid #e5ebf2;cursor:pointer}.people-picker .picker-row[hidden]{display:none}.body .people-picker input[type=checkbox]{width:17px;height:17px;flex:0 0 17px;margin:0;accent-color:#28649d;cursor:pointer}.picker-row span{min-width:0;flex:1}.picker-row b,.picker-row small{display:block;overflow-wrap:anywhere}.picker-row small{font-size:11px;color:#63768c;margin-top:3px}.picker-count,.picker-empty{font-size:11px;color:#64748b;padding:3px}.proof-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.proof-grid>.hint{grid-column:1/-1}.proof-tile{min-width:0;border:1px solid #dce4ed;border-radius:6px;overflow:hidden;padding:4px;background:white}.proof-tile .p-row{gap:3px;align-items:center}.proof-tile small{overflow-wrap:anywhere;min-width:0}.proof-tile button{flex-shrink:0}.proof-tile .photo{margin:0}.proof-tile img{max-width:100%;object-fit:cover}
+.project-status-line{display:flex;align-items:center;justify-content:space-between;gap:6px;margin:8px 0;font-size:12px;color:#52677e}.project-status-line .plain{padding:4px 7px;color:#28649d;background:#edf4fb;border:1px solid #dce4ed;font-size:11px}.project-status-line .pill{margin:0}</style></head><body><div class="shell"><header class="top"><div class="brand"><div class="mark">工</div><div><small>ENGINEERING QUALITY / LIVE DEMO</small><strong>电竞工程质量整改管理平台 <small style="display:inline;color:#62778d">V5.6</small></strong></div></div><div class="tools"><label for="role">当前身份</label><select id="role" aria-label="当前操作身份"><option value="chief">管理员</option><option value="manager">项目经理</option><option value="designer">设计师</option><option value="worker">工人</option><option value="client">客户</option></select><button class="plain" id="full">全屏汇报</button><button class="plain" id="reset">重置演示数据</button></div></header><div class="statebar" id="statebar"></div><main class="stage"><div class="leftpanel"><section class="flowpanel"><div class="flowheading"><strong id="graphTitle"></strong><small>点击可用节点 · 灰显节点需满足工单状态</small></div><svg class="flowgraph" id="flowgraph" viewBox="0 0 760 422" role="group" aria-label="当前身份业务流程图"></svg><div class="flowlegend"><span><i class="legendline"></i>业务流程</span><span><i class="legendline redline"></i>驳回</span><span><i class="legendline greenline"></i>通过</span><span>灰显：未满足操作条件</span></div></section><section class="explain" id="explain" aria-live="polite"></section></div><aside class="phonearea"><div class="device" id="device"></div><div class="phone"><div class="screen"><div class="statusbar"><span>09:41</span><div class="island"></div><span>▮▮▮ 5G ▰</span></div><div class="appbar"><button id="back" type="button" aria-label="返回上一级">‹</button><span id="appname"></span><span class="appbar-spacer" aria-hidden="true"></span></div><div class="body" id="phonebody"></div><div class="phonefoot" id="phonefoot"></div><div class="homebar"></div></div></div><div class="caption">仿真手机 · 所有角色共享同一份本地业务数据</div></aside></main><footer class="footer"><span>多项目 · 本地持久化演示 · 不连接真实企业微信、微盘或 NAS</span><span id="storageStatus" class="storage-indicator">正在读取本地数据库…</span></footer></div><div class="toast" id="toast" role="status"></div><dialog class="camera-dialog" id="cameraDialog"><h3>现场拍照</h3><video id="cameraVideo" autoplay playsinline muted></video><p id="cameraHint">正在打开摄像头…</p><div class="camera-buttons"><button id="cameraCancel">取消</button><button id="cameraFallback">使用系统拍照 / 选图</button><button class="primary" id="cameraSnap" disabled>拍摄并使用</button></div></dialog><script>
+function photo(kind='before',label='整改前原图'){let bad=kind==='before',skew=kind==='skew',overlay=kind==='overlay';return `<div class="photo"><svg viewBox="0 0 320 184" xmlns="http://www.w3.org/2000/svg" aria-label="电竞馆施工场景示意"><rect width="320" height="184" fill="#273645"/><g transform="${skew?'translate(-32,10) rotate(-9 160 92) scale(1.16)':''}"><path d="M0 0H320V29L247 56H64L0 28Z" fill="#465568"/><path d="M0 28L64 56H247L320 29V145L246 122H64L0 145Z" fill="#354757"/><path d="M0 145L64 122H246L320 145V184H0Z" fill="#53616e"/><path d="M64 56V122M247 56V122M160 56V122" stroke="#82909e" stroke-width="1.5"/><path d="M0 45L64 69H247L320 45" stroke="#82c8f4" stroke-width="3" fill="none"/><path d="M68 85H240V93H68Z" fill="#1a2939"/><path d="M80 93V124M125 93V124M195 93V124M230 93V124" stroke="#172330" stroke-width="4"/><g fill="#203142" stroke="#8096ad"><rect x="86" y="73" width="33" height="17" rx="2"/><rect x="145" y="73" width="33" height="17" rx="2"/><rect x="204" y="73" width="33" height="17" rx="2"/></g><path d="M0 159L67 133M320 159L247 133M160 184V133" stroke="#7a8793" opacity=".5"/><path d="${bad?'M68 69H119L135 74L151 68H247':'M68 69H247'}" stroke="${bad?'#ffac94':'#a9d9f1'}" fill="none" stroke-width="3"/>${bad?'<rect x="110" y="57" width="63" height="28" rx="3" stroke="#f08976" stroke-width="2" stroke-dasharray="5 3" fill="none"/>':''}</g>${overlay?'<path d="M0 45L64 69H247L320 45M64 56V122M247 56V122" stroke="#8ce6b4" stroke-width="2" stroke-dasharray="6 4" fill="none"/><path d="M150 92H170M160 82V102" stroke="white" stroke-width="1.5"/>':''}</svg><span class="corner">${label} · 示意</span></div>`}
+
+const $=id=>document.getElementById(id), roles={super:'超级管理员',admin:'管理员',manager:'项目经理',designer:'设计师',worker:'工人',client:'客户',member:'普通人员',serviceReviewer:'售后审核员'}, KEY='esports-live-demo-v53';
+const PROJECT_STATUSES=['筹备中','施工中','已完工','暂停'];
+function projectStatusOptions(value){return PROJECT_STATUSES.map(v=>`<option value="${v}" ${v===value?'selected':''}>${v}</option>`).join('')}
+function projectStatusPill(value){return pill(value||'筹备中',value==='已完工'?'green':value==='暂停'?'red':value==='施工中'?'blue':'amber')}
+const statuses={pending:'待整改',review:'待审核',rework:'审核驳回·待整改',closed:'已核销'};
+const defaultPeople=[{id:'boss',role:'super',name:'总经理'},{id:'chief',role:'admin',name:'李负责人'},{id:'manager',role:'manager',name:'张经理'},{id:'manager2',role:'manager',name:'李经理'},{id:'designer',role:'designer',name:'陈设计师'},{id:'worker',role:'worker',name:'王工'},{id:'client',role:'client',name:'赵客户'},{id:'worker2',role:'worker',name:'刘工'},{id:'client2',role:'client',name:'周客户'},{id:'service-reviewer',role:'serviceReviewer',name:'周审核员'}];
+const emptyData=()=>({seq:0,tasks:[],hidden:[],logs:[],serviceSeq:0,services:[]});
+const fresh=()=>({version:5,people:defaultPeople.map(x=>({...x})),projects:[{id:'P-001',name:'星界电竞馆',code:'EC-001',address:'成都市 · 示例地址',date:'2026-12-01',clientOrg:'示例甲方',contact:'赵先生',phone:'',area:'',type:'电竞馆',status:'施工中',note:'虚构演示项目',managerId:'manager',members:['manager','designer','worker','client'],data:emptyData()},{id:'P-002',name:'极光电竞中心',code:'EC-002',address:'成都市 · 示例地址',date:'2026-12-02',clientOrg:'',contact:'',phone:'',area:'',type:'电竞中心',status:'筹备中',note:'用于演示未授权项目',managerId:'manager2',members:['manager2'],data:emptyData()}],seq:2,peopleLogs:[]});
+let root=fresh();const blank=emptyData();let db=blank,role='admin',actorId='chief',page='projects',selected=null,filter='all',draft={},toastTimer,createParent='home',activeId=null,project='',candidateId=null,peopleQuery='',personSelected=null;
+const esc=x=>String(x??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));const now=()=>new Date().toLocaleString('zh-CN',{hour12:false});const person=id=>root.people.find(p=>p.id===id);const personName=id=>person(id)?.name||root.deleted?.find(x=>x.kind==='person'&&x.record.id===id)?.record.name||'未知人员';const actorName=()=>personName(actorId);const isEnabled=u=>!!u&&u.enabled!==false;const isBound=u=>!!u&&u.bound!==false;const high=()=>isEnabled(person(actorId))&&isBound(person(actorId))&&['admin','super'].includes(person(actorId).role);const findProject=id=>root.projects.find(p=>p.id===id);const currentProject=()=>findProject(activeId);const roleIn=(p,id)=>['admin','super'].includes(person(id)?.role)?person(id).role:p?.managerId===id?'manager':person(id)?.role==='manager'?'member':person(id)?.role||'member';const hasAccess=p=>!!p&&isEnabled(person(actorId))&&isBound(person(actorId))&&person(actorId).role!=='serviceReviewer'&&(high()||p.managerId===actorId||p.members.includes(actorId));const canInvite=p=>hasAccess(p)&&(high()||p.managerId===actorId);const task=()=>hasAccess(currentProject())?db.tasks.find(t=>t.id===selected):undefined;const canReview=t=>!!t&&high()&&hasAccess(currentProject());const canHidden=()=>hasAccess(currentProject())&&(high()||['manager','worker'].includes(role));const canEditHidden=h=>hasAccess(currentProject())&&(high()||(role==='manager'&&(h.ownerId?h.ownerId===actorId:h.owner===actorId)));const canUpload=()=>hasAccess(currentProject())&&(high()||currentProject().managerId===actorId);const canSubmit=t=>!!t&&canUpload()&&['pending','rework'].includes(t.status);const canClose=t=>canReview(t)&&t.status==='review';const defaultSource=r=>['super','admin','manager','designer','serviceReviewer'].includes(r)?'企业微信':'微信';const roleLabel=r=>roles[r]||(['boss','chief'].includes(r)?'管理员':'普通人员');
+function setActive(id){if(activeId!==id){serviceId=null;serviceFilter='all';}const p=findProject(id);activeId=hasAccess(p)?id:null;db=activeId?p.data:blank;project=activeId?p.name:'';role=activeId?roleIn(p,actorId):(person(actorId)?.role||'member');selected=null;filter='all';draft={};createParent='home';}
+function syncRoles(){$('role').innerHTML=root.people.map(p=>`<option value="${esc(p.id)}">${esc(p.name)} · ${roleLabel(p.role)}${!isEnabled(p)?'（停用）':!isBound(p)?'（待绑定）':''}</option>`).join('');$('role').value=actorId;}
+function migrate(d){if(!d||!Array.isArray(d.projects)||!Array.isArray(d.people))return null;d.version=56;d.peopleLogs??=[];d.deleted??=[];if(!d.people.some(u=>u.role==='super')){const b=d.people.find(u=>u.id==='boss');if(b){b.role='super';b.enabled=true;b.bound=true;}else d.people.push({...defaultPeople[0]});}if(!d.people.some(u=>u.id==='service-reviewer'))d.people.push({...defaultPeople.find(u=>u.id==='service-reviewer')});for(const u of d.people){if(['boss','chief'].includes(u.role)){u.name=u.id==='boss'?'总经理':'李负责人';u.role='admin'}if(u.id==='boss'&&u.name==='王经理')u.name='总经理';u.enabled??=true;u.bound??=true;u.source??=defaultSource(u.role);u.identity??=u.bound?'DEMO-'+u.id:'';u.invite??=u.bound?'':'DEMO-'+u.id;}for(const p of d.projects){p.data.services??=[];p.data.serviceSeq??=0;p.memberRoles??={};for(const id of p.members){const u=d.people.find(x=>x.id===id);p.memberRoles[id]=id===p.managerId?'manager':u?.role==='manager'?'member':u?.role||'member'}for(const t of p.data.tasks){if(['boss','chief'].includes(t.creator))t.creator='admin';if(['ai','retry'].includes(t.status)){t.status=t.after?'review':'pending';t.reason='';if(t.attempts?.length&&t.after)t.attempts.at(-1).result='待审核';}}}return d}
+function normalize(){root=migrate(root)||migrate(fresh());}function makePerson(name,role,source,phone='',bound=false){const id='U-'+Date.now()+'-'+Math.random().toString(36).slice(2,8);return {id,name,role,source,phone,enabled:true,bound,identity:bound?'DEMO-'+id:'',invite:bound?'':newInviteToken(),inviteExpires:Date.now()+7*86400000}}function personnelLog(action,u,detail=''){root.peopleLogs.unshift({time:now(),actor:actorName(),actorId,action,id:u.id,detail});}function setFilter(f){if(!hasAccess(currentProject()))return;filter=f;selected=null;goto('list')}function filteredTasks(){return db.tasks.filter(x=>filter==='all'||(filter==='done'?x.status==='closed':filter==='review'?x.status==='review':x.status!=='closed'))}function metrics(){return [['all',db.tasks.length,'累计整改'],['open',db.tasks.filter(t=>t.status!=='closed').length,'未完成'],['review',db.tasks.filter(t=>t.status==='review').length,'待审核'],['done',db.tasks.filter(t=>t.status==='closed').length,'已核销']]}
+const MAX_PHOTO_BYTES=50*1024*1024;let idb=null,storeMode='loading',saveRevision=0;const objectUrls=new WeakMap();
+function photoURL(p){if(p?.blob instanceof Blob){if(!objectUrls.has(p))objectUrls.set(p,URL.createObjectURL(p.blob));return objectUrls.get(p)}return p?.data||''}
+function storageMessage(message){const el=$('storageStatus');if(el)el.textContent=message;}
+function save(){const rev=++saveRevision;if(idb){try{const tx=idb.transaction('state','readwrite');tx.objectStore('state').put(root,'v56');storageMessage('本地保存中…');tx.oncomplete=()=>{if(rev===saveRevision)storageMessage('已保存至浏览器数据库')};tx.onerror=tx.onabort=()=>{if(rev===saveRevision){storageMessage('本地保存失败 · 请勿关闭页面');toast('浏览器存储失败，当前数据仍保留在页面中')}};return true}catch(e){storageMessage('本地保存失败 · 请勿关闭页面');return false}}try{const json=JSON.stringify(root,(k,v)=>{if(v instanceof Blob)throw Error('blob');return v});localStorage.setItem(KEY,json);storageMessage('已保存至浏览器本地存储');return true}catch(e){storageMessage('仅当前页面有效 · 未持久化');toast('浏览器数据库不可用或容量不足，图片仅保留在当前页面');return false}}
+async function initStorage(){try{idb=await new Promise((resolve,reject)=>{const req=indexedDB.open('esports-live-demo-images',1);req.onupgradeneeded=()=>req.result.createObjectStore('state');req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);req.onblocked=()=>reject(Error('blocked'))});const readKey=k=>new Promise((resolve,reject)=>{const req=idb.transaction('state','readonly').objectStore('state').get(k);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error)});const saved=await readKey('v56')||await readKey('v53')||await readKey('v52')||await readKey('v51')||await readKey('v5')||await readKey('v4')||await readKey('current');root=migrate(saved)||root;storeMode='idb';}catch(e){idb=null;storeMode='fallback';try{root=migrate(JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('esports-live-demo-v52')||localStorage.getItem('esports-live-demo-v51')||localStorage.getItem('esports-live-demo-v5')||localStorage.getItem('esports-live-demo-v4')||localStorage.getItem('esports-live-demo-v3')||'null'))||root}catch(e){}}normalize();if(!person(actorId))actorId=root.people.find(u=>u.role==='admin')?.id||root.people[0].id;syncRoles();setActive(null);page=landingPage();render();if(storeMode==='idb')save();else storageMessage('浏览器数据库不可用 · 图片可能仅当前页面有效');$('role').disabled=false;$('reset').disabled=false;}
+
+function log(action,t,detail=''){const l={time:now(),actor:actorName(),actorId,action,id:t?.id||'项目',detail};db.logs.unshift(l);if(t){t.history??=[];t.history.unshift(l)}}
+function toast(s){clearTimeout(toastTimer);$('toast').textContent=s;$('toast').classList.add('show');toastTimer=setTimeout(()=>$('toast').classList.remove('show'),2700)}
+function pill(s,c=''){return `<span class="pill ${c}">${esc(s)}</span>`}function state(t){return pill(statuses[t.status],t.status==='closed'?'green':t.status==='rework'?'red':t.status==='review'?'purple':'amber')}function card(s){return `<div class="p-card">${s}</div>`}function row(a,b){return `<div class="p-row"><span>${esc(a)}</span><b>${esc(b)}</b></div>`}function pic(p,label){const url=photoURL(p);return url?`<div class="photo"><img src="${esc(url)}" alt="${esc(label)}" onerror="this.alt='原文件已保留，当前浏览器不支持此图片预览'"><span class="corner">${esc(label)}</span></div>`:photo(p?.kind||'before',label)}function compare(t){return `<div class="photos">${pic(t.before,'整改前')}${pic(t.after,'整改后')}</div>`}
+function summary(t){return card(`${state(t)}<h3>${esc(t.title)}</h3><p>${esc(t.id)} · ${esc(project)}</p>${row('区域',t.area)}${row('责任人',personName(t.assignee||currentProject().managerId)+'（项目经理）')}${row('发起人',t.creatorId?personName(t.creatorId):roleLabel(t.creator))}${row('整改期限',t.due||'未设置')}`)}
+function foot(items=[]){$('phonefoot').innerHTML=items.map(([a,label,cls='',disabled=false])=>`<button data-action="${a}" class="${cls}" ${disabled?'disabled':''}>${label}</button>`).join('')}
+const desc={projects:['工程项目','选择工程项目或进入全局管理。','管理员查看全部项目；其他人员仅显示已授权项目。','成员由管理员或对应项目经理直接添加、移除，无需申请。'],newproject:['新增项目','录入工程信息并指派唯一项目经理。','仅管理员可创建项目。','指定项目经理自动获得项目访问权限。'],people:['人员管理','统一维护人员档案和微信 / 企业微信身份绑定。','仅管理员可访问，项目经理仅可管理本项目成员。','同一人员可加入多个项目，统一使用人员档案中的角色；停用不删除历史记录。'],personedit:['人员档案','查看并维护人员身份、账号状态及授权项目。','仅管理员可调整全局权限；不可停用自己或最后一名管理员。','新人员可通过一次性绑定凭证关联微信身份，本原型模拟该过程。'],bind:['身份绑定','模拟首次通过微信或企业微信认证并绑定内部人员档案。','未绑定或停用人员不能访问项目；演示身份不是真实认证。','完成绑定后即可进入已授权项目，无需申请加入。'],globalReview:['整改审核','查看全部项目的待审核工单，点击进入对应工单审核。','仅管理员可进入。','核销或驳回后，待审核数量自动更新。'],globalLogs:['全局操作日志','查询项目及人员管理的历史操作。','仅管理员可查看。','操作记录保留实际人员身份，不随角色变更而删除。'],members:['参建人员','查看项目成员；管理员或对应项目经理可添加、移除成员。','普通成员只读；不得通过成员管理授予管理员或项目经理权限。','已有绑定人员添加后立即授权；新人员需完成身份绑定。'],info:['项目资料','查看工程资料及当前项目状态，管理员可修改状态。','仅授权项目可访问；仅管理员及超级管理员可修改项目状态。','状态修改立即同步项目列表和首页并记录日志；不改变整改及售后工单状态。'],home:['项目首页','查看当前工程的实时整改统计。点击任意统计卡片，直接打开对应工单列表。','所有已授权参建人员共享项目整改记录。','累计整改、未完成、待审核及已核销均由实际工单计算。'],create:['发现问题 · 发布整改','填写问题、工程区域及整改要求，上传整改前照片。','所有已授权参建人员均可发起整改。','系统自动派发给唯一项目经理，无需接单。'],list:['项目整改工单','查看筛选后的工单列表，点击任意工单查看详情。','仅限授权项目。','统计卡片与列表共用筛选规则，状态变化实时更新数量。'],detail:['整改任务详情','查看问题、照片、责任人和处理状态。','所有参建人员可查看；仅项目经理和管理员可提交完成照片。','管理员审核后核销，驳回则返回项目经理重新整改。'],upload:['同位置、同角度拍摄','项目经理检查整改质量，参照原照片拍摄并上传。','仅当前项目经理和管理员可操作。','上传后直接进入待审核，由管理员审核，无额外提交步骤。'],review:['审核与核销','对比整改前后照片，确认施工质量。','仅管理员可审核、驳回、核销。','审核驳回重新整改；通过核销并停止催办。'],result:['整改结果 / 状态跟踪','查看工单当前状态及处理历史。','普通人员仅查看，不提供审核操作。','已核销记录长期保留。'],hidden:['隐蔽照片','独立管理隐蔽工程照片。','管理员、项目经理、工人可上传；所有参建人员可查看。','管理员编辑全部，项目经理仅编辑本人上传的照片；工人不可编辑。'],logs:['项目操作日志','查看项目内发布、上传、审核及人员操作记录。','仅管理员可访问。','关键操作均记录日志。']};
+const outerPages=['projects','newproject','people','personedit','bind','globalLogs','globalReview','serviceAudit','serviceAuditDetail'];
+function allowed(p){const t=task(),pr=currentProject();if(servicePages.includes(p))return serviceAllowed(p);if(p==='projects')return !isServiceReviewer();if(p==='bind')return isEnabled(person(actorId))&&!isBound(person(actorId));if(['newproject','people','globalLogs','globalReview'].includes(p))return high();if(p==='personedit')return high()&&!!person(personSelected)&&(isSuper()||person(personSelected).role!=='super');if(!hasAccess(pr))return false;return ({home:true,create:true,list:true,detail:!!t,upload:canSubmit(t),review:canClose(t),result:!!t,hidden:true,logs:high(),members:true,info:true})[p]===true}
+function parentPage(p=page){if(servicePages.includes(p))return ({serviceList:'home',serviceCreate:'serviceList',serviceDetail:'serviceList',serviceRepair:'serviceDetail',serviceAudit:isSuper()?'projects':null,serviceAuditDetail:'serviceAudit'})[p]||null;return ({projects:null,newproject:'projects',people:'projects',personedit:'people',bind:'projects',globalLogs:'projects',globalReview:'projects',home:'projects',list:'home',create:createParent,detail:'list',upload:'detail',review:'detail',result:'detail',hidden:'home',logs:'home',members:'home',info:'home'})[p]||null}
+function goBack(){const p=parentPage();if(!p)return;goto(allowed(p)?p:landingPage())}
+function goto(p){if(!allowed(p)){toast('当前身份或工单状态不允许此操作');return}if(p==='create'&&page!=='create')createParent=page==='list'?'list':'home';if(outerPages.includes(p)){setActive(null);candidateId=null}page=p;draft={};render()}
+function openTask(id){if(!hasAccess(currentProject()))return;const t=db.tasks.find(x=>x.id===id);if(!t)return;selected=id;goto('detail')}
+function refresh(){if(!allowed(page))page=hasAccess(currentProject())?'home':landingPage();render()}
+function fileMeta(p){return p?.blob?`${esc(p.name||'现场照片')} · ${(p.blob.size/1024/1024).toFixed(2)} MB · 原文件保存`:p?'演示照片':''}
+function uploadForm(key,kind,label){const d=draft[key];return `<div class="upload"><div class="field">${label}</div><div class="draftpic" id="preview-${key}">${d?pic(d,label):'<div class="hint">尚未选择照片</div>'}</div><div class="filemeta" id="meta-${key}">${fileMeta(d)}</div><div class="upload-actions"><button class="shoot" data-action="camera-${key}">拍照上传</button><button data-action="pick-${key}">选择本地图片</button></div><button data-action="demo-${key}">使用演示${label}</button><input id="file-${key}" type="file" accept="image/*" data-file="${key}"><input id="capture-${key}" type="file" accept="image/*" capture="environment" data-file="${key}"><div class="hint">单张照片上限 50 MB（50 × 1024² 字节），保留原文件；演示图无需文件。</div></div>`}
+function draftPicture(key,p){if(key==='serviceAfter'){draft.serviceFiles??=[];draft.serviceFiles.push(p);refreshProofs();toast('已添加照片，共 '+draft.serviceFiles.length+' 张');return;}draft[key]=p;const el=$('preview-'+key);if(el)el.innerHTML=pic(p,key==='before'?'整改前':key==='after'?'整改后':key==='serviceBefore'?'待维修点位':key==='serviceAfter'?'维修结果':'隐蔽照片');const meta=$('meta-'+key);if(meta)meta.innerHTML=fileMeta(p);toast('照片已选中，提交后保存')}
+function renderPhone(){const t=task();$('device').textContent=actorName()+' · '+roles[role]+' · '+(person(actorId)?.source||defaultSource(role))+' · 模拟身份';$('appname').textContent=desc[page][0];const parent=parentPage();$('back').hidden=!parent;$('back').disabled=!parent;$('back').title=parent?'返回'+desc[parent][0]:'';$('back').setAttribute('aria-label',parent?'返回'+desc[parent][0]:'已在项目首页');let content='';foot();
+if(servicePages.includes(page)){renderServicePhone();return}
+if(outerPages.includes(page)||['members','info'].includes(page)){renderProjectPhone();return}
+ if(page==='home'){content=card(`<span class="rolebadge">${roles[role]}</span><h3>${esc(project)}</h3><p class="project-manager-name">项目经理：<strong>${esc(personName(currentProject().managerId))}</strong></p><div class="project-status-line"><span>项目状态：${projectStatusPill(currentProject().status)}</span>${high()?'<button class="plain" data-nav="info">修改状态 ›</button>':''}</div><p>电竞商业装修 · 整改、隐蔽照片与售后</p><div class="metrics metrics4">${metrics().map(([f,n,s])=>`<button class="metric stat-${f}" data-action="stat:${f}" aria-label="查看${s}工单"><strong>${n}</strong><span>${s} ›</span></button>`).join('')}</div><button class="hidden-stat" data-nav="hidden"><span>隐蔽照片</span><b>${db.hidden.length} 张 ›</b></button><button class="hidden-stat" data-nav="serviceList"><span>售后维修</span><b>${db.services.filter(t=>t.status!=='closed').length} 项未完成 ›</b></button>`)+card(`<button class="link" data-nav="create">＋ 发布整改工单</button><button class="link" data-action="stat:all">查看全部整改记录</button><button class="link" data-nav="info">项目资料</button><button class="link" data-nav="members">${canInvite(currentProject())?'编辑参建人员':'查看参建人员'}</button>${high()?'<button class="link" data-nav="logs">项目操作日志</button>':''}`);foot([['nav-create','发布整改']])}
+if(page==='create'){content=card(`<div class="field">问题标题</div><input id="titleInput" value="电竞大厅灯带接缝不平整" maxlength="80"><div class="field">工程区域</div><input id="areaInput" placeholder="请输入工程区域，例如二楼竞技区 A03" maxlength="100" required><div class="field">整改要求</div><textarea id="reqInput" maxlength="500">修整灯带收口，确保灯光连续、接缝平整。</textarea><div class="field">完成期限</div><input id="dueInput" type="date" value="${new Date(Date.now()+86400000*2).toISOString().slice(0,10)}">${uploadForm('before','before','整改前照片')}<div class="notice">发布后自动派发给项目经理，不需要接单。</div>`);foot([['publish','发布整改工单']])}
+if(page==='list'){let list=filteredTasks();content=card(`<h3>${esc(project)}</h3><p>符合当前筛选：${list.length} 项</p><div class="filterrow">${[['all','全部'],['open','未完成'],['review','待审核'],['done','已核销']].map(([v,l])=>`<button data-filter="${v}" class="${filter===v?'active':''}">${l}</button>`).join('')}</div>`)+ (list.length?list.map(x=>`<button class="task" data-task="${x.id}"><div class="line">${state(x)}<small>${esc(x.id)}</small></div><h3>${esc(x.title)}</h3><small>${esc(x.area)} · ${esc(roleLabel(x.creator))}发起</small><p>责任人：${esc(personName(x.assignee||currentProject().managerId))}</p></button>`).join(''):'<div class="empty"><strong>暂无整改工单</strong>当前筛选条件下没有工单。</div>');foot([['nav-create','＋ 发布整改']])}
+if(page==='detail'){content=summary(t)+card(`<div class="p-title">整改要求</div><p>${esc(t.requirement)}</p>${pic(t.before,'整改前照片')}${t.after?`<div class="p-title" style="margin-top:8px">最新整改照片</div>${pic(t.after,'整改后照片')}`:''}${t.reason?`<div class="notice error">${esc(t.reason)}</div>`:''}${t.status!=='closed'?'<div class="notice warn">系统催办：未核销任务持续提醒项目经理（模拟）。</div>':'<div class="notice ok">已核销 · 催办已停止</div>'}`);let btn=[['back','返回列表','secondary']];if(canSubmit(t))btn.push(['nav-upload','上传整改照片']);else if(canClose(t))btn.push(['nav-review','审核核销']);else btn.push(['nav-result','查看处理结果']);foot(btn)}
+if(page==='upload'){content=summary(t)+card(`<div class="p-title">参考原图</div>${pic(t.before,'整改前参考')}${uploadForm('after','after','整改完成照片')}<div class="notice">提交后直接进入待审核，由管理员核销或驳回。</div>`);foot([['back','返回','secondary'],['submit','上传并提交审核']])}
+if(page==='review'){content=summary(t)+card(`<div class="p-title">整改前后照片</div>${compare(t)}<div class="notice">请核对整改前后照片及整改要求，确认整改质量。</div><div class="field">审核意见 / 驳回原因</div><textarea id="reviewNote" placeholder="驳回时必须填写原因">现场整改符合要求。</textarea>`);foot([['reject','驳回整改','danger'],['close','通过并核销']])}
+if(page==='result'){content=summary(t)+card(`${t.after?compare(t):pic(t.before,'整改前照片')}${t.status==='closed'?`<div class="notice ok">已核销 · ${esc(t.closedBy)} · ${esc(t.closedAt)}</div>`:t.status==='review'?'<div class="notice">等待有权限人员核销。当前页面不提供审核操作。</div>':`<div class="notice">当前状态：${statuses[t.status]}</div>`}<p>${esc(t.afterNote||'')}</p>`)+card(`<div class="p-title">整改记录</div>${(t.history||[]).map(l=>`<div class="log"><b>${esc(l.actor)} · ${esc(l.action)}</b><small>${esc(l.time)} ${esc(l.detail)}</small></div>`).join('')}`);foot([['back','返回工单详情','secondary'],...(canClose(t)?[['nav-review','审核核销']]:[])])}
+if(page==='hidden'){content=card(`<h3>隐蔽照片档案</h3><p>强电、弱电、消防、暖通、吊顶及预埋等施工记录。</p>${canHidden()?`<div class="field">照片位置与说明</div><input id="hiddenTitle" value="电竞大厅 · 吊顶内弱电桥架">${uploadForm('hidden','before','隐蔽照片')}`:''}`)+db.hidden.map(h=>card(`<h3>${esc(h.title)}</h3>${pic(h.photo,'隐蔽照片')}<p>${esc(h.ownerId?personName(h.ownerId):roleLabel(h.owner))} · ${esc(h.time)}</p>${canEditHidden(h)?`<button class="link" data-edit-hidden="${h.id}">编辑照片说明</button>`:''}`)).join('');foot(canHidden()?[['hidden-add','上传隐蔽照片']]:[['back','返回主页']])}
+if(page==='logs'){content=card(`<h3>全项目操作日志</h3><p>仅最高权限可见，历史记录不可在页面删除。</p>${db.logs.length?db.logs.map(l=>`<div class="log"><b>${esc(l.actor)} · ${esc(l.action)}</b><small>${esc(l.time)} · ${esc(l.id)} · ${esc(l.detail)}</small></div>`).join(''):'<div class="empty">暂无操作记录</div>'}`);foot([['back','返回主页']])}
+$('phonebody').innerHTML=content;$('phonebody').scrollTop=0;}
+function renderGraph(){if(servicePages.includes(page))return renderServiceGraph();if(outerPages.includes(page)||!hasAccess(currentProject()))return renderOuterGraph();const manage=canUpload(),admin=high(),t=task();$('graphTitle').textContent=roles[role]+' · 项目业务流程';const nodes=[['home',35,12,282,44,'blue','项目首页','统计卡片 · 筛选详情'],['create',35,69,282,44,'blue','发现问题 · 发布工单','拍照上报'],['list',35,126,282,44,'gray','项目整改记录','工单直接派发项目经理'],['detail',35,183,282,44,'amber','整改工单详情',manage?'组织整改 · 检查质量':'查看问题及整改状态'],['hidden',420,12,148,44,'green','隐蔽照片','独立工程档案'],['members',420,69,148,44,'blue',canInvite(currentProject())?'编辑参建人员':'查看参建人员','项目授权'],['info',577,69,148,44,'gray','项目资料','工程基本信息'],['projects',420,126,148,44,'gray','选择项目','返回项目目录'],['serviceList',577,12,148,44,'green','售后维修','维修及审核']];if(admin)nodes.push(['logs',577,126,148,44,'gray','项目操作日志','历史审计']);let paths=['M176 56V69','M176 113V126','M176 170V183'].map(d=>['',d]);let extra='';if(manage){nodes.push(['upload',35,240,282,44,'green','同位置、同角度拍照','上传整改完成照片'],[admin?'review':'result',35,297,282,44,admin?'blue':'gray',admin?'管理员审核 · 核销':'等待审核 / 查看结果',admin?'通过 / 驳回':'查看处理状态'],...(admin?[['result',35,354,282,50,'green','整改结果 · 归档','保留完整记录']]:[]));paths.push(['','M176 227V240'],['','M176 284V297']);if(admin)paths.push(['good','M176 341V354'],['bad','M35 319H13V205H35']);extra=`<g class="node" data-action="stat:open" role="button" tabindex="0" aria-label="查看未完成工单"><rect x="420" y="354" width="305" height="50" rx="7" fill="#fff3df" stroke="#d6ad66"/><text x="572.5" y="374" text-anchor="middle" class="node-title" fill="#94621a">每日自动催办</text><text x="572.5" y="390" text-anchor="middle" class="node-sub" fill="#94621a">点击查看未完成工单 · 通知模拟</text></g>`;}else{nodes.push(['result',35,254,282,54,'green','查看整改结果','项目经理提交 · 管理员审核']);paths.push(['','M176 227V254']);}drawGraph(nodes,paths,extra);}
+function drawGraph(nodes,paths,extra=''){const colors={blue:['#eaf1fc','#7499d1','#244e8b'],gray:['#f1f4f7','#a0aebd','#3f5267'],amber:['#fff3df','#d6ad66','#94621a'],green:['#e8f6ef','#79b69a','#226b49'],purple:['#f0e9fd','#a18acb','#68439e']};let g=`<defs>${[['flow-arrow','#92a1b1'],['flow-red','#cb6262'],['flow-green','#298461']].map(([id,c])=>`<marker id="${id}" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto"><path d="M0 0L7 3.5L0 7Z" fill="${c}"/></marker>`).join('')}</defs>${extra}${paths.map(([c,d])=>`<path class="edge ${c}" d="${d}"/>`).join('')}`;for(const [id,x,y,w,h,c,title,sub] of nodes){const [fill,border,ink]=colors[c],ok=allowed(id);g+=`<g class="node ${page===id?'selected':''} ${ok?'':'locked'}" data-node="${id}" role="button" tabindex="${ok?0:-1}" aria-disabled="${!ok}"><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="7" fill="${fill}" stroke="${border}"/><text x="${x+w/2}" y="${y+18}" text-anchor="middle" class="node-title" fill="${ink}">${title}</text><text x="${x+w/2}" y="${y+34}" text-anchor="middle" class="node-sub" fill="${ink}">${sub}</text></g>`}$('flowgraph').innerHTML=g;}
+
+
+function render(){const t=task(),d=desc[page];$('statebar').innerHTML=servicePages.includes(page)?serviceTopbar():hasAccess(currentProject())?metrics().map(([f,n,s])=>`<button class="counter" data-action="stat:${f}"><b>${n}</b> ${s}</button>`).join('')+`<span class="current">${esc(project)} · ${t?esc(t.id)+' · '+statuses[t.status]:'未选择工单'}</span>`:`<div class="counter"><b>${root.projects.filter(hasAccess).length}</b> ${high()?'全部':'授权'}项目</div>${high()?`<div class="counter"><b>${root.people.length}</b> 人员档案</div>`:''}<span class="current">${esc(actorName())} · ${roles[role]}</span>`;$('explain').innerHTML=`<div class="eyebrow">当前角色 · ${roles[role]}</div><h1>${d[0]}</h1><p class="lead">${d[1]}</p><div class="descgrid"><div><b>权限规则</b>${d[2]}</div><div><b>业务流转</b>${d[3]}</div></div>`;renderGraph();renderPhone();}
+function action(a){if(!allowed(page)){toast('无权访问');return}if(serviceAction(a))return;if(projectAction(a))return;if(a.startsWith('stat:')){if(['all','open','review','done'].includes(a.slice(5)))setFilter(a.slice(5));return;}const t=task();if(a==='back')return goBack();if(a.startsWith('nav-'))return goto(a.slice(4));if(a.startsWith('camera-'))return startCamera(a.slice(7));if(a.startsWith('pick-')){const k=a.slice(5);if(canPick(k))$('file-'+k)?.click();return}if(a.startsWith('demo-')){const k=a.slice(5);if((k==='before'&&page==='create')||(k==='after'&&page==='upload'&&canSubmit(t))||(k==='hidden'&&page==='hidden'&&canHidden()))draftPicture(k,{kind:k==='after'?'after':'before'});return}
+if(a==='publish'&&page==='create'){const title=$('titleInput').value.trim(),req=$('reqInput').value.trim(),area=$('areaInput').value.trim();if(!title||!area||!req||!draft.before)return toast('请填写标题、工程区域、整改要求并选择整改前照片');const x={id:'ZG-'+String(++db.seq).padStart(4,'0'),title,area,requirement:req,due:$('dueInput').value,creator:role,creatorId:actorId,assignee:currentProject().managerId,before:draft.before,status:'pending',createdAt:now(),history:[],attempts:[]};db.tasks.unshift(x);selected=x.id;log('创建工单',x,'自动派发至项目经理');save();toast('工单已发布，授权参建人员可立即查看');filter='all';selected=null;goto('list');return}
+if(a==='submit'&&page==='upload'&&canSubmit(t)){if(!draft.after)return toast('请先选择整改完成照片');t.after=draft.after;t.afterNote='';t.attempts.push({photo:t.after,note:t.afterNote,actor:actorName(),time:now(),result:'待审核'});t.status='review';t.reason='';log('提交整改照片',t,'已提交人工审核');save();toast('整改照片已提交，等待管理员审核');goto('result');return}
+if(['close','reject'].includes(a)&&page==='review'&&canClose(t)){const note=$('reviewNote').value.trim();if(a==='reject'&&!note)return toast('请填写驳回原因');if(t.attempts?.length){const at=t.attempts.at(-1);at.result=a==='close'?'审核通过':'审核驳回';at.reviewer=actorName();at.reviewedAt=now();}if(a==='close'){t.status='closed';t.closedBy=actorName();t.closedAt=now();t.reason='';log('审核通过并核销',t,note);save();toast('整改已核销，停止催办');goto('result')}else{t.status='rework';t.reason='审核驳回：'+note;log('审核驳回',t,note);save();toast('已退回项目经理整改');goto('detail')}return}
+if(a==='hidden-add'&&page==='hidden'&&canHidden()){const title=$('hiddenTitle').value.trim();if(!title||!draft.hidden)return toast('请填写说明并选择隐蔽照片');const h={id:'H-'+Date.now(),title,owner:role,ownerId:actorId,photo:draft.hidden,time:now(),versions:[]};db.hidden.unshift(h);log('上传隐蔽照片',null,title);save();draft={};render();toast('隐蔽照片已保存');return}toast('当前身份或工单状态不允许该操作');}
+$('role').addEventListener('change',e=>{const p=person(e.target.value);if(!p)return;stopCamera();serviceId=null;servicePid=null;serviceFilter='all';auditFilter='review';actorId=p.id;role=p.role;setActive(null);candidateId=null;page=landingPage();render();toast('已切换为'+actorName()+'，项目数据保持不变')});$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen?.().catch(()=>toast('浏览器不支持全屏'));$('reset').onclick=()=>{if(confirm('确定重置全部演示项目、成员、工单、隐蔽照片、售后记录及日志？')){stopCamera();root=migrate(fresh());serviceId=null;servicePid=null;auditFilter='review';serviceFilter='all';actorId='chief';role='admin';syncRoles();setActive(null);candidateId=null;page='projects';save();render();toast('演示数据已重置')}};$('back').onclick=goBack;
+document.addEventListener('click',e=>{let el=e.target.closest('[data-node],[data-nav],[data-action],[data-task],[data-filter],[data-edit-hidden]');if(!el)return;if(el.dataset.node)goto(el.dataset.node);else if(el.dataset.nav)goto(el.dataset.nav);else if(el.dataset.action)action(el.dataset.action);else if(el.dataset.task)openTask(el.dataset.task);else if(el.dataset.filter){if(page==='list'&&hasAccess(currentProject())){filter=el.dataset.filter;render()}}else if(el.dataset.editHidden){const h=db.hidden.find(x=>x.id===el.dataset.editHidden);if(page!=='hidden'||!hasAccess(currentProject())||!h||!canEditHidden(h))return toast('无权编辑该照片');let n=prompt('修改照片位置与说明',h.title);if(n?.trim()){h.versions.push({title:h.title,time:now(),actor:actorName()});h.title=n.trim();log('编辑隐蔽照片',null,h.title);save();render();toast('已保存，历史版本保留')}}});$('flowgraph').addEventListener('keydown',e=>{const n=e.target.closest('[data-node],[data-action]');if(n&&['Enter',' '].includes(e.key)){e.preventDefault();if(n.dataset.node)goto(n.dataset.node);else action(n.dataset.action)}});
+function canPick(k){if(k==='serviceBefore'||k==='serviceAfter')return k==='serviceBefore'?page==='serviceCreate'&&serviceAllowed(page):page==='serviceRepair'&&serviceAllowed(page);return hasAccess(currentProject())&&((k==='before'&&page==='create')||(k==='after'&&page==='upload'&&canSubmit(task()))||(k==='hidden'&&page==='hidden'&&canHidden()))}
+function useFile(key,f){if(!f||!canPick(key))return;if(f.size>MAX_PHOTO_BYTES)return toast('照片超过 50 MB，请重新选择');if(!f.size||!(f.type.startsWith('image/')||(!f.type&&/\.(jpe?g|png|webp|gif|bmp|heic|heif|avif|tiff?)$/i.test(f.name))))return toast('请选择有效的图片文件');draftPicture(key,{blob:f,name:f.name||'现场照片.jpg'});}
+document.addEventListener('change',e=>{const key=e.target.dataset.file;if(!key)return;const files=Array.from(e.target.files||[]);e.target.value='';for(const f of (key==='serviceAfter'?files:files.slice(0,1)))useFile(key,f)});
+let cameraStream=null,cameraSession=null;const dialog=$('cameraDialog'),video=$('cameraVideo');
+function stopCamera(){cameraSession=null;if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null}video.srcObject=null;$('cameraSnap').disabled=true;if(dialog.open)dialog.close()}
+async function startCamera(key){if(!canPick(key))return;if(/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||!navigator.mediaDevices?.getUserMedia||!dialog.showModal){$('capture-'+key)?.click();return}stopCamera();const session={key,draft,role,page,selected};cameraSession=session;$('cameraHint').textContent='正在打开摄像头，请允许浏览器访问。';dialog.showModal();try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});if(cameraSession!==session){stream.getTracks().forEach(t=>t.stop());return}cameraStream=stream;video.srcObject=stream;await video.play();if(cameraSession!==session)return;$('cameraHint').textContent='确认拍摄画面后点击“拍摄并使用”。';$('cameraSnap').disabled=false}catch(e){if(cameraSession===session){$('cameraHint').textContent='无法访问摄像头，请允许权限或使用系统拍照 / 选图。'}}}
+$('cameraCancel').onclick=stopCamera;dialog.addEventListener('cancel',e=>{e.preventDefault();stopCamera()});$('cameraFallback').onclick=()=>{const key=cameraSession?.key;stopCamera();if(key&&canPick(key))$('capture-'+key)?.click()};$('cameraSnap').onclick=()=>{const session=cameraSession;if(!session||!video.videoWidth)return;const canvas=document.createElement('canvas');canvas.width=video.videoWidth;canvas.height=video.videoHeight;canvas.getContext('2d').drawImage(video,0,0);$('cameraSnap').disabled=true;canvas.toBlob(blob=>{if(cameraSession!==session)return;stopCamera();if(blob&&draft===session.draft&&role===session.role&&page===session.page&&selected===session.selected)useFile(session.key,new File([blob],`现场拍照-${Date.now()}.jpg`,{type:'image/jpeg'}));else if(!blob)toast('拍照失败，请重新拍摄')},'image/jpeg',.95)};window.addEventListener('pagehide',stopCamera);
+function projectLog(p,action,detail){p.data.logs.unshift({time:now(),actor:actorName(),actorId,action,id:p.id,detail})}
+function eligibleMembers(p){return root.people.filter(u=>isEnabled(u)&&['designer','worker','client','member'].includes(u.role)&&!p.members.includes(u.id));}
+function eligibleManagers(exclude=''){return root.people.filter(u=>u.role==='manager'&&isEnabled(u)&&isBound(u)&&u.id!==exclude);}
+function peoplePicker(id,people,single=false){return `<div class="people-picker" data-picker="${id}" data-single="${single?'yes':'no'}"><input type="search" class="picker-search" placeholder="搜索姓名、电话或角色" aria-label="搜索人员"><div class="picker-list">${people.length?people.map(u=>`<label class="picker-row" data-search="${esc([u.name,u.phone,roleLabel(u.role)].join(' ').toLowerCase())}"><input type="checkbox" value="${esc(u.id)}"><span><b>${esc(u.name)}</b><small>${esc(roleLabel(u.role))}${u.phone?' · '+esc(u.phone):''}${isBound(u)?'':' · 待绑定'}</small></span></label>`).join(''):'<div class="picker-empty">暂无可选人员</div>'}</div><div class="picker-count">${single?'请选择一名项目经理':'已选择 0 人'}</div></div>`}
+function pickerValues(id){return [...document.querySelectorAll(`[data-picker="${id}"] input[type=checkbox]:checked`)].map(el=>el.value)}
+document.addEventListener('input',e=>{if(!e.target.matches('.picker-search'))return;const box=e.target.closest('.people-picker'),q=e.target.value.trim().toLowerCase();for(const row of box.querySelectorAll('.picker-row'))row.hidden=!row.dataset.search.includes(q);});
+document.addEventListener('change',e=>{if(!e.target.matches('.people-picker input[type=checkbox]'))return;const box=e.target.closest('.people-picker');if(box.dataset.single==='yes'&&e.target.checked)for(const other of box.querySelectorAll('input[type=checkbox]'))if(other!==e.target)other.checked=false;const chosen=[...box.querySelectorAll('input[type=checkbox]:checked')];box.querySelector('.picker-count').textContent=chosen.length?'已选择 '+chosen.length+' 人':box.dataset.single==='yes'?'请选择一名项目经理':'已选择 0 人';});
+function renderProjectPhone(){let content='',p=currentProject();
+if(['people','personedit','bind','globalLogs','globalReview'].includes(page)){renderPeoplePhone();return}
+ if(page==='projects'){
+ const visible=root.projects.filter(hasAccess);
+ content=card(`<span class="rolebadge">${esc(actorName())}</span><h3>${high()?'全部工程项目':'我的工程项目'}</h3><p>${high()?'管理员 · 全部项目':'仅显示已获授权的项目'}</p>${high()?'<div class="admin-grid"><button class="link" data-nav="newproject">＋ 新增项目</button><button class="link" data-nav="people">人员管理</button><button class="link" data-nav="globalReview">整改审核</button><button class="link" data-nav="globalLogs">全局操作日志</button></div>':''}${!isEnabled(person(actorId))?'<div class="notice error">账号已停用，请联系管理员。</div>':!isBound(person(actorId))?'<button class="link" data-nav="bind">完成身份绑定</button>':''}`)+(visible.length?visible.map(pr=>`<button class="projectitem" data-action="project-open:${esc(pr.id)}"><div class="line">${projectStatusPill(pr.status)}</div><h3>${esc(pr.name)}</h3><p>${esc(pr.code)} · ${esc(pr.type||'电竞工程')}</p><p class="project-manager-name">项目经理：<strong>${esc(personName(pr.managerId))}</strong></p><p>进入项目 ›</p></button>`).join(''):'<div class="empty">暂无已授权项目，请联系项目经理添加您为参建人员。</div>');
+ if(high())foot([['nav-newproject','新增项目']]);
+}
+if(page==='newproject'){
+ content=card(`<h3>新建电竞工程</h3><p>带 * 为必填项</p><div class="field">项目名称 *</div><input id="pn" maxlength="100" placeholder="例如：星辰电竞馆旗舰店"><div class="field">项目编号（留空自动生成）</div><input id="pc" maxlength="40" placeholder="例如 EC-2026-003"><div class="field">项目地址 *</div><div class="address-picker"><select id="addrProvince" aria-label="省份"><option value="">请选择省份</option>${areaOptions(Object.keys(AREA_CITIES))}</select><select id="addrCity" aria-label="城市" disabled><option value="">请选择城市</option></select><input id="addrCityCustom" maxlength="50" placeholder="请输入城市名称" hidden><select id="addrDistrict" aria-label="区县" disabled><option value="">请选择区县</option></select><input id="addrDistrictCustom" maxlength="50" placeholder="请输入区县名称" hidden></div><div class="field">详细地址 *</div><textarea id="pa" maxlength="300" placeholder="街道、道路、门牌号、商场、楼层等"></textarea><p class="project-hint"><span id="areaStatus">内置区划；全国数据可在线加载或导入。</span> <button type="button" class="plain" data-action="area-load">加载全国区划</button> <button type="button" class="plain" data-action="area-import">导入区划数据</button><input id="areaImport" type="file" accept=".json,application/json" hidden></p><div class="field">立项日期 *</div><input id="pd" type="date" value="${new Date().toISOString().slice(0,10)}"><div class="field">甲方单位</div><input id="po" maxlength="100" placeholder="公司 / 门店名称"><div class="field">甲方联系人</div><input id="pl" maxlength="80" placeholder="姓名"><div class="field">联系电话</div><input id="pt" type="tel" maxlength="40" placeholder="手机或座机"><div class="form2"><div><div class="field">建筑面积 (㎡)</div><input id="ps" type="number" min="0" step="0.01" placeholder="选填"></div><div><div class="field">工程类型</div><input id="py" maxlength="80" placeholder="例如：电竞馆装修"></div></div><div class="field">项目状态</div><select id="pz">${projectStatusOptions('筹备中')}</select><div class="field">指派项目经理 *</div>${peoplePicker('pm',eligibleManagers(),true)}<div class="field">项目备注</div><textarea id="pr" maxlength="500" placeholder="项目范围及特殊要求（选填）"></textarea><div class="notice">项目经理自动加入，其他参建人员由管理员或项目经理直接添加。</div>`);foot([['project-create','创建项目']]);
+}
+if(page==='members'){
+ const edit=canInvite(p);
+  content=card(`<h3>${esc(p.name)}</h3><p>唯一项目经理：${esc(personName(p.managerId))}</p><div class="p-title">已授权参建人员</div>${[...new Set(p.members)].map(id=>`<div class="memberline"><div><b>${esc(personName(id))}</b><small>${esc(roleLabel(roleIn(p,id)))}${isBound(person(id))?'':' · 待绑定'}${isEnabled(person(id))?'':' · 停用'}</small></div>${edit&&id!==p.managerId&&!['super','admin'].includes(person(id)?.role)?`<div><button class="plain" style="color:#b33c3c" data-action="member-remove:${esc(id)}">移除</button></div>`:''}</div>`).join('')}<p class="project-hint">管理员拥有工程全局权限；售后审核独立授权。项目经理通过项目资料交接，不可直接移除。</p>`);
+  if(edit)content+=card(`<h3>编辑参建人员</h3><div class="field">选择已有人员（可多选）</div>${peoplePicker('inviteId',eligibleMembers(p))}<button class="link" data-action="invite-send">添加所选成员</button><div class="p-title" style="margin-top:12px">新增外部人员</div><input id="inviteName" maxlength="50" placeholder="人员姓名"><div class="field">人员角色身份（仅新建人员时设置）</div><select id="inviteRole"><option value="worker">工人</option><option value="designer">设计师</option><option value="client">客户</option></select><div class="field">身份来源</div><select id="inviteSource"><option>微信</option><option>企业微信</option></select><button class="link" data-action="invite-new">创建身份绑定凭证并添加</button><p class="project-hint">已有绑定人员立即获得权限。新人员通过一次性凭证绑定后可进入项目；移除成员不删除历史记录。</p>${p.members.filter(id=>!isBound(person(id))).map(id=>`<div class="notice">${esc(personName(id))} · 待绑定<div class="bind-code">${esc(person(id)?.invite||'')}</div><button class="link" data-action="copy-invite:${esc(id)}">复制邀请链接</button><button class="link" data-action="show-invite:${esc(id)}">查看邀请二维码</button></div>`).join('')}`);
+}
+if(page==='info'){
+ content=card(`<h3>${esc(p.name)}</h3>${row('项目编号',p.code)}${row('项目地址',p.address)}${row('立项日期',p.date)}${row('工程类型',p.type)}${row('项目状态',p.status)}${row('建筑面积',p.area?p.area+' ㎡':'未填写')}${row('甲方单位',p.clientOrg||'未填写')}${(high()||p.managerId===actorId)?row('甲方联系人',p.contact||'未填写')+row('联系电话',p.phone||'未填写'):''}${row('项目经理',personName(p.managerId))}<p>${esc(p.note||'')}</p>`);
+ if(high())content=card(`<h3>修改项目状态</h3><div class="field">当前项目状态</div>${projectStatusPill(p.status)}<div class="field">调整为</div><select id="projectStatusEdit" aria-label="调整项目状态">${projectStatusOptions(p.status)}</select><button class="link" data-action="project-status-save">保存项目状态</button><p class="project-hint">仅更新项目状态，不会自动关闭整改或售后工单。</p>`)+content;
+ if(high())content+=card(`<h3>项目经理交接</h3><div class="field">新项目经理</div>${peoplePicker('newManager',eligibleManagers(p.managerId),true)}<div class="field">变更原因</div><textarea id="transferReason" placeholder="填写交接原因"></textarea><button class="link" data-action="manager-change">确认交接</button><p class="project-hint">未核销工单自动移交，新经理获得权限，原经理退出项目，历史记录保留。</p>`);
+}
+$('phonebody').innerHTML=content;$('phonebody').scrollTop=0;if(page==='newproject'){if(fullArea)$('areaStatus').textContent='全国区划数据已加载';else loadArea();}
+}
+function projectAction(a){
+ const val=id=>$(id)?.value.trim()||'';const pr=currentProject();
+ if(personAction(a))return true;if(a==='area-load'&&page==='newproject'&&high()){loadArea(true);return true}if(a==='area-import'&&page==='newproject'&&high()){$('areaImport')?.click();return true}
+ if(a.startsWith('project-open:')){if(page!=='projects')return true;const p=findProject(a.slice(13));if(!p)return true;if(hasAccess(p)){setActive(p.id);goto('home')}else{toast('无权访问该项目')}return true}
+ if(a==='project-create'){if(page!=='newproject'||!high())return true;const name=val('pn'),region=readRegion(),detailAddress=val('pa'),address=region&&detailAddress?[...new Set([region.province,region.city,region.district])].join('')+detailAddress:'',date=val('pd'),managerId=pickerValues('pm')[0]||'',code=val('pc')||'EC-'+String(root.seq+1).padStart(3,'0');if(!name||!address||!date||person(managerId)?.role!=='manager'||!isEnabled(person(managerId))||!isBound(person(managerId))){toast('请填写项目名称、完整省市区及详细地址、立项日期和项目经理');return true}if(root.projects.some(p=>p.code===code)){toast('项目编号已存在');return true}if(val('ps')&&Number(val('ps'))<0){toast('建筑面积不能为负数');return true}const p={id:'P-'+String(++root.seq).padStart(3,'0'),name,code,address,region,detailAddress,date,managerId,clientOrg:val('po'),contact:val('pl'),phone:val('pt'),area:val('ps'),type:val('py'),status:val('pz'),note:val('pr'),members:[managerId],memberRoles:{[managerId]:'manager'},data:emptyData()};root.projects.unshift(p);projectLog(p,'创建项目','指派项目经理：'+personName(managerId));save();setActive(p.id);goto('home');toast('项目已创建');return true}
+  if(a==='invite-send'||a==='invite-new'){if(page!=='members'||!canInvite(pr))return true;
+    if(a==='invite-new'){const name=val('inviteName'),r=val('inviteRole');if(!name||!['worker','designer','client'].includes(r)){toast('请填写姓名与人员角色');return true}const u=makePerson(name,r,val('inviteSource')||'微信');root.people.push(u);personnelLog('创建人员绑定凭证',u,pr.name);pr.members.push(u.id);pr.memberRoles??={};pr.memberRoles[u.id]=u.role;projectLog(pr,'添加参建人员',u.name+' · '+roleLabel(u.role));save();syncRoles();personSelected=u.id;inviteParent='members';goto('inviteLink');toast('成员已添加，待完成身份绑定');return true;}
+    const ids=pickerValues('inviteId'),eligible=new Set(eligibleMembers(pr).map(u=>u.id));if(!ids.length||ids.some(id=>!eligible.has(id))){toast('请选择可添加的人员');return true;}pr.memberRoles??={};for(const id of ids){pr.members.push(id);pr.memberRoles[id]=person(id).role;projectLog(pr,'添加参建人员',personName(id)+' · '+roleLabel(person(id).role));}save();render();toast('已添加 '+ids.length+' 名成员');return true;}
+ if(a.startsWith('member-remove:')){if(page!=='members'||!canInvite(pr))return true;const id=a.slice(14);if(id===pr.managerId||!pr.members.includes(id)||['super','admin'].includes(person(id)?.role)){toast('不能移除此人员');return true}if(!confirm('确认移除 '+personName(id)+'？其项目访问权限将立即取消，历史记录保留。'))return true;pr.members=pr.members.filter(x=>x!==id);delete pr.memberRoles?.[id];projectLog(pr,'移除参建人员',personName(id));save();render();toast('成员已移除');return true}
+  if(a==='project-status-save'){if(page!=='info'||!high()||!hasAccess(pr))return true;const next=val('projectStatusEdit');if(!PROJECT_STATUSES.includes(next)){toast('请选择有效项目状态');return true;}const old=pr.status||'筹备中';if(next===old){toast('项目状态未变化');return true;}pr.status=next;projectLog(pr,'修改项目状态',old+' → '+next);save();render();toast('项目状态已更新');return true;}
+  if(a==='manager-change'){if(page!=='info'||!high()||!hasAccess(pr))return true;const id=pickerValues('newManager')[0]||'',reason=val('transferReason');if(person(id)?.role!=='manager'||!isEnabled(person(id))||!isBound(person(id))||id===pr.managerId||!reason){toast('请选择不同的项目经理并填写变更原因');return true}const old=pr.managerId;pr.managerId=id;pr.members=pr.members.filter(x=>x!==old&&x!==id);pr.members.push(id);pr.memberRoles??={};delete pr.memberRoles[old];pr.memberRoles[id]='manager';for(const t of pr.data.tasks.filter(t=>t.status!=='closed')){t.assignee=id;log('工单交接',t,personName(old)+' → '+personName(id)+' · '+reason)}for(const t of pr.data.services.filter(t=>t.status!=='closed')){t.assignee=id;serviceLog(pr,t,'维修责任人交接',personName(old)+' → '+personName(id))}projectLog(pr,'项目经理交接',personName(old)+' → '+personName(id)+' · '+reason);save();render();toast('项目及未完成工单已移交');return true}
+ return false;
+}
+ function renderOuterGraph(){ $('graphTitle').textContent=roles[role]+' · 系统入口';const u=person(actorId);let n=[['projects',245,16,270,54,'blue','选择项目',high()?'查看全部项目':'仅显示已授权项目']];let paths=[];if(high()){n.push(['newproject',10,125,175,54,'blue','新增项目','指派项目经理'],['people',198,125,175,54,'blue','人员管理','身份绑定 · 全局权限'],['globalReview',386,125,175,54,'blue','整改审核','全部待审核工单'],['globalLogs',574,125,175,54,'gray','全局操作日志','项目及人员操作']);paths.push(['','M380 70V95H97.5V125'],['','M380 95H285.5V125'],['','M380 95H473.5V125'],['','M473.5 95H661.5V125']);if(page==='personedit') {n.push(['personedit',198,220,175,54,'green','人员档案','身份及项目授权记录']);paths.push(['','M285.5 179V220']);}}else if(isEnabled(u)&&!isBound(u)){n.push(['bind',245,125,270,54,'green','首次身份绑定','模拟微信身份认证']);paths.push(['','M380 70V125']);}drawGraph(n,paths);} 
+
+let AREA_CITIES={"北京市":["北京市"],"天津市":["天津市"],"河北省":["石家庄市","唐山市","秦皇岛市","邯郸市","邢台市","保定市","张家口市","承德市","沧州市","廊坊市","衡水市"],"山西省":["太原市","大同市","阳泉市","长治市","晋城市","朔州市","晋中市","运城市","忻州市","临汾市","吕梁市"],"内蒙古自治区":["呼和浩特市","包头市","乌海市","赤峰市","通辽市","鄂尔多斯市","呼伦贝尔市","巴彦淖尔市","乌兰察布市","兴安盟","锡林郭勒盟","阿拉善盟"],"辽宁省":["沈阳市","大连市","鞍山市","抚顺市","本溪市","丹东市","锦州市","营口市","阜新市","辽阳市","盘锦市","铁岭市","朝阳市","葫芦岛市"],"吉林省":["长春市","吉林市","四平市","辽源市","通化市","白山市","松原市","白城市","延边朝鲜族自治州"],"黑龙江省":["哈尔滨市","齐齐哈尔市","鸡西市","鹤岗市","双鸭山市","大庆市","伊春市","佳木斯市","七台河市","牡丹江市","黑河市","绥化市","大兴安岭地区"],"上海市":["上海市"],"江苏省":["南京市","无锡市","徐州市","常州市","苏州市","南通市","连云港市","淮安市","盐城市","扬州市","镇江市","泰州市","宿迁市"],"浙江省":["杭州市","宁波市","温州市","嘉兴市","湖州市","绍兴市","金华市","衢州市","舟山市","台州市","丽水市"],"安徽省":["合肥市","芜湖市","蚌埠市","淮南市","马鞍山市","淮北市","铜陵市","安庆市","黄山市","滁州市","阜阳市","宿州市","六安市","亳州市","池州市","宣城市"],"福建省":["福州市","厦门市","莆田市","三明市","泉州市","漳州市","南平市","龙岩市","宁德市"],"江西省":["南昌市","景德镇市","萍乡市","九江市","新余市","鹰潭市","赣州市","吉安市","宜春市","抚州市","上饶市"],"山东省":["济南市","青岛市","淄博市","枣庄市","东营市","烟台市","潍坊市","济宁市","泰安市","威海市","日照市","临沂市","德州市","聊城市","滨州市","菏泽市"],"河南省":["郑州市","开封市","洛阳市","平顶山市","安阳市","鹤壁市","新乡市","焦作市","濮阳市","许昌市","漯河市","三门峡市","南阳市","商丘市","信阳市","周口市","驻马店市","济源市"],"湖北省":["武汉市","黄石市","十堰市","宜昌市","襄阳市","鄂州市","荆门市","孝感市","荆州市","黄冈市","咸宁市","随州市","恩施土家族苗族自治州","仙桃市","潜江市","天门市","神农架林区"],"湖南省":["长沙市","株洲市","湘潭市","衡阳市","邵阳市","岳阳市","常德市","张家界市","益阳市","郴州市","永州市","怀化市","娄底市","湘西土家族苗族自治州"],"广东省":["广州市","韶关市","深圳市","珠海市","汕头市","佛山市","江门市","湛江市","茂名市","肇庆市","惠州市","梅州市","汕尾市","河源市","阳江市","清远市","东莞市","中山市","潮州市","揭阳市","云浮市"],"广西壮族自治区":["南宁市","柳州市","桂林市","梧州市","北海市","防城港市","钦州市","贵港市","玉林市","百色市","贺州市","河池市","来宾市","崇左市"],"海南省":["海口市","三亚市","三沙市","儋州市","五指山市","琼海市","文昌市","万宁市","东方市","定安县","屯昌县","澄迈县","临高县","白沙黎族自治县","昌江黎族自治县","乐东黎族自治县","陵水黎族自治县","保亭黎族苗族自治县","琼中黎族苗族自治县"],"重庆市":["重庆市"],"四川省":["成都市","自贡市","攀枝花市","泸州市","德阳市","绵阳市","广元市","遂宁市","内江市","乐山市","南充市","眉山市","宜宾市","广安市","达州市","雅安市","巴中市","资阳市","阿坝藏族羌族自治州","甘孜藏族自治州","凉山彝族自治州"],"贵州省":["贵阳市","六盘水市","遵义市","安顺市","毕节市","铜仁市","黔西南布依族苗族自治州","黔东南苗族侗族自治州","黔南布依族苗族自治州"],"云南省":["昆明市","曲靖市","玉溪市","保山市","昭通市","丽江市","普洱市","临沧市","楚雄彝族自治州","红河哈尼族彝族自治州","文山壮族苗族自治州","西双版纳傣族自治州","大理白族自治州","德宏傣族景颇族自治州","怒江傈僳族自治州","迪庆藏族自治州"],"西藏自治区":["拉萨市","日喀则市","昌都市","林芝市","山南市","那曲市","阿里地区"],"陕西省":["西安市","铜川市","宝鸡市","咸阳市","渭南市","延安市","汉中市","榆林市","安康市","商洛市"],"甘肃省":["兰州市","嘉峪关市","金昌市","白银市","天水市","武威市","张掖市","平凉市","酒泉市","庆阳市","定西市","陇南市","临夏回族自治州","甘南藏族自治州"],"青海省":["西宁市","海东市","海北藏族自治州","黄南藏族自治州","海南藏族自治州","果洛藏族自治州","玉树藏族自治州","海西蒙古族藏族自治州"],"宁夏回族自治区":["银川市","石嘴山市","吴忠市","固原市","中卫市"],"新疆维吾尔自治区":["乌鲁木齐市","克拉玛依市","吐鲁番市","哈密市","昌吉回族自治州","博尔塔拉蒙古自治州","巴音郭楞蒙古自治州","阿克苏地区","克孜勒苏柯尔克孜自治州","喀什地区","和田地区","伊犁哈萨克自治州","塔城地区","阿勒泰地区","石河子市","阿拉尔市","图木舒克市","五家渠市","北屯市","铁门关市","双河市","可克达拉市","昆玉市","胡杨河市","新星市","白杨市"],"香港特别行政区":["香港特别行政区"],"澳门特别行政区":["澳门特别行政区"],"台湾省":["台北市","新北市","桃园市","台中市","台南市","高雄市","基隆市","新竹市","嘉义市"]};
+let AREA_DISTRICTS={"成都市":["锦江区","青羊区","金牛区","武侯区","成华区","龙泉驿区","青白江区","新都区","温江区","双流区","郫都区","新津区","金堂县","大邑县","蒲江县","都江堰市","彭州市","邛崃市","崇州市","简阳市","高新区","天府新区"],"北京市":["东城区","西城区","朝阳区","丰台区","石景山区","海淀区","门头沟区","房山区","通州区","顺义区","昌平区","大兴区","怀柔区","平谷区","密云区","延庆区"],"天津市":["和平区","河东区","河西区","南开区","河北区","红桥区","东丽区","西青区","津南区","北辰区","武清区","宝坻区","滨海新区","宁河区","静海区","蓟州区"],"上海市":["黄浦区","徐汇区","长宁区","静安区","普陀区","虹口区","杨浦区","闵行区","宝山区","嘉定区","浦东新区","金山区","松江区","青浦区","奉贤区","崇明区"],"重庆市":["万州区","涪陵区","渝中区","大渡口区","江北区","沙坪坝区","九龙坡区","南岸区","北碚区","綦江区","大足区","渝北区","巴南区","黔江区","长寿区","江津区","合川区","永川区","南川区","璧山区","铜梁区","潼南区","荣昌区","开州区","梁平区","武隆区","城口县","丰都县","垫江县","忠县","云阳县","奉节县","巫山县","巫溪县","石柱土家族自治县","秀山土家族苗族自治县","酉阳土家族苗族自治县","彭水苗族土家族自治县"],"广州市":["荔湾区","越秀区","海珠区","天河区","白云区","黄埔区","番禺区","花都区","南沙区","从化区","增城区"],"深圳市":["罗湖区","福田区","南山区","宝安区","龙岗区","盐田区","龙华区","坪山区","光明区","大鹏新区"],"杭州市":["上城区","拱墅区","西湖区","滨江区","萧山区","余杭区","临平区","钱塘区","富阳区","临安区","桐庐县","淳安县","建德市"],"南京市":["玄武区","秦淮区","建邺区","鼓楼区","浦口区","栖霞区","雨花台区","江宁区","六合区","溧水区","高淳区"],"苏州市":["虎丘区","吴中区","相城区","姑苏区","吴江区","常熟市","张家港市","昆山市","太仓市","苏州工业园区"],"武汉市":["江岸区","江汉区","硚口区","汉阳区","武昌区","青山区","洪山区","东西湖区","汉南区","蔡甸区","江夏区","黄陂区","新洲区"],"西安市":["新城区","碑林区","莲湖区","灞桥区","未央区","雁塔区","阎良区","临潼区","长安区","高陵区","鄠邑区","蓝田县","周至县"],"长沙市":["芙蓉区","天心区","岳麓区","开福区","雨花区","望城区","长沙县","浏阳市","宁乡市"],"郑州市":["中原区","二七区","管城回族区","金水区","上街区","惠济区","中牟县","巩义市","荥阳市","新密市","新郑市","登封市"],"昆明市":["五华区","盘龙区","官渡区","西山区","东川区","呈贡区","晋宁区","富民县","宜良县","石林彝族自治县","嵩明县","禄劝彝族苗族自治县","寻甸回族彝族自治县","安宁市"],"贵阳市":["南明区","云岩区","花溪区","乌当区","白云区","观山湖区","开阳县","息烽县","修文县","清镇市"],"绵阳市":["涪城区","游仙区","安州区","三台县","盐亭县","梓潼县","北川羌族自治县","平武县","江油市"],"德阳市":["旌阳区","罗江区","中江县","广汉市","什邡市","绵竹市"],"乐山市":["市中区","沙湾区","五通桥区","金口河区","犍为县","井研县","夹江县","沐川县","峨边彝族自治县","马边彝族自治县","峨眉山市"],"南充市":["顺庆区","高坪区","嘉陵区","南部县","营山县","蓬安县","仪陇县","西充县","阆中市"],"宜宾市":["翠屏区","南溪区","叙州区","江安县","长宁县","高县","珙县","筠连县","兴文县","屏山县"],"泸州市":["江阳区","纳溪区","龙马潭区","泸县","合江县","叙永县","古蔺县"],"眉山市":["东坡区","彭山区","仁寿县","洪雅县","丹棱县","青神县"],"青岛市":["市南区","市北区","黄岛区","崂山区","李沧区","城阳区","即墨区","胶州市","平度市","莱西市"],"济南市":["历下区","市中区","槐荫区","天桥区","历城区","长清区","章丘区","济阳区","莱芜区","钢城区","平阴县","商河县"],"合肥市":["瑶海区","庐阳区","蜀山区","包河区","长丰县","肥东县","肥西县","庐江县","巢湖市"],"南宁市":["兴宁区","青秀区","江南区","西乡塘区","良庆区","邕宁区","武鸣区","隆安县","马山县","上林县","宾阳县","横州市"],"福州市":["鼓楼区","台江区","仓山区","马尾区","晋安区","长乐区","闽侯县","连江县","罗源县","闽清县","永泰县","平潭县","福清市"],"厦门市":["思明区","海沧区","湖里区","集美区","同安区","翔安区"],"宁波市":["海曙区","江北区","北仑区","镇海区","鄞州区","奉化区","象山县","宁海县","余姚市","慈溪市"],"沈阳市":["和平区","沈河区","大东区","皇姑区","铁西区","苏家屯区","浑南区","沈北新区","于洪区","辽中区","康平县","法库县","新民市"],"哈尔滨市":["道里区","南岗区","道外区","平房区","松北区","香坊区","呼兰区","阿城区","双城区","依兰县","方正县","宾县","巴彦县","木兰县","通河县","延寿县","尚志市","五常市"],"南昌市":["东湖区","西湖区","青云谱区","青山湖区","新建区","红谷滩区","南昌县","安义县","进贤县"],"石家庄市":["长安区","桥西区","新华区","井陉矿区","裕华区","藁城区","鹿泉区","栾城区","井陉县","正定县","行唐县","灵寿县","高邑县","深泽县","赞皇县","无极县","平山县","元氏县","赵县","辛集市","晋州市","新乐市"],"佛山市":["禅城区","南海区","顺德区","三水区","高明区"],"太原市":["小店区","迎泽区","杏花岭区","尖草坪区","万柏林区","晋源区","清徐县","阳曲县","娄烦县","古交市"],"兰州市":["城关区","七里河区","西固区","安宁区","红古区","永登县","皋兰县","榆中县"],"海口市":["秀英区","龙华区","琼山区","美兰区"],"三亚市":["海棠区","吉阳区","天涯区","崖州区"],"六盘水市":["钟山区","水城区","六枝特区","盘州市"],"遵义市":["红花岗区","汇川区","播州区","桐梓县","绥阳县","正安县","道真仡佬族苗族自治县","务川仡佬族苗族自治县","凤冈县","湄潭县","余庆县","习水县","赤水市","仁怀市"],"安顺市":["西秀区","平坝区","普定县","镇宁布依族苗族自治县","关岭布依族苗族自治县","紫云苗族布依族自治县"],"毕节市":["七星关区","黔西市","大方县","金沙县","织金县","纳雍县","威宁彝族回族苗族自治县","赫章县"],"铜仁市":["碧江区","万山区","江口县","玉屏侗族自治县","石阡县","思南县","印江土家族苗族自治县","德江县","沿河土家族自治县","松桃苗族自治县"],"黔西南布依族苗族自治州":["兴义市","兴仁市","普安县","晴隆县","贞丰县","望谟县","册亨县","安龙县"],"黔东南苗族侗族自治州":["凯里市","黄平县","施秉县","三穗县","镇远县","岑巩县","天柱县","锦屏县","剑河县","台江县","黎平县","榕江县","从江县","雷山县","麻江县","丹寨县"],"黔南布依族苗族自治州":["都匀市","福泉市","荔波县","贵定县","瓮安县","独山县","平塘县","罗甸县","长顺县","龙里县","惠水县","三都水族自治县"],"自贡市":["自流井区","贡井区","大安区","沿滩区","荣县","富顺县"],"攀枝花市":["东区","西区","仁和区","米易县","盐边县"],"广元市":["利州区","昭化区","朝天区","旺苍县","青川县","剑阁县","苍溪县"],"遂宁市":["船山区","安居区","蓬溪县","大英县","射洪市"],"内江市":["市中区","东兴区","威远县","资中县","隆昌市"],"广安市":["广安区","前锋区","岳池县","武胜县","邻水县","华蓥市"],"达州市":["通川区","达川区","宣汉县","开江县","大竹县","渠县","万源市"],"雅安市":["雨城区","名山区","荥经县","汉源县","石棉县","天全县","芦山县","宝兴县"],"巴中市":["巴州区","恩阳区","通江县","南江县","平昌县"],"资阳市":["雁江区","安岳县","乐至县"],"阿坝藏族羌族自治州":["马尔康市","汶川县","理县","茂县","松潘县","九寨沟县","金川县","小金县","黑水县","壤塘县","阿坝县","若尔盖县","红原县"],"甘孜藏族自治州":["康定市","泸定县","丹巴县","九龙县","雅江县","道孚县","炉霍县","甘孜县","新龙县","德格县","白玉县","石渠县","色达县","理塘县","巴塘县","乡城县","稻城县","得荣县"],"凉山彝族自治州":["西昌市","会理市","木里藏族自治县","盐源县","德昌县","会东县","宁南县","普格县","布拖县","金阳县","昭觉县","喜德县","冕宁县","越西县","甘洛县","美姑县","雷波县"]};
+let fullArea=null,areaLoading=false;
+function districtList(province,city){return fullArea?.[province]?.[city]||AREA_DISTRICTS[city]||[]}
+function applyArea(raw){let obj={};if(Array.isArray(raw)){for(const p of raw){if(!p.name||!Array.isArray(p.children))continue;obj[p.name]={};for(const c of p.children){if(c.name)obj[p.name][c.name]=(c.children||[]).map(x=>typeof x==='string'?x:x.name).filter(Boolean)}}}else if(raw&&typeof raw==='object'){for(const [p,cities] of Object.entries(raw)){if(!cities||Array.isArray(cities)||typeof cities!=='object')continue;obj[p]={};for(const [c,ds] of Object.entries(cities)){if(Array.isArray(ds))obj[p][c]=ds.map(x=>typeof x==='string'?x:x.name).filter(Boolean)}}}
+ const count=Object.values(obj).reduce((n,c)=>n+Object.values(c).reduce((a,d)=>a+d.length,0),0);if(Object.keys(obj).length<31||count<2500)throw Error('数据不完整');fullArea=obj;for(const [p,cities] of Object.entries(obj)){AREA_CITIES[p]=Object.keys(cities);if(['北京市','天津市','上海市','重庆市'].includes(p)){AREA_CITIES[p]=[p];obj[p][p]=[...new Set(Object.values(cities).flat())].filter(x=>x!=='市辖区')}}
+ try{localStorage.setItem('esports-area-pca',JSON.stringify(raw))}catch(e){}const el=$('areaStatus');if(el)el.textContent='全国区划数据已加载（'+count+' 条区县记录）';const pr=$('addrProvince');if(pr){const pv=pr.value,cv=$('addrCity').value,dv=$('addrDistrict').value,cc=$('addrCityCustom').value,dc=$('addrDistrictCustom').value;regionOptions(pr,'请选择省份',Object.keys(AREA_CITIES),false);if(pv&&AREA_CITIES[pv]){pr.value=pv;regionOptions($('addrCity'),'请选择城市',AREA_CITIES[pv]);if(cv){$('addrCity').value=AREA_CITIES[pv].includes(cv)?cv:'__custom__';$('addrCityCustom').hidden=$('addrCity').value!=='__custom__';$('addrCityCustom').value=cv==='__custom__'?cc:cv;refreshDistrict();if(dv){$('addrDistrict').value=districtList(pv,$('addrCity').value).includes(dv)?dv:'__custom__';$('addrDistrictCustom').hidden=$('addrDistrict').value!=='__custom__';$('addrDistrictCustom').value=dv==='__custom__'?dc:dv;}}}}return count;}
+async function loadArea(manual=false){if(areaLoading||fullArea)return;areaLoading=true;const el=$('areaStatus');if(el)el.textContent='正在加载全国区划…';try{for(const url of ['https://cdn.jsdelivr.net/gh/modood/Administrative-divisions-of-China@master/dist/pca.json','https://raw.githubusercontent.com/modood/Administrative-divisions-of-China/master/dist/pca.json']){try{const res=await fetch(url,{signal:AbortSignal.timeout(8000)});if(!res.ok)continue;applyArea(await res.json());return}catch(e){}}if($('areaStatus'))$('areaStatus').textContent='全国数据加载失败，可导入 JSON；现有离线区划仍可使用。';if(manual)toast('无法连接区划数据源，可导入 JSON 文件')}finally{areaLoading=false}}
+document.addEventListener('change',async e=>{if(e.target.id!=='areaImport'||page!=='newproject'||!high())return;try{const f=e.target.files[0];if(f){applyArea(JSON.parse(await f.text()));toast('全国区划数据已导入')}}catch(e){toast('导入失败：请选择完整的省市区 JSON')} });
+try{const cached=localStorage.getItem('esports-area-pca');if(cached)applyArea(JSON.parse(cached))}catch(e){}
+function areaOptions(items){return items.map(v=>`<option value="${esc(v)}">${esc(v)}</option>`).join('')}
+function regionOptions(el,placeholder,items,allowManual=true){el.innerHTML=`<option value="">${placeholder}</option>`+areaOptions(items)+(allowManual?'<option value="__custom__">其他 / 手动输入</option>':'');el.disabled=false;}
+function clearCustom(id){const el=$(id);el.hidden=true;el.value=''}
+function refreshDistrict(){const city=$('addrCity').value;clearCustom('addrDistrictCustom');const district=$('addrDistrict');regionOptions(district,'请选择区县',districtList($('addrProvince').value,city));district.disabled=!city;if(city&&!(districtList($('addrProvince').value,city)).length){district.value='__custom__';$('addrDistrictCustom').hidden=false;}}
+document.addEventListener('change',e=>{if(page!=='newproject')return;const id=e.target.id;if(id==='addrProvince'){const province=e.target.value;clearCustom('addrCityCustom');regionOptions($('addrCity'),'请选择城市',AREA_CITIES[province]||[]);$('addrCity').disabled=!province;refreshDistrict();}else if(id==='addrCity'){clearCustom('addrCityCustom');$('addrCityCustom').hidden=e.target.value!=='__custom__';refreshDistrict();}else if(id==='addrDistrict'){clearCustom('addrDistrictCustom');$('addrDistrictCustom').hidden=e.target.value!=='__custom__';}});
+function readRegion(){const value=id=>$(id)?.value.trim()||'';const province=value('addrProvince'),cityChoice=value('addrCity'),districtChoice=value('addrDistrict');const city=cityChoice==='__custom__'?value('addrCityCustom'):cityChoice;const district=districtChoice==='__custom__'?value('addrDistrictCustom'):districtChoice;return province&&city&&district?{province,city,district}:null;}
+
+function renderPeoplePhone(){let c='';const u=person(personSelected);if(page==='people'){const q=peopleQuery.toLowerCase();const list=root.people.filter(p=>[p.name,p.phone,p.id,roleLabel(p.role)].some(v=>String(v||'').toLowerCase().includes(q)));c=card(`<div class="line"><h3>人员管理</h3><button class="plain add-person" data-nav="personnew">＋ 新增人员</button></div><div class="metrics"><div class="metric"><strong>${root.people.length}</strong><span>全部人员</span></div><div class="metric"><strong>${root.people.filter(isBound).length}</strong><span>已绑定</span></div><div class="metric"><strong>${root.people.filter(p=>!isEnabled(p)).length}</strong><span>已停用</span></div></div><div class="field">搜索姓名 / 电话 / 角色</div><input id="peopleSearch" value="${esc(peopleQuery)}" placeholder="输入关键词"><button class="link" data-action="people-search">搜索</button>`)+list.map(p=>`<button class="person-card" data-action="person-open:${esc(p.id)}"><div class="line"><h3>${esc(p.name)}</h3>${pill(!isEnabled(p)?'停用':isBound(p)?'已绑定':'待绑定',!isEnabled(p)?'red':isBound(p)?'green':'amber')}</div><p>${esc(p.source)} · ${roleLabel(p.role)} · ${['admin','super'].includes(p.role)?'全部项目':root.projects.filter(pr=>pr.members.includes(p.id)||pr.managerId===p.id).length+' 个项目'}</p></button>`).join('');}
+if(page==='personedit'&&u){const ps=root.projects.filter(p=>p.managerId===u.id||p.members.includes(u.id));c=card(`<h3>${esc(u.name)}</h3>${row('系统人员编号',u.id)}${row('身份来源',u.source)}${row('身份绑定',isBound(u)?'已绑定（模拟）':'待绑定')}${row('账号状态',isEnabled(u)?'正常':'停用')}${row('模拟身份标识',u.identity||'未绑定')}<div class="field">姓名</div><input id="editName" value="${esc(u.name)}" maxlength="50"><div class="field">联系电话</div><input id="editPhone" type="tel" value="${esc(u.phone||'')}" maxlength="40"><div class="field">角色身份</div><select id="editRole">${(isSuper()?['super','admin','member','manager','designer','worker','client','serviceReviewer']:['admin','member','manager','designer','worker','client','serviceReviewer']).map(r=>`<option value="${r}" ${r===u.role?'selected':''}>${roles[r]}</option>`).join('')}</select><button class="link" data-action="person-save">保存人员资料</button>${u.id===actorId?'':`<button class="link ${isEnabled(u)?'danger':''}" data-action="person-toggle">${isEnabled(u)?'停用账号':'恢复账号'}</button>`}${!isBound(u)?`<div class="notice">一次性模拟绑定凭证<div class="bind-code">${esc(u.invite||'')}</div><button class="link" data-action="show-invite:${esc(u.id)}">邀请链接 / 二维码</button><button class="link" data-action="person-renew">重新签发绑定凭证</button></div>`:''}`)+card(`<h3>授权项目</h3>${u.role==='serviceReviewer'?'<p>专职售后审核：仅可审核售后表单，不可进入项目或操作其他模块。</p>':['admin','super'].includes(u.role)?'<p>全局管理权限，可访问全部项目。</p>':ps.length?ps.map(p=>row(p.name,roleLabel(roleIn(p,u.id)))).join(''):'<p>暂无项目授权</p>'}<p>人员角色统一在人员档案中维护，项目内仅管理成员授权。</p>`);}
+if(page==='bind'){const a=person(actorId);c=card(`<h3>首次身份绑定</h3><p>当前模拟身份：${esc(a.name)} · ${esc(a.source)}</p><div class="field">一次性绑定凭证</div><input id="bindInput" placeholder="输入项目经理或管理员提供的凭证"><div class="notice">演示环境：以下凭证可用于模拟绑定，正式系统需通过微信 OAuth 获取真实身份。</div><div class="bind-code">${esc(a.invite||'暂无凭证')}</div><button class="link" data-action="bind-fill">填入演示凭证</button>`);foot([['bind-confirm','确认模拟绑定']]);}
+if(page==='globalReview'){const pending=root.projects.flatMap(p=>p.data.tasks.filter(t=>t.status==='review').map(t=>({p,t})));c=card(`<h3>待审核整改</h3><p>全部项目 · ${pending.length} 项待审核</p>`)+ (pending.length?pending.map(({p,t})=>`<button class="task" data-action="global-review:${esc(p.id)}:${esc(t.id)}"><div class="line">${state(t)}<small>${esc(t.id)}</small></div><h3>${esc(t.title)}</h3><p>${esc(p.name)} · ${esc(t.area)}</p><p>项目经理：${esc(personName(p.managerId))}</p></button>`).join(''):'<div class="empty">暂无待审核整改工单</div>');}
+if(page==='globalLogs'){const logs=[...root.peopleLogs,...root.projects.flatMap(p=>p.data.logs.map(l=>({...l,detail:p.name+' · '+l.detail})))].sort((a,b)=>b.time.localeCompare(a.time));c=card(`<h3>全局操作日志</h3><p>共 ${logs.length} 条记录</p>${logs.length?logs.map(l=>`<div class="log"><b>${esc(l.actor)} · ${esc(l.action)}</b><small>${esc(l.time)} · ${esc(l.id)} · ${esc(l.detail)}</small></div>`).join(''):'<div class="empty">暂无记录</div>'}`);}$('phonebody').innerHTML=c;$('phonebody').scrollTop=0;}
+function personAction(a){const val=id=>$(id)?.value.trim()||'';const u=person(personSelected);if(a==='bind-fill'&&page==='bind'&&allowed('bind')){$('bindInput').value=person(actorId).invite||'';return true;}if(a==='bind-confirm'&&page==='bind'&&allowed('bind')){const p=person(actorId);if(!p.invite||val('bindInput')!==p.invite||p.inviteExpires&&Date.now()>p.inviteExpires){toast('绑定凭证错误或已过期');return true}p.bound=true;if(location.hash.startsWith('#bind=')){try{history.replaceState(null,'',location.href.split('#')[0])}catch(e){}}p.identity='DEMO-'+p.source+'-'+p.id;p.invite='';personnelLog('完成身份绑定',p,'模拟认证');save();syncRoles();goto(landingPage());toast('绑定成功');return true}if(a.startsWith('copy-invite:')){const p=person(a.slice(12));if(!p||isBound(p)||!(high()||canInvite(currentProject())&&currentProject().members.includes(p.id)))return true;const code=inviteURL(p);if(navigator.clipboard?.writeText)navigator.clipboard.writeText(code).then(()=>toast('已复制邀请链接')).catch(()=>prompt('复制邀请链接',code));else prompt('复制邀请链接',code);return true}if(!high())return false;if(page==='personedit'&&u?.role==='super'&&!isSuper()){toast('仅超级管理员可编辑该人员');return true;}if(a.startsWith('global-review:')&&page==='globalReview'){const [,pid,tid]=a.split(':');const p=findProject(pid),t=p?.data.tasks.find(x=>x.id===tid&&x.status==='review');if(!t)return true;setActive(pid);selected=tid;filter='review';goto('review');return true;}if(a==='people-search'&&page==='people'){peopleQuery=val('peopleSearch');render();return true}if(a.startsWith('person-open:')&&page==='people'){personSelected=a.slice(12);goto('personedit');return true}if(a==='person-create'&&page==='personnew'){const name=val('personName'),r=val('personRole');if(!name||!['member','manager','designer','worker','client','serviceReviewer'].includes(r)){toast('请填写姓名和角色');return true}const p=makePerson(name,r,val('personSource')||'微信',val('personPhone'));root.people.push(p);personnelLog('新增人员',p,'生成模拟绑定凭证');save();syncRoles();personSelected=p.id;goto('inviteLink');return true}if(page==='personedit'&&u){if(a==='person-renew'){if(isBound(u))return true;u.invite=newInviteToken();u.inviteExpires=Date.now()+7*86400000;personnelLog('重新签发绑定凭证',u);save();render();return true}if(a==='person-save'||a==='person-toggle'){const assigned=root.projects.some(p=>p.managerId===u.id);if(a==='person-toggle'){if(u.id===actorId||isEnabled(u)&&assigned){toast('不能停用当前账号或在任项目经理，请先完成交接');return true}if(isEnabled(u)&&u.role==='super'&&root.people.filter(p=>p.role==='super'&&isEnabled(p)&&isBound(p)).length<=1){toast('至少保留一名已绑定管理员');return true}u.enabled=!isEnabled(u);personnelLog(u.enabled?'恢复人员':'停用人员',u); }else{const name=val('editName'),r=val('editRole');if(!name||!roles[r]||r==='super'&&!isSuper()){toast('请填写姓名和角色');return true}if(u.id===actorId&&r!==u.role||assigned&&r!=='manager'){toast('当前账号不可取消自身管理员权限；在任项目经理须先交接');return true}if(['admin','super'].includes(r)&&(!isBound(u)||!isEnabled(u))){toast('仅可给已绑定且正常的人员授予管理员权限');return true}if(r==='serviceReviewer'&&root.projects.some(p=>p.members.includes(u.id))){toast('请先移除其项目成员身份，再设置为专职售后审核员');return true}const old=u.role;u.name=name;u.phone=val('editPhone');u.role=r;personnelLog('编辑人员资料',u,roleLabel(old)+' → '+roleLabel(r));}save();syncRoles();render();toast('已保存');return true}}return false;}
+
+
+// V5.6: independent after-sales workflow and dedicated review-only account.
+const servicePages=['serviceList','serviceCreate','serviceDetail','serviceRepair','serviceAudit','serviceAuditDetail'];
+let serviceId=null,servicePid=null,serviceFilter='all',auditFilter='review';
+const isServiceReviewer=()=>isEnabled(person(actorId))&&isBound(person(actorId))&&person(actorId).role==='serviceReviewer';
+const canServiceAudit=()=>isServiceReviewer()||isSuper();
+const inServiceAudit=()=>['serviceAudit','serviceAuditDetail'].includes(page);
+const landingPage=()=>isEnabled(person(actorId))&&!isBound(person(actorId))?'bind':isServiceReviewer()?'serviceAudit':'projects';
+const serviceStatuses={pending:'待维修',review:'待审核',rework:'审核驳回',closed:'已完成'};
+const serviceTask=()=>hasAccess(currentProject())?db.services.find(t=>t.id===serviceId):null;
+const auditProject=()=>findProject(servicePid);
+const auditTask=()=>auditProject()?.data.services.find(t=>t.id===serviceId&&t.attempts?.length);
+const canRepair=t=>!!t&&canUpload()&&['pending','rework'].includes(t.status);
+function serviceAllowed(p){if(p==='serviceAudit')return canServiceAudit();if(p==='serviceAuditDetail')return canServiceAudit()&&!!auditTask();if(!hasAccess(currentProject()))return false;return ({serviceList:true,serviceCreate:true,serviceDetail:!!serviceTask(),serviceRepair:canRepair(serviceTask())})[p]===true;}
+Object.assign(desc,{
+ serviceList:['售后维修','查看本项目的售后报单、维修状态和处理记录。','仅授权项目可访问；与工程整改工单独立管理。','点击统计卡片筛选维修记录，点击工单查看详情。'],
+ serviceCreate:['售后报单 · 拍照上报','填写维修点位和问题描述，并拍摄或上传现场照片。','所有已授权参建人员均可发起售后。','系统自动派给本项目项目经理，无需接单。'],
+ serviceDetail:['售后工单详情','查看报修照片、维修责任人、维修记录及审核结果。','所有授权参建人员可查看；管理员或当前项目经理可提交维修表单。','售后审核通过后自动完成；驳回则由项目经理重新处理。'],
+ serviceRepair:['维修完成 · 填写售后表单','填写售后原因、维修方式、处理结果，并上传维修证明。','本项目项目经理、管理员及超级管理员可提交；售后审核权限独立控制。','可连续拍照或选择多张维修照片，签字确认单可拍照上传；提交后进入售后审核中心。'],
+ serviceAudit:['售后审核中心','查看所有项目已提交的售后维修表单。','超级管理员及专职售后审核员可访问；专职售后审核员不拥有其他模块权限。','点击待审核表单检查维修原因、方式、结果和附件。'],
+ serviceAuditDetail:['售后表单审核','核对维修原因、方式、处理结果与维修证明。','超级管理员及专职售后审核员可审核；普通管理员及其他角色不能审核。','通过即完成；驳回必须填写原因，原始表单和历次附件保留。']
+});
+function serviceState(t){return pill(serviceStatuses[t.status]||t.status,t.status==='closed'?'green':t.status==='review'?'purple':t.status==='rework'?'red':'amber')}
+function serviceLog(p,t,action,detail=''){const l={time:now(),actor:actorName(),actorId,action,id:t.id,detail};p.data.logs.unshift(l);t.history??=[];t.history.unshift(l);}
+function serviceMetrics(list,scope){return [['all','全部',list.length],['pending','待维修',list.filter(t=>['pending','rework'].includes(t.status)).length],['review','待审核',list.filter(t=>t.status==='review').length],['closed','已完成',list.filter(t=>t.status==='closed').length]].filter(([v])=>scope!=='audit'||v!=='pending').map(([v,label,n])=>`<button class="metric ${((scope==='audit'?auditFilter:serviceFilter)===v)?'svc-active':''}" data-action="svc-filter:${v}"><strong>${n}</strong><span>${label} ›</span></button>`).join('');}
+function serviceTopbar(){const reviewer=inServiceAudit()&&canServiceAudit(),items=reviewer?root.projects.flatMap(p=>p.data.services.filter(t=>t.attempts?.length)):currentProject()?.data.services||[];const counts=[['all','全部售后',items.length],['pending','待维修',items.filter(t=>['pending','rework'].includes(t.status)).length],['review','待审核',items.filter(t=>t.status==='review').length],['closed','已完成',items.filter(t=>t.status==='closed').length]].filter(([v])=>!reviewer||v!=='pending');return counts.map(([v,l,n])=>`<button class="counter" data-action="svc-filter:${v}"><b>${n}</b> ${l}</button>`).join('')+`<span class="current">${reviewer?'专属售后审核中心':esc(project)+' · 售后维修'}</span>`;}
+function serviceMatches(t,f){return f==='all'||(f==='pending'?['pending','rework'].includes(t.status):t.status===f)}
+function serviceListItem(t,p,forAudit=false){return `<button class="task" data-action="${forAudit?'svc-audit-open':'svc-open'}:${esc(p.id)}:${esc(t.id)}"><div class="line">${serviceState(t)}<small>${esc(t.id)}</small></div><h3>${esc(t.title)}</h3><p>${esc(p.name)} · ${esc(t.area)}</p><p>${forAudit?'提交人：'+esc(t.attempts.at(-1)?.actorName||''):'维修责任人：'+esc(personName(t.assignee))}</p></button>`}
+function serviceHeader(t,p){return card(`${serviceState(t)}<h3>${esc(t.title)}</h3><p>${esc(t.id)} · ${esc(p.name)}</p>${row('维修点位',t.area)}${row('责任人',personName(t.assignee))}${row('报修人',personName(t.creatorId))}${row('报修时间',t.createdAt)}<div class="p-title">问题描述</div><p>${esc(t.description)}</p>${pic(t.before,'报修现场照片')}${t.reason?`<div class="notice error">${esc(t.reason)}</div>`:''}`)}
+function evidenceMarkup(e,label='维修证明'){const url=photoURL(e);const image=e.kind||e.blob?.type?.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(e.name||'');return `<div class="svc-evidence">${image?pic(e,label):''}<div class="p-row"><span>${esc(e.name||'演示维修照片')}</span>${url?`<a class="svc-download" href="${esc(url)}" download="${esc(e.name||'维修证明')}" rel="noopener">保存原件</a>`:''}</div>${e.blob?`<small>${(e.blob.size/1024/1024).toFixed(2)} MB</small>`:''}</div>`}
+function attemptCard(at,i){return card(`<div class="line"><div class="p-title">维修表单 · 第 ${i+1} 次</div>${pill(at.decision||'待审核',at.decision==='通过'?'green':at.decision==='驳回'?'red':'purple')}</div>${row('提交人',at.actorName)}${row('提交时间',at.time)}<div class="p-title">售后原因</div><p class="svc-wrap">${esc(at.cause)}</p><div class="p-title">维修方式</div><p class="svc-wrap">${esc(at.method)}</p><div class="p-title">处理结果</div><p class="svc-wrap">${esc(at.result)}</p><div class="p-title">维修照片及历史证明</div>${at.evidence.map(e=>evidenceMarkup(e)).join('')}${at.reviewedBy?row('审核人',at.reviewedBy)+row('审核时间',at.reviewedAt)+`<p class="svc-wrap">${esc(at.reviewNote||'')}</p>`:''}`)}
+function renderServicePhone(){let c='';const t=serviceTask(),p=currentProject();if(!serviceAllowed(page)){ $('phonebody').innerHTML='<div class="empty">无访问权限</div>';return; }
+ if(page==='serviceList'){let list=db.services;const filtered=list.filter(x=>serviceMatches(x,serviceFilter));c=card(`<h3>${esc(p.name)} · 售后维修</h3><p>独立于工程整改的维修工单</p><div class="metrics metrics4">${serviceMetrics(list,'project')}</div>`)+ (filtered.length?filtered.map(x=>serviceListItem(x,p)).join(''):'<div class="empty">当前筛选暂无售后工单</div>');foot([['nav-serviceCreate','＋ 新增售后报单']]);}
+ if(page==='serviceCreate'){c=card(`<div class="field">维修标题 *</div><input id="svcTitle" maxlength="100" placeholder="例如：大厅灯带故障"><div class="field">维修点位 *</div><input id="svcArea" maxlength="100" placeholder="楼层、区域、设备编号等"><div class="field">问题描述 *</div><textarea id="svcDescription" maxlength="1000" placeholder="描述故障现象及维修需求"></textarea>${uploadForm('serviceBefore','before','报修现场照片')}<div class="notice">报单直接派给本项目项目经理。</div>`);foot([['svc-publish','提交售后报单']]);}
+ if(page==='serviceDetail'){c=serviceHeader(t,p)+(t.attempts?.length?t.attempts.map((a,i)=>attemptCard(a,i)).reverse().join(''):card('<div class="p-title">维修记录</div><p>等待项目经理组织维修。</p>'));if(canRepair(t))foot([['nav-serviceRepair','维修完成 · 填写表单']]);}
+ if(page==='serviceRepair'){c=serviceHeader(t,p)+card(`<h3>售后维修表单</h3><div class="field">售后原因 *</div><textarea id="svcCause" maxlength="2000" placeholder="例如：供电接头松动导致灯带熄灭"></textarea><div class="field">维修方式 *</div><textarea id="svcMethod" maxlength="2000" placeholder="例如：重新固定接头并测试线路"></textarea><div class="field">处理结果 *</div><textarea id="svcResult" maxlength="2000" placeholder="例如：灯带恢复正常，客户确认"></textarea>${servicePhotoForm()}<div class="notice">提交后由售后审核员或超级管理员审核。</div>`);foot([['svc-submit','提交售后表单']]);}
+ if(page==='serviceAudit'){const all=root.projects.flatMap(pr=>pr.data.services.filter(t=>t.attempts?.length).map(t=>({p:pr,t})));const list=all.filter(({t})=>auditFilter==='all'||t.status===auditFilter);c=card(`<h3>售后表单审核</h3><p>${isSuper()?'超级管理员 · 全局售后审核':'专职售后审核员 · 仅审核维修表单'}</p><div class="metrics metrics4">${serviceMetrics(all.map(x=>x.t),'audit')}</div>`)+(list.length?list.map(({p,t})=>serviceListItem(t,p,true)).join(''):'<div class="empty">暂无符合条件的售后表单</div>');}
+ if(page==='serviceAuditDetail'){const pr=auditProject(),a=auditTask();c=serviceHeader(a,pr)+a.attempts.map((at,i)=>attemptCard(at,i)).reverse().join('');if(a.status==='review'){c+=card('<div class="field">审核意见（驳回必填）</div><textarea id="svcReviewNote" maxlength="1000" placeholder="填写审核意见"></textarea>');foot([['svc-reject','审核驳回','danger'],['svc-approve','审核通过']]);}}
+ $('phonebody').innerHTML=c;$('phonebody').scrollTop=0;
+}
+function servicePhotoForm(){return `<div class="upload"><div class="field">维修完成照片 *</div><div id="svcProofs" class="proof-grid"><div class="hint">尚未选择照片</div></div><div class="upload-actions"><button class="shoot" data-action="camera-serviceAfter">拍照上传</button><button data-action="pick-serviceAfter">选择多张照片</button></div><button data-action="demo-serviceAfter">添加演示照片</button><input id="file-serviceAfter" type="file" accept="image/*" multiple data-file="serviceAfter"><input id="capture-serviceAfter" type="file" accept="image/*" capture="environment" data-file="serviceAfter"><div class="hint">可连续拍摄或多选图片，每张最大 50 MB；客户签字确认单可拍照上传。</div></div>`;}
+function refreshProofs(){const el=$('svcProofs');if(el)el.innerHTML=(draft.serviceFiles||[]).length?draft.serviceFiles.map((e,i)=>`<div class="proof-tile">${pic(e,'维修照片 '+(i+1))}<div class="p-row"><small>${esc(e.name||'演示照片')}</small><button class="plain" data-action="svc-remove:${i}">移除</button></div></div>`).join(''):'<div class="hint">尚未选择照片</div>';}
+function serviceAction(a){const t=serviceTask(),p=currentProject(),val=id=>$(id)?.value.trim()||'';
+ if(['demo-serviceBefore','demo-serviceAfter'].includes(a)){const k=a.slice(5);if(canPick(k))draftPicture(k,{kind:k==='serviceBefore'?'before':'after',name:'演示现场照片'});return true;}
+ if(!a.startsWith('svc-'))return false;
+ if(a.startsWith('svc-filter:')){const f=a.slice(11);if(!inServiceAudit()&&hasAccess(p)&&servicePages.includes(page)&&['all','pending','review','closed'].includes(f)){serviceFilter=f;goto('serviceList');}else if(inServiceAudit()&&canServiceAudit()&&['all','review','closed'].includes(f)){auditFilter=f;goto('serviceAudit');}return true;}
+ if(a.startsWith('svc-open:')){const [,pid,id]=a.split(':');if(page==='serviceList'&&hasAccess(p)&&p.id===pid&&db.services.some(x=>x.id===id)){serviceId=id;goto('serviceDetail')}return true;}
+ if(a.startsWith('svc-audit-open:')){const [,pid,id]=a.split(':');if(page==='serviceAudit'&&canServiceAudit()&&findProject(pid)?.data.services.some(x=>x.id===id&&x.attempts?.length)){servicePid=pid;serviceId=id;goto('serviceAuditDetail');}return true;}
+ if(a==='svc-publish'&&page==='serviceCreate'&&serviceAllowed(page)){const title=val('svcTitle'),area=val('svcArea'),description=val('svcDescription');if(!title||!area||!description||!draft.serviceBefore){toast('请填写标题、点位、问题描述并上传报修照片');return true;}const x={id:'SH-'+String(++db.serviceSeq).padStart(4,'0'),title,area,description,before:draft.serviceBefore,creatorId:actorId,assignee:p.managerId,createdAt:now(),status:'pending',reason:'',history:[],attempts:[]};db.services.unshift(x);serviceId=x.id;serviceLog(p,x,'创建售后报单','直接派发项目经理');save();goto('serviceDetail');toast('售后报单已创建');return true;}
+
+ if(a.startsWith('svc-remove:')&&page==='serviceRepair'&&canRepair(t)){const i=Number(a.slice(11));if(Number.isInteger(i)&&i>=0&&i<(draft.serviceFiles||[]).length){draft.serviceFiles.splice(i,1);refreshProofs();}return true;}
+ if(a==='svc-submit'&&page==='serviceRepair'&&canRepair(t)){const cause=val('svcCause'),method=val('svcMethod'),result=val('svcResult'),evidence=[...(draft.serviceFiles||[])];if(!cause||!method||!result||!evidence.length){toast('请填写三项维修说明，并上传至少一张维修完成照片');return true;}t.attempts.push({cause,method,result,evidence,actorId,actorName:actorName(),time:now()});t.status='review';t.reason='';serviceLog(p,t,'提交售后维修表单',`${evidence.length} 张维修完成照片`);save();goto('serviceDetail');toast('已提交售后审核');return true;}
+ if(['svc-approve','svc-reject'].includes(a)&&page==='serviceAuditDetail'&&canServiceAudit()){const pr=auditProject(),x=auditTask();if(!x||x.status!=='review')return true;const note=val('svcReviewNote'),pass=a==='svc-approve';if(!pass&&!note){toast('请填写审核驳回原因');return true;}const at=x.attempts.at(-1);at.decision=pass?'通过':'驳回';at.reviewedBy=actorName();at.reviewerId=actorId;at.reviewedAt=now();at.reviewNote=note;x.status=pass?'closed':'rework';x.reason=pass?'':'售后审核驳回：'+note;serviceLog(pr,x,pass?'售后审核通过':'售后审核驳回',note);save();goto('serviceAuditDetail');toast(pass?'售后维修已完成':'已退回项目经理重新维修');return true;}
+ return true;
+}
+function renderServiceGraph(){const reviewer=inServiceAudit()&&canServiceAudit(),can=canUpload();$('graphTitle').textContent=reviewer?roles[role]+' · 售后审核流程':roles[role]+' · 售后维修流程';let n=[],paths=[];if(reviewer){n=[['serviceAudit',35,36,305,54,'blue','售后审核中心','仅查看已提交的售后表单'],['serviceAuditDetail',35,132,305,54,'purple','审核维修表单','原因 · 方式 · 结果 · 维修证明']];paths=[['','M187 90V132'],['good','M187 186V235'],['bad','M340 159H520V235']];if(isSuper()){n.push(['projects',380,36,280,54,'blue','返回全部项目','全局业务管理']);}drawGraph(n,paths,`<rect x="35" y="235" width="305" height="56" rx="7" fill="#e8f6ef" stroke="#79b69a"/><text x="187" y="258" text-anchor="middle" class="node-title" fill="#226b49">审核通过 · 售后完成</text><text x="187" y="275" text-anchor="middle" class="node-sub" fill="#226b49">记录审核人及时间</text><rect x="380" y="235" width="280" height="56" rx="7" fill="#fbeaea" stroke="#dc8a8a"/><text x="520" y="258" text-anchor="middle" class="node-title" fill="#ad4444">驳回 · 退回项目经理</text><text x="520" y="275" text-anchor="middle" class="node-sub" fill="#ad4444">重新维修并提交新表单</text>`);return;}
+ n=[['home',35,12,282,44,'blue','项目首页','返回项目功能'],['serviceList',35,69,282,44,'blue','售后维修','全部 / 待维修 / 待审核 / 已完成'],['serviceCreate',35,126,282,44,'blue','发现故障 · 拍照报单','自动派发项目经理'],['serviceDetail',35,183,282,44,'amber','维修工单详情',can?'安排维修 · 查看记录':'查看维修记录']];paths=[['','M176 56V69'],['','M176 113V126'],['','M176 170V183']];let extra='';if(can){n.push(['serviceRepair',35,240,282,54,'green','维修完成 · 提交表单','原因 / 方式 / 结果 / 附件']);paths.push(['','M176 227V240'],['','M317 267H420'],['bad','M577 322V354H176V294']);extra=`<rect x="420" y="240" width="315" height="82" rx="8" fill="#f0e9fd" stroke="#a18acb"/><text x="577" y="263" text-anchor="middle" class="node-title" fill="#68439e">售后审核员 / 超级管理员审核</text><text x="577" y="282" text-anchor="middle" class="node-sub" fill="#68439e">进入售后审核中心</text><text x="577" y="302" text-anchor="middle" class="node-sub" fill="#68439e">通过完成 · 驳回重新维修</text><text x="350" y="348" class="node-sub" fill="#ad4444">审核驳回</text>`;}else{extra=`<rect x="420" y="183" width="315" height="82" rx="8" fill="#f1f4f7" stroke="#a0aebd"/><text x="577" y="208" text-anchor="middle" class="node-title" fill="#3f5267">项目经理维修并提交</text><text x="577" y="228" text-anchor="middle" class="node-sub" fill="#3f5267">售后审核员 / 超级管理员审核</text><text x="577" y="247" text-anchor="middle" class="node-sub" fill="#3f5267">参建人员查看最终结果</text>`;paths.push(['','M317 205H420']);}drawGraph(n,paths,extra);}
+
+const QRDemo=(()=>{const m={},c={};m['QR8bitByte']=function(module,exports,require){
+var QRMode = require('./QRMode');
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+module.exports = QR8bitByte;
+
+};m['QRBitBuffer']=function(module,exports,require){
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+module.exports = QRBitBuffer;
+
+};m['QRErrorCorrectLevel']=function(module,exports,require){
+module.exports = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+};m['QRMaskPattern']=function(module,exports,require){
+module.exports = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+};m['QRMath']=function(module,exports,require){
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+module.exports = QRMath;
+
+};m['QRMode']=function(module,exports,require){
+module.exports = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+};m['QRPolynomial']=function(module,exports,require){
+var QRMath = require('./QRMath');
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+module.exports = QRPolynomial;
+
+};m['QRRSBlock']=function(module,exports,require){
+var QRErrorCorrectLevel = require('./QRErrorCorrectLevel');
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+module.exports = QRRSBlock;
+
+};m['QRUtil']=function(module,exports,require){
+var QRMode = require('./QRMode');
+var QRPolynomial = require('./QRPolynomial');
+var QRMath = require('./QRMath');
+var QRMaskPattern = require('./QRMaskPattern');
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+module.exports = QRUtil;
+
+};m['index']=function(module,exports,require){
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte = require('./QR8bitByte');
+var QRUtil = require('./QRUtil');
+var QRPolynomial = require('./QRPolynomial');
+var QRRSBlock = require('./QRRSBlock');
+var QRBitBuffer = require('./QRBitBuffer');
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+module.exports = QRCode;
+
+};function req(n){n=n.replace(/^\.\//,'');if(!c[n]){const o={exports:{}};c[n]=o;m[n](o,o.exports,req);}return c[n].exports;}return req('index');})();
+
+function newInviteToken(){const bytes=new Uint8Array(24);crypto.getRandomValues(bytes);return Array.from(bytes,x=>x.toString(16).padStart(2,'0')).join('');}
+const isSuper=()=>isEnabled(person(actorId))&&isBound(person(actorId))&&person(actorId).role==='super';
+let inviteParent='people',inviteContext=null,crudKind='project',crudPid='',crudId='';
+const inviteURL=u=>{const url=new URL(location.href);url.hash='bind='+encodeURIComponent(u.invite||'');return url.href;};
+function qrMarkup(url){try{const q=new QRDemo(-1,1);q.addData(url);q.make();const n=q.getModuleCount();let path='';for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))path+=`M${x+4} ${y+4}h1v1h-1z`;return `<svg class="invite-qr" viewBox="0 0 ${n+8} ${n+8}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="邀请链接二维码" shape-rendering="crispEdges"><rect width="100%" height="100%" fill="white"/><path d="${path}" fill="#142332"/></svg>`}catch(e){return '<p>二维码生成失败，可复制邀请链接。</p>'}}
+function handleInviteHash(){const token=new URLSearchParams(location.hash.slice(1)).get('bind');if(!token)return;const u=root.people.find(x=>x.invite===token&&!isBound(x)&&isEnabled(x)&&(!x.inviteExpires||x.inviteExpires>Date.now()));if(!u){toast('邀请链接无效、已使用或过期');return;}stopCamera();actorId=u.id;setActive(null);syncRoles();page='bind';render();$('bindInput').value=token;toast('已进入邀请绑定页面（模拟）');}
+window.addEventListener('hashchange',handleInviteHash);
+Object.assign(desc,{personnew:['新增人员','独立表单录入人员资料。','管理员可新增人员；超级管理员权限须单独设置。','提交后生成一次性邀请链接及二维码。'],inviteLink:['邀请身份绑定','分享邀请链接或二维码，受邀人员打开后绑定。','仅管理员或该项目的成员管理者可查看有效邀请。','演示只在共享同一浏览器数据的环境中有效；绑定后失效。'],superData:['数据管理','超级管理员统一管理工程、人员及业务记录。','仅超级管理员可访问。','新增沿用业务表单；修改及删除保留审计记录。'],superEdit:['编辑业务数据','修改选定记录的业务资料及附件。','仅超级管理员可修改，历史审计日志不可编辑。','删除采用归档方式，避免破坏已有记录。'],superTrash:['删除记录','查看已删除的项目、人员和业务记录。','仅超级管理员可查看。','已删除数据不再出现在正常列表中，原记录保留用于追溯。']});
+outerPages.push('personnew','superData','superEdit','superTrash');
+const originalAllowed=allowed,originalParent=parentPage,originalGoto=goto,originalGraph=renderGraph,originalPhone=renderPhone,originalAction=action;
+allowed=function(p){if(p==='personnew')return high();if(p==='inviteLink'){const u=person(personSelected);return !!u&&!isBound(u)&&isEnabled(u)&&(high()||canInvite(currentProject())&&currentProject().members.includes(u.id));}if(['superData','superEdit','superTrash'].includes(p))return isSuper()&&(p!=='superEdit'||!!crudRecord());return originalAllowed(p)};
+parentPage=function(p=page){return ({personnew:'people',inviteLink:inviteParent,superData:'projects',superEdit:'superData',superTrash:'superData'})[p]||originalParent(p)};
+function crudRecord(){if(crudKind==='person')return person(crudId);const p=findProject(crudPid);return crudKind==='project'?p:p?.data[({task:'tasks',service:'services',hidden:'hidden'})[crudKind]]?.find(x=>x.id===crudId)}
+const labels={project:'工程项目',person:'人员档案',task:'整改工单',service:'售后工单',hidden:'隐蔽照片'};
+const fields={project:[['name','项目名称'],['code','项目编号'],['address','项目地址'],['date','立项日期','date'],['clientOrg','甲方单位'],['contact','甲方联系人'],['phone','联系电话'],['area','建筑面积','number'],['type','工程类型'],['status','项目状态'],['note','备注','textarea']],person:[['name','姓名'],['phone','联系电话'],['source','身份来源']],task:[['title','问题标题'],['area','工程区域'],['requirement','整改要求','textarea'],['due','完成期限','date']],service:[['title','维修标题'],['area','维修点位'],['description','问题描述','textarea']],hidden:[['title','照片位置及说明']]};
+function fieldMarkup([k,l,type],v){if(k==='status'&&crudKind==='project')return `<div class="field">${l}</div><select id="crud-status">${projectStatusOptions(v)}</select>`;return `<div class="field">${l}</div>${type==='textarea'?`<textarea id="crud-${k}">${esc(v||'')}</textarea>`:`<input id="crud-${k}" type="${type||'text'}" value="${esc(v||'')}">`}`}
+function crudList(){if(crudKind==='person')return root.people.map(r=>({r,p:null}));if(crudKind==='project')return root.projects.map(r=>({r,p:r}));return root.projects.flatMap(p=>p.data[({task:'tasks',service:'services',hidden:'hidden'})[crudKind]].map(r=>({r,p})));}
+function renderExtraPhone(){let c='',u=person(personSelected);if(page==='personnew'){c=card(`<h3>新增人员</h3><div class="field">姓名 *</div><input id="personName" maxlength="50" placeholder="真实姓名"><div class="field">联系电话（选填）</div><input id="personPhone" type="tel" maxlength="40"><div class="field">角色身份</div><select id="personRole">${['member','manager','designer','worker','client','serviceReviewer'].map(r=>`<option value="${r}">${roles[r]}</option>`).join('')}</select><div class="field">身份来源</div><select id="personSource"><option>企业微信</option><option>微信</option></select><p>提交表单后生成邀请链接及二维码。</p>`);foot([['person-create','提交并生成邀请']]);}
+if(page==='inviteLink'){const url=inviteURL(u);c=card(`<h3>${esc(u.name)} · 身份邀请</h3><p>${esc(u.source)} · ${roleLabel(u.role)}</p><div class="qr-wrap">${qrMarkup(url)}</div><div class="field">一次性邀请链接</div><div class="bind-code">${esc(url)}</div><p>有效期：${esc(new Date(u.inviteExpires||Date.now()+7*86400000).toLocaleString('zh-CN'))}</p><button class="link" data-action="copy-invite:${esc(u.id)}">复制邀请链接</button><button class="link" data-action="invite-open">打开邀请链接（模拟受邀人）</button><p class="project-hint">本地 HTML 二维码仅编码真实邀请链接；跨设备扫码需部署服务并共享数据库，当前仅同浏览器实操。</p>`);}
+if(page==='superData'){let list=crudList();c=card(`<h3>全局数据管理</h3><div class="field">数据分类</div><select id="crudType">${Object.entries(labels).map(([k,l])=>`<option value="${k}" ${k===crudKind?'selected':''}>${l}</option>`).join('')}</select><div class="admin-grid"><button class="link" data-action="crud-add">＋ 新增${labels[crudKind]}</button><button class="link" data-nav="superTrash">删除记录 (${root.deleted.length})</button></div>${['task','service','hidden'].includes(crudKind)?`<div class="field">新增记录所属项目</div><select id="crudCreateProject">${root.projects.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>`:''}<p>共 ${list.length} 条 · 点击记录编辑或删除。</p>`)+list.map(({r,p})=>`<button class="person-card" data-action="crud-open:${p?.id||'-'}:${r.id}"><div class="line"><h3>${esc(r.name||r.title)}</h3><small>编辑 ›</small></div><p>${esc(r.id)} ${p&&p!==r?' · '+esc(p.name):''}</p></button>`).join('');}
+if(page==='superEdit'){const r=crudRecord(),p=findProject(crudPid);c=card(`<h3>${esc(r.name||r.title)}</h3><p>${esc(r.id)} · ${labels[crudKind]}</p>${fields[crudKind].map(f=>fieldMarkup(f,r[f[0]])).join('')}${crudKind==='project'?'<p>项目经理交接和成员变更请使用项目资料及参建人员页面。</p>':crudKind==='person'?'<p>全局权限、身份及账号状态请使用人员档案。</p>':''}${['task','service','hidden'].includes(crudKind)?`<div class="field">${crudKind==='hidden'?'隐蔽照片':'原始现场照片'}（可替换）</div>${pic(crudKind==='hidden'?r.photo:r.before,'原始照片')}<input id="crudPhoto" type="file" accept="image/*"><p>单张最大 50 MB，旧版本保留。</p>`:''}${crudKind==='task'&&r.after?`<div class="field">整改完成照片（可替换）</div>${pic(r.after,'整改完成照片')}<input id="crudAfter" type="file" accept="image/*"><p>替换证据后重新进入待审核；原记录保留。</p>`:''}${crudKind==='service'&&r.attempts?.length?`<div class="p-title">最新维修表单</div>${[['cause','售后原因','textarea'],['method','维修方式','textarea'],['result','处理结果','textarea']].map(f=>fieldMarkup(f,r.attempts.at(-1)[f[0]])).join('')}<div class="field">补充维修照片</div><input id="crudProof" type="file" accept="image/*" multiple><p>修改维修表单或补充照片后重新进入售后审核。</p>`:''}<button class="link danger" data-action="crud-delete">删除此记录</button>`);foot([['crud-save','保存修改']]);}
+if(page==='superTrash'){c=card(`<h3>删除记录</h3><p>共 ${root.deleted.length} 条。原始数据留存，不计入正常业务列表。</p>`)+root.deleted.map(x=>card(`<h3>${esc(x.record.name||x.record.title)}</h3>${row('类型',labels[x.kind])}${row('原编号',x.record.id)}${row('删除人',x.actor)}${row('删除时间',x.time)}`)).join('');}
+$('phonebody').innerHTML=c;$('phonebody').scrollTop=0;}
+renderPhone=function(){if(!['personnew','inviteLink','superData','superEdit','superTrash'].includes(page)){originalPhone();if(page==='projects'&&isSuper()){const g=document.querySelector('.admin-grid');if(g)g.insertAdjacentHTML('beforeend','<button class="link" data-nav="superData">全局数据管理</button><button class="link" data-nav="serviceAudit">售后审核</button>');}if(page==='personedit'&&isSuper()){document.querySelector('#phonebody .p-card')?.insertAdjacentHTML('beforeend','<button class="link danger" data-action="person-crud">数据管理 / 删除人员</button>');}return;}foot();$('device').textContent=actorName()+' · '+roles[role]+' · 模拟身份';$('appname').textContent=desc[page][0];$('back').hidden=false;$('back').disabled=false;$('back').title='返回上一级';renderExtraPhone();};
+renderGraph=function(){if(['personnew','inviteLink','superData','superEdit','superTrash'].includes(page)){let nodes,paths;$('graphTitle').textContent=roles[role]+' · '+(page.startsWith('super')?'全局数据管理':'人员身份绑定');if(page.startsWith('super')){nodes=[['projects',245,12,270,54,'blue','项目目录','全局管理入口'],['superData',245,100,270,54,'blue','全局数据管理','项目 · 人员 · 整改 · 售后 · 隐蔽'],['superEdit',70,200,280,54,'amber','编辑业务记录','修改 / 删除'],['superTrash',410,200,280,54,'gray','删除记录','保留原始记录及审计']];paths=[['','M380 66V100'],['','M380 154V178H210V200'],['','M380 178H550V200']];}else{nodes=[['people',245,15,270,54,'blue','人员管理','统一人员档案'],['personnew',245,100,270,54,'blue','新增人员','填写表单'],['inviteLink',245,185,270,54,'green','邀请链接 / 二维码','一次性绑定'],['bind',245,270,270,54,'green','完成身份绑定','微信 / 企业微信（模拟）']];paths=[['','M380 69V100'],['','M380 154V185'],['','M380 239V270']];}drawGraph(nodes,paths);return;}originalGraph();if(page==='projects'&&isSuper()){const g=$('flowgraph');g.insertAdjacentHTML('beforeend',`<path class="edge" d="M380 179V220"/><g class="node" data-node="superData" role="button" tabindex="0"><rect x="245" y="220" width="270" height="54" rx="7" fill="#f0e9fd" stroke="#a18acb"/><text x="380" y="239" text-anchor="middle" class="node-title" fill="#68439e">全局数据管理</text><text x="380" y="257" text-anchor="middle" class="node-sub" fill="#68439e">超级管理员 · 增删改查</text></g><path class="edge" d="M661.5 179V220"/><g class="node" data-node="serviceAudit" role="button" tabindex="0"><rect x="540" y="220" width="200" height="54" rx="7" fill="#f0e9fd" stroke="#a18acb"/><text x="640" y="239" text-anchor="middle" class="node-title" fill="#68439e">售后审核中心</text><text x="640" y="257" text-anchor="middle" class="node-sub" fill="#68439e">审核 / 驳回售后表单</text></g>`);}if(page==='people'&&high()){$('flowgraph').insertAdjacentHTML('beforeend',`<path class="edge" d="M285.5 179V220"/><g class="node" data-node="personnew" role="button" tabindex="0"><rect x="198" y="220" width="175" height="54" rx="7" fill="#e8f6ef" stroke="#79b69a"/><text x="285.5" y="239" text-anchor="middle" class="node-title" fill="#226b49">新增人员</text><text x="285.5" y="257" text-anchor="middle" class="node-sub" fill="#226b49">填写表单 · 签发邀请</text></g>`);}};
+function crudLog(action,r,detail=''){root.peopleLogs.unshift({time:now(),actor:actorName(),actorId,action,id:r.id,detail});}
+function snapshot(r){return structuredClone(r)}
+function deleteRecord(){const r=crudRecord(),p=findProject(crudPid);if(!r||!isSuper())return;if(crudKind==='person'&&(r.id===actorId||root.projects.some(p=>p.managerId===r.id)||r.role==='super'&&root.people.filter(u=>u.role==='super'&&isEnabled(u)&&isBound(u)).length<=1)){toast('不可删除当前账号、最后一名超级管理员或在任项目经理，请先交接');return;}if(!confirm('确认删除 '+(r.name||r.title)+'？将保留原记录与审计日志。'))return;root.deleted.unshift({kind:crudKind,pid:crudPid,record:snapshot(r),actor:actorName(),time:now()});crudLog('删除'+labels[crudKind],r,r.name||r.title);if(crudKind==='project')root.projects=root.projects.filter(x=>x.id!==r.id);else if(crudKind==='person'){for(const pr of root.projects){pr.members=pr.members.filter(x=>x!==r.id);delete pr.memberRoles?.[r.id];}root.people=root.people.filter(x=>x.id!==r.id);}else{const key=({task:'tasks',service:'services',hidden:'hidden'})[crudKind];p.data[key]=p.data[key].filter(x=>x.id!==r.id);}save();syncRoles();goto('superData');toast('已删除，历史记录已保留');}
+function saveRecord(){const r=crudRecord();if(!r||!isSuper())return;const changes=Object.fromEntries(fields[crudKind].map(([k])=>[k,$('crud-'+k).value.trim()]));if(!(changes.name||changes.title))return toast('名称不能为空');if(crudKind==='project'&&!PROJECT_STATUSES.includes(changes.status))return toast('请选择有效项目状态');if(crudKind==='project'&&(!changes.code||!changes.address||!changes.date||root.projects.some(x=>x!==r&&x.code===changes.code)||Number(changes.area)<0))return toast('请检查项目编号、地址、日期及面积');if(crudKind==='person'&&!['微信','企业微信'].includes(changes.source))return toast('身份来源须为微信或企业微信');if(crudKind==='person'&&isBound(r)&&changes.source!==r.source)return toast('已绑定人员不能直接修改认证来源，避免身份错绑');if(crudKind==='task'&&(!changes.area||!changes.requirement))return toast('请填写工程区域和整改要求');if(crudKind==='service'&&(!changes.area||!changes.description))return toast('请填写维修点位和问题描述');if(crudKind==='service'&&r.attempts?.length&&['cause','method','result'].some(k=>!$('crud-'+k).value.trim()))return toast('请完整填写售后表单');const picFile=$('crudPhoto')?.files[0],afterFile=$('crudAfter')?.files[0],proof=[...($('crudProof')?.files||[])];if([picFile,afterFile,...proof].filter(Boolean).some(f=>!f.type.startsWith('image/'))||[picFile,afterFile,...proof].filter(Boolean).some(f=>!f.size||f.size>MAX_PHOTO_BYTES))return toast('请检查文件类型及 50 MB 限制');const old=snapshot(r);root.edits??=[];root.edits.unshift({kind:crudKind,pid:crudPid,record:old,actor:actorName(),time:now()});Object.assign(r,changes);if(picFile)r[crudKind==='hidden'?'photo':'before']={name:picFile.name,blob:picFile};if(afterFile)r.after={name:afterFile.name,blob:afterFile};if(crudKind==='task'&&(picFile||afterFile)&&r.after){r.attempts??=[];r.attempts.push({photo:r.after,actor:actorName(),time:now(),result:'待审核'});r.status='review';r.closedAt='';r.closedBy='';r.reason='超级管理员更正照片，需重新审核';}if(crudKind==='service'&&r.attempts?.length){const at=r.attempts.at(-1),a={cause:$('crud-cause').value.trim(),method:$('crud-method').value.trim(),result:$('crud-result').value.trim()};if(proof.length||picFile||Object.keys(a).some(k=>a[k]!==at[k])){r.attempts.push({...a,evidence:[...at.evidence,...proof.map(f=>({name:f.name,blob:f}))],actorId,actorName:actorName(),time:now()});r.status='review';r.reason='';}}crudLog('编辑'+labels[crudKind],r,'保留修改前版本');if(crudKind==='project'&&old.status!==r.status)projectLog(r,'修改项目状态',old.status+' → '+r.status);const pr=findProject(crudPid);if(pr&&['task','service'].includes(crudKind)){const l={time:now(),actor:actorName(),actorId,action:'超级管理员编辑记录',id:r.id,detail:'已保留修改前版本'};pr.data.logs.unshift(l);r.history??=[];r.history.unshift(l);}save();syncRoles();goto('superData');toast('已保存修改');}
+action=function(a){if(!allowed(page))return toast('无权访问');if(a.startsWith('show-invite:')){const u=person(a.slice(12));if(!u||isBound(u)||!(high()||canInvite(currentProject())&&currentProject().members.includes(u.id)))return;personSelected=u.id;inviteParent=page;goto('inviteLink');return;}if(a==='invite-open'&&page==='inviteLink'){const u=person(personSelected);if(!u)return;const hash='bind='+encodeURIComponent(u.invite);if(location.hash==='#'+hash)handleInviteHash();else location.hash=hash;return;}if(a==='person-create'&&page==='personnew'){inviteParent='people';return originalAction(a);}if(a==='person-crud'&&isSuper()){crudKind='person';crudId=personSelected;crudPid='';goto('superEdit');return;}if(a.startsWith('crud-')){if(!isSuper())return toast('仅超级管理员');if(a.startsWith('crud-open:')&&page==='superData'){[,crudPid,crudId]=a.split(':');goto('superEdit');return;}if(a==='crud-save'&&page==='superEdit')return saveRecord();if(a==='crud-delete'&&page==='superEdit')return deleteRecord();if(a==='crud-add'&&page==='superData'){if(crudKind==='project')return goto('newproject');if(crudKind==='person')return goto('personnew');if(!root.projects.length)return toast('请先创建项目');const chosen=findProject($('crudCreateProject')?.value);if(!chosen)return;setActive(chosen.id);goto(({task:'create',service:'serviceCreate',hidden:'hidden'})[crudKind]);return;}return;}return originalAction(a);};
+document.addEventListener('change',e=>{if(e.target.id==='crudType'&&isSuper()&&page==='superData'){crudKind=e.target.value;render();}});
+
+$('role').disabled=true;$('reset').disabled=true;initStorage().then(handleInviteHash);
+</script></body></html>
