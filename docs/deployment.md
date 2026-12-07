@@ -73,3 +73,9 @@ python -X utf8 -B tools/dev/package_release.py --verify "F:\CODE\工程整改与
 `ci_api.py --local --export-jar` 仅在隔离 Maven 成功后，从本次临时工作区把 JAR 排他导出到仓库 `.runtime/`；拒绝项目外路径、链接祖先及覆盖已有文件。新包须提供本阶段隔离 API CI 的 `pom/src` 输入清单和全绿最终 JAR 收据（P4 的 `.runtime/p4-tests/` 证据只对应 P4，不能复用于 P5）。工具会将清单中每个 API 源文件哈希与干净提交逐一比对，并验证收据测试无失败/错误/跳过、CI JAR SHA256 与待打包 JAR 完全相同；ZIP 内仍使用规范路径 `services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar`，而文件字节取自 `.runtime` 明确指定的隔离JAR。禁止以旧 target JAR 配当前源码生成包。清单/收据须保存在仓库 `.runtime/` 内，文件内容不进入部署包。只执行 `--record-evidence` 而不提供这两项时，工具仍可记录 `RECOVERED_EXISTING_ARTIFACTS` 历史快照，但该模式无法证明构建输入，**不能生成新部署包**。历史已交付包仍可独立验证。
 
 隔离H5由--web-dist输入，包内仍为规范apps/web/dist；证据绑定实际输入，不能混用默认/隔离输入。验证模式只读ZIP，不依赖本机产物。包名保留历史buildcare-p0-local前缀，清单phase保留P0_LOCAL_ONLY表示真实验收边界；已实现范围以包内任务/测试记录与sourceCommit为准，当前是P5本地候选。解包后按[受控迁移说明](p1-database-upgrade.md)初始化配置、迁移及构建API镜像；可信JAR/dist可跳过重新编译，仍须配置和HTTP验证。它是本地验证交付包，不是正式上线批准。旧18f8607a及安全阶段fe527fa7包均保留。
+
+## 独立运维候选（尚未部署）
+
+[连续binlog保存](binlog-recovery.md)须专用8.4.9客户端/独占源实例、独立流与全备账号、VERIFY_IDENTITY及DDL冻结窗口；工具只导出新恢复计划，不连接恢复目标、不自动轮转或清理源日志。先在独立环境按文档实测源保留期/定期轮转/监督调度、封闭日志年龄、受限独立介质及异机恢复，再测RPO/RTO。不得向现有P0直接应用账号模板或把原SQL备份当作有binlog坐标的新基点。
+
+[项目指标](project-metrics.md)、[主机指标](host-metrics.md)与[数据库指标](database-metrics.md)不由现有Compose自动执行。数据库指标另设最小列级只读账号，禁止复用API或root；主机指标应在实际要观察的操作系统运行，Windows总量与Docker VM容器口径分开。仅明确本地路径的报告可接入[持久健康监控](monitoring.md)，部署时须保持`tools/ops`及`tools/dev/backup_safety.py`相对结构。报告发布、过期处理、专用账号/ACL、独立收件、无人登录调度及ECS自身离线监控仍要实际部署核验，本地测试不构成授权自动安装或生产切换。

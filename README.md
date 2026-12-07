@@ -16,11 +16,16 @@ P1–P4已完成本地实现及阶段验证；P5归档、历史回读、通知�
 - `docs/deployment.md`：本地运行、测试、备份与回退。
 - `docs/handoff.md`：新对话接管入口。
 - `docs/monitoring.md`、`docs/file-backup.md`：独立健康监控及文件字节快照工具，本地测试通过，尚未部署或真实恢复验收。
+- `docs/project-metrics.md`、`docs/host-metrics.md`、`docs/database-metrics.md`：本机项目容器/容量/清单、主机总CPU/内存、专用数据库队列/慢查询计数只读采集，指标报告可接入持久健康监控；未部署或真实独立收件验收。
+- `docs/binlog-recovery.md`：配对全备、连续日志转存及完整事务位点恢复材料；32单元和真实隔离恢复闭环通过，真实调度/独立介质/RPO与RTO未验。
+- `docs/progress/2026-12-08-p5-ops.md`、`docs/testing/2026-12-08-p5-ops.md`：运维增量、来源与本地验证边界。
 - `docs/pilot/README.md`：七角色试点、培训、恢复及空白验收材料，尚未实际执行。
 
 正式开发约束见AGENTS.md。阶段结果见docs/progress与docs/testing；原始凭证和探测证据不进入Git。
 
 最新P5本地源码已提交`f63f537a`，完整部署包423项独立验包通过，路径/摘要及未通过范围见[交付回执](docs/progress/2026-12-08-p5-delivery.md)。这不表示已部署或真实验收通过。
+
+[本地性能原始证据](docs/testing/2026-12-08-p5-performance.md)已恢复并核验：保留列表首轮失败及修复，20会话列表定向复测P95 105.8ms、零错误；最终CI相关3项通过。真实部署/弱网/平台性能仍待验收。
 
 最新本地部署已通过并运行：访问 http://127.0.0.1:15173/p0 。本轮 API/Web 已更新，44项真实本机HTTP检查及15项入口隔离测试通过，其余14个容器（含本项目MySQL）未变。证据见 [本地部署验收](docs/testing/2026-12-07-public-boundary.md) 和 [入口隔离验证](docs/testing/2026-12-07-ingress.md)；早期56项自动化、12项HTTP及同实例隔离库恢复保留为历史记录。
 

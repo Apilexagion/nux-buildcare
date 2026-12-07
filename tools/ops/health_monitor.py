@@ -7,6 +7,7 @@ import hashlib
 import http.client
 import ipaddress
 import json
+import math
 import os
 from pathlib import Path
 import queue
@@ -20,11 +21,17 @@ import time
 import urllib.parse
 import uuid
 
+sys.path.insert(0, str(Path(__file__).absolute().parents[1] / "dev"))
+from backup_safety import BackupPathError, checked_path, read_checked
+
 
 PROJECT = "nux-buildcare"
 HEALTH_PATHS = {"/health", "/healthz", "/livez", "/readyz", "/api/v1/health",
                 "/actuator/health/liveness", "/actuator/health/readiness"}
 DELIVERY_STATES = {"SENT", "FAILED", "UNKNOWN", "NOT_CONFIGURED", "DISABLED", "NOT_REQUIRED"}
+METRIC_FORMATS = {"buildcare-project-metrics-v1": "nux-buildcare-p0",
+                  "buildcare-host-metrics-v1": PROJECT,
+                  "buildcare-database-metrics-v1": PROJECT}
 
 
 class MonitorError(Exception):
@@ -62,7 +69,7 @@ def validate_config(config):
     if not isinstance(config, dict) or set(config) != {"project", "allowed_hosts", "targets", "failure_threshold", "timeout_seconds"} or config["project"] != PROJECT:
         raise MonitorError("CONFIG_INVALID")
     hosts = config["allowed_hosts"]
-    if not isinstance(hosts, list) or not 1 <= len(hosts) <= 8 or any(not isinstance(h, str) or not h for h in hosts) or len(set(hosts)) != len(hosts):
+    if not isinstance(hosts, list) or len(hosts) > 8 or any(not isinstance(h, str) or not h for h in hosts) or len(set(hosts)) != len(hosts):
         raise MonitorError("CONFIG_HOSTS_INVALID")
     if type(config["failure_threshold"]) is not int or not 1 <= config["failure_threshold"] <= 60 or type(config["timeout_seconds"]) is not int or not 1 <= config["timeout_seconds"] <= 30:
         raise MonitorError("CONFIG_BOUNDS_INVALID")
@@ -71,9 +78,18 @@ def validate_config(config):
         raise MonitorError("CONFIG_TARGETS_INVALID")
     seen = set()
     for target in targets:
-        if not isinstance(target, dict) or set(target) != {"id", "kind", "url", "expect"} or not isinstance(target["id"], str) or not re.fullmatch("[a-z][a-z0-9_-]{0,47}", target["id"]) or target["id"] in seen:
+        if not isinstance(target, dict) or not isinstance(target.get("id"), str) or not re.fullmatch("[a-z][a-z0-9_-]{0,47}", target["id"]) or target["id"] in seen:
             raise MonitorError("CONFIG_TARGET_INVALID")
         seen.add(target["id"])
+        if target.get("kind") == "metrics":
+            if set(target) != {"id", "kind", "path", "format", "maximum_age_seconds"} or not isinstance(target["format"], str) or target["format"] not in METRIC_FORMATS or type(target["maximum_age_seconds"]) is not int or not 10 <= target["maximum_age_seconds"] <= 3600:
+                raise MonitorError("CONFIG_METRICS_INVALID")
+            value = target["path"]
+            if not isinstance(value, str) or not value or len(value) > 4096 or not Path(value).is_absolute() or ".." in Path(value).parts or value.startswith(("\\\\", "//")) or Path(value).suffix != ".json" or "\x00" in value or any(":" in part for part in Path(value).parts[1:]):
+                raise MonitorError("CONFIG_METRICS_PATH_INVALID")
+            continue
+        if set(target) != {"id", "kind", "url", "expect"}:
+            raise MonitorError("CONFIG_TARGET_INVALID")
         if target["kind"] not in {"liveness", "readiness"} or target["expect"] not in {"http_200", "json_up"}:
             raise MonitorError("CONFIG_TARGET_INVALID")
         _url(target["url"], hosts)
@@ -122,7 +138,70 @@ def _http_request(method, url, timeout, body=None):
         return {"status": None, "body": b"", "error": "TIMEOUT"}
 
 
+def _metric_json(raw):
+    def number(value):
+        result = float(value)
+        if not math.isfinite(result):
+            raise ValueError()
+        return result
+
+    def pairs(items):
+        result = {}
+        for key, value in items:
+            if key in result:
+                raise ValueError()
+            result[key] = value
+        return result
+    return json.loads(raw, object_pairs_hook=pairs, parse_float=number,
+                      parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+
+
+def _metric_number(value):
+    return type(value) in (int, float) and 0 <= value <= 253402300799 and math.isfinite(value)
+
+
+def probe_metrics(target, *, now=None):
+    """仅消费本地明确报告，不运行采集命令，不访问网络或输出原始内容。"""
+    started = time.monotonic()
+    reason = "METRIC_REPORT_INVALID"
+    try:
+        report = _metric_json(read_checked(checked_path(Path(target["path"])), maximum=1024 * 1024))
+        if not isinstance(report, dict) or report.get("format") != target["format"] or report.get("project") != METRIC_FORMATS[target["format"]]:
+            raise ValueError()
+        collected, expires = report.get("collected_at_seconds"), report.get("expires_at_seconds")
+        current = time.time() if now is None else now
+        if not all(_metric_number(value) for value in (collected, expires, current)) or not collected < expires or expires - collected > target["maximum_age_seconds"]:
+            raise ValueError()
+        if collected > current + 60 or current >= expires or current - collected > target["maximum_age_seconds"]:
+            reason = "METRIC_REPORT_STALE"
+        else:
+            if target["format"] == "buildcare-project-metrics-v1":
+                groups = [report[name] for name in ("containers", "disk_roots", "backup_receipts", "unavailable_metrics")]
+                if any(not isinstance(group, list) for group in groups) or not groups[0]:
+                    raise ValueError()
+                checks = [item for group in groups for item in group]
+            elif target["format"] == "buildcare-host-metrics-v1":
+                checks = [report["cpu"], report["memory"]]
+            else:
+                checks = report["checks"]
+                if not isinstance(checks, list) or not checks:
+                    raise ValueError()
+            if any(not isinstance(item, dict) or item.get("status") not in {"OK", "CRITICAL", "UNKNOWN"} for item in checks):
+                raise ValueError()
+            aggregate = "CRITICAL" if any(item["status"] == "CRITICAL" for item in checks) else "UNKNOWN" if any(item["status"] == "UNKNOWN" for item in checks) else "OK"
+            codes = {"OK": {0}, "CRITICAL": {1}, "UNKNOWN": {2, 3}}
+            if report.get("overall_status") != aggregate or type(report.get("exit_code")) is not int or report["exit_code"] not in codes[aggregate]:
+                raise ValueError()
+            reason = {"OK": "OK", "CRITICAL": "METRIC_CRITICAL", "UNKNOWN": "METRIC_UNKNOWN"}[aggregate]
+    except (BackupPathError, OSError, ValueError, TypeError, KeyError, RecursionError, OverflowError):
+        reason = "METRIC_REPORT_INVALID"
+    return {"healthy": reason == "OK", "reason": reason, "status_code": None,
+            "elapsed_ms": round((time.monotonic() - started) * 1000)}
+
+
 def probe(target, timeout, transport=_http_request):
+    if target["kind"] == "metrics":
+        return probe_metrics(target)
     started = time.monotonic()
     result = transport("GET", target["url"], timeout)
     reason = result["error"]

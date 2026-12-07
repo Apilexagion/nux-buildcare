@@ -2,7 +2,7 @@
 
 最后更新2026-12-08。整体BLOCKED；P1–P5仍未部署。P5本地验证已更新，运行P0仍为旧版本、未切换；公网/入口及本地运行证据见 [本轮部署证据](../testing/2026-12-07-public-boundary.md) 和 [入口验证](../testing/2026-12-07-ingress.md)。用户已授权最小可回滚的本项目公网/出口变更，不再将相同授权列为缺失条件。
 
-**用户已登录Workbench并要求助手自行操作。** 本轮核实到Workbench标签后，绑定调用仍超时并重置会话；尚无远端命令成功结果。停止同路径重复，不再将执行同一脚本作为待用户授权事项。有可靠控制通道后由助手先运行 [Windows只读脚本](../../tools/dev/inspect_ecs_windows.ps1)。保留现有会话和本机专用SSH密钥，不安装新服务；下表其余配合仍按实际阶段需要安排。
+**用户已登录Workbench并要求助手自行操作。** 本轮核实到Workbench标签后，绑定调用仍超时并重置会话；备用Chrome控制通道被工具拒绝，提示“Browser attachment requires a network policy. Update the Codex desktop app to the latest version and retry.”。原生窗口库存没有可控RDP窗口，尚无远端命令成功结果。这是控制工具阻塞，不能推断用户未登录。停止同路径重复，不再将执行同一脚本作为待用户授权事项。恢复控制通道需要更新Codex桌面版/修复其浏览器接入；未擅自更新、关闭或重启应用。有可靠控制通道后由助手先运行 [Windows只读脚本](../../tools/dev/inspect_ecs_windows.ps1)。保留现有会话和本机专用SSH密钥，不安装新服务；下表其余配合仍按实际阶段需要安排。
 
 | 阻塞 | 已准备 | 需要用户配合 | 完成后实际验证 |
 |---|---|---|---|

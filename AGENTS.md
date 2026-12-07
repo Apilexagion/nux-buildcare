@@ -50,9 +50,11 @@ production必须有效HTTPS公网基础地址、Secure会话Cookie及完整固�
 
 P5最新本地证据为docs/testing/2026-12-08-p5-local.md：最终204单元/208真实隔离MySQL与HTTP集成、329前端、类型检查/独立构建通过；最终同次CI JAR为.runtime/p5-delivery/final-20261208/api-ci.jar，SHA256为2e3dc72fb8a9332ace4592611103b95f1ea8d09a67bdc94ed60f839c82b78b0e，149项pom/src源码清单与全绿收据绑定该JAR。交付Web仅.runtime/p5-build/web-delivery-final-20261208的50文件，旧target仍是P4不得混包。最终17项production最小账号/迁移/反向权限probe、26备份静态和V12实际41表/45trigger一次恢复通过；临时资源已清。旧V11的40表/43trigger不覆盖V12。归档回执仅独立worker可写，拒绝超额列级授权，人工通知重试保留不可变历史，UNKNOWN/SENDING不可盲目重排，EXPIRED仅派生状态。P1–P5均未部署，运行P0/dist不变，清理执行关闭；阶段提交和包以最新发布记录为准。下述P1–P4段落保留历史证据。
 
-tools/ops新增独立HTTP监控19项及文件字节快照/隔离恢复31项本地测试通过，说明见docs/monitoring.md和docs/file-backup.md；没有注册任务、发真实告警或读取生产卷/NAS。监控只观察明确配置的就绪/存活端点，HTTP失败不能推断主机离线；确认式接收端、全栈指标、ECS自身外部监控仍待落实。快照须显式工程文件范围与一致性窗口，不取得DB锁、不保证在线DB/文件配对或异机/独立介质恢复。清理执行器、连续binlog转存/按点恢复尚未实现，原范围保留。docs/pilot四份材料仅准备完成，不能标记真实试点/培训通过。
+tools/ops新增独立HTTP监控19项及文件字节快照/隔离恢复31项本地测试通过，说明见docs/monitoring.md和docs/file-backup.md；没有注册任务、发真实告警或读取生产卷/NAS。2026-12-08运维增量见docs/testing/2026-12-08-p5-ops.md：项目指标审查修复31项、主机总量25项、监控本地报告适配14项和原HTTP19项回归通过。连续binlog配对全备/原始转存/事务位点导出已实现，32单元及1真实隔离MySQL E2E/9检查通过并清理；同UUID RESET同名日志必须核世代锚点。该工具不自动轮转/purge、只导出恢复材料、不连接恢复目标，源保留/轮转/调度/独立介质及真实RPO/RTO尚未验。监控HTTP失败不能推断主机离线；确认式接收端、周期采集/发布、完整全栈指标、ECS自身外部监控仍待落实。快照须显式工程文件范围与一致性窗口，不取得DB锁、不保证在线DB/文件配对或异机/独立介质恢复。清理执行器尚未实现且始终关闭，原范围保留。docs/pilot四份材料仅准备完成，不能标记真实试点/培训通过。
 
 P5源码提交f63f537a，完整包.runtime/releases/buildcare-p0-local-f63f537a.zip独立验包423项通过，SHA256为1b62ce86264cb44c669452258e4fa38fca06d1c1ff860a1af31bec1e2ffdadb5；详情及后补回执边界见docs/progress/2026-12-08-p5-delivery.md。未push或部署。后续仅文档回执更新不触发未变API/Web全量重测，也不通过反复打相同包追求包含其自身回执。
+
+P5运维增量最终146项工具测试及2真实MySQL E2E/19类检查通过；数据库采集器25单元和真实V1–V12/41表10检查，专用列级权限/无角色、TLS实际连接/身份及错误路径通过，不代表账号REQUIRE SSL属性已由采集器核查。最终来源与资源清理汇总.runtime/p5-ops/final-20261208/final-ops-verification.json，阶段记录docs/progress/2026-12-08-p5-ops.md。仅用同次最终API JAR及50文件Web生成新包，不覆写旧包，不push或部署。工具客户端官方来源可重建配方必须保留docs/binlog-recovery.md；RPM/二进制/私钥不打包。
 
 P4最新本地证据为docs/testing/2026-12-07-p4-local.md：正式统一75单元/132真实MySQL与HTTP IT、250前端/13浏览器图通过，V1–V9为33表/33trigger，24备份单元/最终约束真实恢复/6Guard通过。最终CI JAR SHA256为897913e76eaacd6d592782fdd96531792809fc626570128cddc9d46c5678b50d，最终同一JAR的12项production最小账号/迁移/反向权限probe通过且资源已清；Web仅.runtime/p4-build/web-dist-r1的45文件。售后及完整非CLOSED责任人/待办交接已接通，ADMIN不能售后审核，审核员只能专属最小入口。软删父项目全域过滤和超管审计只读留档不得放松，retain仅精确既有link。P1–P4仍未部署。P5副本继续推进NAS/下载/归档租约及通知，不整树覆盖P4；自动清理关闭。下述P1–P3为对应历史证据。
 
