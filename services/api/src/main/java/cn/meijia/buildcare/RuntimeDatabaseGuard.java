@@ -24,8 +24,9 @@ final class RuntimeDatabaseGuard {
             Map.entry("p0_oauth_diagnostics", Set.of("SELECT", "INSERT")),
             Map.entry("personnel_security_lock", Set.of("SELECT", "UPDATE")),
             Map.entry("personnel_audit_events", Set.of("SELECT", "INSERT")),
-            Map.entry("projects", Set.of("SELECT")),
-            Map.entry("project_members", Set.of("SELECT", "DELETE")),
+            Map.entry("projects", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("project_members", Set.of("SELECT", "INSERT", "DELETE")),
+            Map.entry("project_audit_events", Set.of("SELECT", "INSERT")),
             Map.entry("flyway_schema_history", Set.of("SELECT")));
 
     RuntimeDatabaseGuard(P0Settings settings, Environment environment, JdbcTemplate jdbc) {

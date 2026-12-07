@@ -50,4 +50,6 @@ production必须有效HTTPS公网基础地址、Secure会话Cookie及完整固�
 
 P1本地实现与测试见docs/testing/2026-12-07-p1-local.md和2026-12-07-backup-p1.md；运行环境仍是原P0，不能直接将V3套到原库。production采用受控独立迁移和buildcare_runtime逐表最小账号，禁运行时Flyway。原MYSQL_PASSWORD仍用于MySQL初始化/受控备份，API_MYSQL_*只覆盖API私密配置。现有Web绑定apps/web/dist，开发构建须隔离输出；本地集成通过maven.ps1 -Integration新建随机空库，不读取真实配置。具体安全切换步骤以docs/deployment.md为准。
 
+P2项目基础最新本地证据为docs/testing/2026-12-07-p2-local.md与2026-12-07-backup-p2.md：40单元/42真实集成、139前端和隔离浏览器通过，尚未部署；V4十一表八trigger，最小账号/恢复适配已本地验。项目邀请只委派本项目唯一授权且未绑定普通人员首次绑定，签发/消费同锁复核；追加身份走全局管理，交接永久撤旧经理邀请。完整业务统计及未完成整改/售后/待办交接待后续接通，不标P2整体验收。新Web在.runtime/p2-build/web-dist-r2，不能混用P1或覆盖运行dist。
+
 代码存在、模拟响应、配置存在均不算真实完成。测试须记录命令、日期、范围、结果和局限；真实网络/真机证据与本地测试分开。阶段通过测试后本地Git提交，不自动push/上线。每次结束更新任务、进度、测试、阻塞及docs/handoff.md；保留可运行代码、部署及恢复说明。不得用空库覆盖已有数据。

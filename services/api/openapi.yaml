@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: 工程整改接入验证与人员权限基础接口
-  version: 0.2.0
+  title: 工程整改接入验证、人员权限与项目基础接口
+  version: 0.3.0
   description: >-
-    P1人员权限为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
+    P1人员权限和P2项目基础为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
     微盘/NAS、固定出口、真机和冷启动已通过。overall 固定为 BLOCKED，自动清理固定关闭。
 servers:
   - url: /api/v1
@@ -115,7 +115,7 @@ paths:
       summary: 将已通过 OAuth 的真实身份绑定到受邀非超管人员
       description: >-
         只接受既有邀请；没有公开创建邀请或自注册。令牌及核验码只存哈希，MySQL 行锁与唯一约束保护
-        原子消费。错误核验累计五次锁定，邀请不得授予或绑定超级管理员。
+        原子消费。错误核验累计五次锁定，邀请不得授予或绑定超级管理员。项目scope邀请另在同一人员安全锁内重新检查目标启用、普通角色、所有来源均未绑定、身份来源匹配、仍为本项目成员且唯一实际项目授权；签发人须未软删、启用、真实绑定且仍为管理角色或该项目当前经理，失效返回403。project_id=null全局邀请保留管理员核验的既有身份追加语义。
       security: [{sessionCookie: [], csrfToken: []}]
       requestBody:
         required: true
@@ -334,6 +334,547 @@ paths:
                   items: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /regions:
+    get:
+      summary: 已绑定七角色读取随版本发布的全国离线区划树
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RegionCatalog'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 真实身份必须绑定，停用或权限版本变化即时拒绝。随应用发布，不在请求时访问外网。
+  /projects:
+    get:
+      summary: 查询有权访问的项目目录
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 管理员/超管查看全部；其他业务角色仅经理或成员项目；专职售后审核员禁止。
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - name: status
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/ProjectStatus'
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+    post:
+      summary: 管理员或超管创建项目并授权唯一经理
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewProject'
+      description: 经理须启用且真实绑定；code省略自动生成，重复409；没有演示项目。
+  /projects/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 读取项目详情与实际操作能力
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 联系人和电话只返回管理员/超管/当前经理；其他成员响应不包含这两个字段。
+    patch:
+      summary: 仅超管编辑项目基础资料
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditProject'
+      description: 修改managerId/status必须走专用接口。region省略保留旧快照，明确修改须当前目录版本并权威校验。
+  /projects/{id}/status:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    patch:
+      summary: 管理员或超管修改独立项目状态
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectStatusChange'
+  /projects/{id}/transfer:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    post:
+      summary: 管理员或超管事务交接唯一经理
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectTransfer'
+      description: 仅移交项目和访问授权：新经理加入、旧经理退出并记录清单。同事务撤销旧经理签发的本项目未消费邀请，日后交回也不恢复旧邀请。整改/售后/待办业务表尚未接入，businessItemsIntegrated固定false，尚不构成完整业务事项交接验收。
+  /projects/{id}/members:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 授权人员查询无电话成员目录
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMembers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+    post:
+      summary: 管理员/超管/当前经理批量加入启用成员
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMembers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectMembersChange'
+      description: 仅设计师/工人/客户，可未绑定。1至100名不重复人员，批内全部通过才提交。
+  /projects/{id}/members/{userId}:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    - $ref: '#/components/parameters/UserIdentifier'
+    delete:
+      summary: 确认移除成员并立即收回本项目授权
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectMembers'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 当前经理必须先交接。仅撤本project_id+target未消费邀请，保留他项目/全局邀请和历史审计。
+      parameters:
+      - name: expectedVersion
+        in: query
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+      - name: confirm
+        in: query
+        required: true
+        schema:
+          type: boolean
+          const: true
+  /projects/{id}/member-candidates:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 管理角色或当前经理搜索可加入人员
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCandidatePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 姓名、电话或中英文角色字面搜索；仅启用设计师/工人/客户且排除已加入人员，响应不含电话或外部身份。
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+  /project-manager-candidates:
+    get:
+      summary: 管理员或超管搜索已启用真实绑定经理
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectCandidatePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 无需projectId，电话可用于搜索但响应不回传电话。
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+          maxLength: 100
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+  /projects/{id}/external-members:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    post:
+      summary: 管理角色或当前经理原子创建外部人员、入项目和签发邀请
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectExternalMember'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectExternalInput'
+      description: 只允许DESIGNER/WORKER/CUSTOMER，不开放admin/users。任一步失败全部回滚；令牌与核验码仅本次展示，两个独立渠道交付，不自动发消息、不写日志或前端存储。
+  /projects/{id}/members/{userId}/invites:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    - $ref: '#/components/parameters/UserIdentifier'
+    get:
+      summary: 读取本项目启用成员最近50个脱敏邀请摘要
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectInvitePage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 必须project_id和target匹配，目标仍为本项目启用的三类可邀请人员。
+    post:
+      summary: 为本项目启用成员签发一次性邀请
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/IssuedInvite'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectInviteInput'
+      description: 项目路径包括管理员/超管均只允许ACTIVE三普通角色、全部来源均未绑定、且project_members与manager_id合并后唯一授权为本项目的首次绑定。已有绑定或跨项目返回409 PROJECT_INVITE_REQUIRES_GLOBAL_MANAGEMENT，须由人员管理员使用全局邀请核验。首次来源必须匹配preferredProvider；只撤同项目/同人员/同provider旧未消费邀请。检查expectedVersion但不递增项目版本，响应凭证只显示一次并分渠道交付。
+  /projects/{id}/invites/{inviteId}/revoke:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    - $ref: '#/components/parameters/InviteIdentifier'
+    post:
+      summary: 撤销当前项目启用成员的邀请
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '204':
+          description: 操作成功，无响应正文
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ProjectVersion'
+      description: 项目scope和当前成员/状态同时验证，猜测他项目inviteId不可越权。不递增项目版本。
+  /projects/{id}/audit-events:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 管理员或超管读取项目不可变日志
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAuditPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+  /project-audit-events:
+    get:
+      summary: 管理员或超管读取全局项目操作日志
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应内容见结构定义
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAuditPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+      description: 没有修改或删除接口；不套用仅超管的人员审计权限。不记录邀请令牌/核验码。运行账号须无审计改删及DDL权限。
+      parameters:
+      - name: projectId
+        in: query
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+
 components:
   securitySchemes:
     sessionCookie:
@@ -347,6 +888,20 @@ components:
       name: X-CSRF-Token
       description: 从当前 /me 响应获取；OAuth 和绑定完成后轮换
   parameters:
+    UserIdentifier:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InviteIdentifier:
+      name: inviteId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     Identifier:
       name: id
       in: path
@@ -537,3 +1092,642 @@ components:
           properties:
             maxFileBytes: {type: integer, const: 52428800}
             autoCleanupEnabled: {type: boolean, const: false}
+    RegionNode:
+      type: object
+      required:
+      - code
+      - name
+      - level
+      - codeSystem
+      - children
+      properties:
+        code:
+          type: string
+          pattern: ^[0-9]{6}$
+        name:
+          type: string
+        level:
+          type: string
+          enum:
+          - PROVINCE
+          - CITY
+          - DISTRICT
+        codeSystem:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegionNode'
+    RegionCatalog:
+      type: object
+      required:
+      - dataVersion
+      - sourceDate
+      - coverage
+      - provinces
+      properties:
+        dataVersion:
+          type: string
+        sourceDate:
+          type: string
+        coverage:
+          type: string
+        provinces:
+          type: array
+          items:
+            $ref: '#/components/schemas/RegionNode'
+    ProjectRegion:
+      type: object
+      required:
+      - dataVersion
+      - provinceCode
+      - manualCity
+      - manualDistrict
+      properties:
+        dataVersion:
+          type: string
+        provinceCode:
+          type: string
+          pattern: ^[0-9]{6}$
+        cityCode:
+          anyOf:
+          - type: string
+            pattern: ^[0-9]{6}$
+          - type: 'null'
+        districtCode:
+          anyOf:
+          - type: string
+            pattern: ^[0-9]{6}$
+          - type: 'null'
+        provinceName:
+          type: string
+          maxLength: 80
+        cityName:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+        districtName:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+        manualCity:
+          type: boolean
+          default: false
+        manualDistrict:
+          type: boolean
+          default: false
+      description: 标准名称省略由后端回填，非空错误名称拒绝；版本变化409。直辖/省直辖县可市=null，无县城市可区县=null。手填层code=null、名称必填且manual=true；手填市后区县也须手填。历史快照不会自动覆盖。
+    ProjectStatus:
+      type: string
+      enum:
+      - PREPARING
+      - IN_PROGRESS
+      - COMPLETED
+      - PAUSED
+      description: 独立于整改/售后工单状态
+    ProjectCapabilities:
+      type: object
+      required:
+      - editBase
+      - changeStatus
+      - transferManager
+      - manageMembers
+      - viewContacts
+      properties:
+        editBase:
+          type: boolean
+        changeStatus:
+          type: boolean
+        transferManager:
+          type: boolean
+        manageMembers:
+          type: boolean
+        viewContacts:
+          type: boolean
+    ProjectSummary:
+      type: object
+      required:
+      - id
+      - name
+      - code
+      - status
+      - managerId
+      - managerName
+      - version
+      - capabilities
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        code:
+          anyOf:
+          - type: string
+          - type: 'null'
+        status:
+          $ref: '#/components/schemas/ProjectStatus'
+        managerId:
+          type: string
+          format: uuid
+        managerName:
+          type: string
+        projectType:
+          type: string
+        version:
+          type: integer
+          minimum: 1
+        capabilities:
+          $ref: '#/components/schemas/ProjectCapabilities'
+    ProjectDetail:
+      allOf:
+      - $ref: '#/components/schemas/ProjectSummary'
+      - type: object
+        required:
+        - region
+        - detailAddress
+        - projectDate
+        - transferCoverage
+        properties:
+          region:
+            anyOf:
+            - $ref: '#/components/schemas/ProjectRegion'
+            - type: 'null'
+          detailAddress:
+            anyOf:
+            - type: string
+              maxLength: 300
+            - type: 'null'
+          projectDate:
+            anyOf:
+            - type: string
+              format: date
+            - type: 'null'
+          clientOrg:
+            anyOf:
+            - type: string
+              maxLength: 100
+            - type: 'null'
+          contactName:
+            anyOf:
+            - type: string
+              maxLength: 80
+            - type: 'null'
+          contactPhone:
+            anyOf:
+            - type: string
+              maxLength: 40
+            - type: 'null'
+          note:
+            anyOf:
+            - type: string
+              maxLength: 500
+            - type: 'null'
+          areaSquareMeters:
+            anyOf:
+            - type: string
+              pattern: ^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$
+              description: 平方米，非负十进制字符串，最多两位小数
+            - type: 'null'
+          transferCoverage:
+            type: object
+            required:
+            - businessItemsIntegrated
+            - pendingModules
+            properties:
+              businessItemsIntegrated:
+                type: boolean
+                const: false
+              pendingModules:
+                type: array
+                items:
+                  type: string
+                  enum:
+                  - rectifications
+                  - aftersales
+                  - todos
+    NewProject:
+      type: object
+      required:
+      - name
+      - region
+      - detailAddress
+      - projectDate
+      - managerId
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        region:
+          $ref: '#/components/schemas/ProjectRegion'
+        detailAddress:
+          type: string
+          minLength: 1
+          maxLength: 300
+        projectDate:
+          type: string
+          format: date
+        clientOrg:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        contactName:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+        contactPhone:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+        projectType:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+        areaSquareMeters:
+          anyOf:
+          - type: string
+            pattern: ^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$
+            description: 平方米，非负十进制字符串，最多两位小数
+          - type: 'null'
+        managerId:
+          type: string
+          format: uuid
+        status:
+          $ref: '#/components/schemas/ProjectStatus'
+    EditProject:
+      type: object
+      required:
+      - name
+      - detailAddress
+      - projectDate
+      - expectedVersion
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        code:
+          type: string
+          minLength: 1
+          maxLength: 40
+        region:
+          $ref: '#/components/schemas/ProjectRegion'
+        detailAddress:
+          type: string
+          minLength: 1
+          maxLength: 300
+        projectDate:
+          type: string
+          format: date
+        clientOrg:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        contactName:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+        contactPhone:
+          anyOf:
+          - type: string
+            maxLength: 40
+          - type: 'null'
+        projectType:
+          anyOf:
+          - type: string
+            maxLength: 80
+          - type: 'null'
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+        areaSquareMeters:
+          anyOf:
+          - type: string
+            pattern: ^(?:0|[1-9][0-9]{0,11})(?:\.[0-9]{1,2})?$
+            description: 平方米，非负十进制字符串，最多两位小数
+          - type: 'null'
+        expectedVersion:
+          type: integer
+          minimum: 1
+      description: 不提交managerId/status，变更走专用接口；region省略保留原历史快照
+    ProjectVersion:
+      type: object
+      required:
+      - expectedVersion
+      properties:
+        expectedVersion:
+          type: integer
+          minimum: 1
+    ProjectStatusChange:
+      type: object
+      required:
+      - status
+      - expectedVersion
+      properties:
+        status:
+          $ref: '#/components/schemas/ProjectStatus'
+        expectedVersion:
+          type: integer
+          minimum: 1
+    ProjectTransfer:
+      type: object
+      required:
+      - managerId
+      - reason
+      - expectedVersion
+      properties:
+        managerId:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+        expectedVersion:
+          type: integer
+          minimum: 1
+    ProjectMembersChange:
+      type: object
+      required:
+      - userIds
+      - expectedVersion
+      properties:
+        userIds:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        expectedVersion:
+          type: integer
+          minimum: 1
+    ProjectMember:
+      type: object
+      required:
+      - id
+      - displayName
+      - role
+      - status
+      - bound
+      - boundProviders
+      - currentManager
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        status:
+          type: string
+          enum:
+          - ACTIVE
+          - DISABLED
+        bound:
+          type: boolean
+        boundProviders:
+          type: array
+          items:
+            type: string
+            enum:
+            - wecom
+            - wechat
+          uniqueItems: true
+        preferredProvider:
+          anyOf:
+          - type: string
+            enum:
+            - wecom
+            - wechat
+          - type: 'null'
+        currentManager:
+          type: boolean
+    ProjectMembers:
+      type: object
+      required:
+      - items
+      - version
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectMember'
+        version:
+          type: integer
+          minimum: 1
+    ProjectCandidate:
+      type: object
+      required:
+      - id
+      - displayName
+      - role
+      - bound
+      properties:
+        id:
+          type: string
+          format: uuid
+        displayName:
+          type: string
+        role:
+          $ref: '#/components/schemas/Role'
+        bound:
+          type: boolean
+    ProjectPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectSummary'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    ProjectCandidatePage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectCandidate'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    ProjectExternalInput:
+      type: object
+      required:
+      - displayName
+      - role
+      - preferredProvider
+      - expectedVersion
+      properties:
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 50
+        phone:
+          anyOf:
+          - type: string
+            maxLength: 32
+          - type: 'null'
+        role:
+          type: string
+          enum:
+          - DESIGNER
+          - WORKER
+          - CUSTOMER
+        preferredProvider:
+          type: string
+          enum:
+          - wecom
+          - wechat
+        expectedVersion:
+          type: integer
+          minimum: 1
+        expiresInMinutes:
+          type: integer
+          minimum: 5
+          maximum: 1440
+          default: 60
+    ProjectExternalMember:
+      type: object
+      required:
+      - member
+      - version
+      - invitation
+      properties:
+        member:
+          $ref: '#/components/schemas/ProjectMember'
+        version:
+          type: integer
+          minimum: 1
+        invitation:
+          $ref: '#/components/schemas/IssuedInvite'
+    ProjectInviteInput:
+      type: object
+      required:
+      - provider
+      - expectedVersion
+      properties:
+        provider:
+          type: string
+          enum:
+          - wecom
+          - wechat
+        expiresInMinutes:
+          type: integer
+          minimum: 5
+          maximum: 1440
+          default: 60
+        expectedVersion:
+          type: integer
+          minimum: 1
+    ProjectInvitePage:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/InviteInfo'
+    ProjectAuditEvent:
+      type: object
+      required:
+      - id
+      - projectId
+      - action
+      - actorUserId
+      - createdAt
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        projectId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        actorUserId:
+          type: string
+          format: uuid
+        requestId:
+          anyOf:
+          - type: string
+          - type: 'null'
+        beforeSnapshot:
+          anyOf:
+          - type: object
+          - type: 'null'
+        afterSnapshot:
+          anyOf:
+          - type: object
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+    ProjectAuditPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectAuditEvent'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1

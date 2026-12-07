@@ -1,6 +1,6 @@
 # 本地构建、受控升级与恢复
 
-当前运行仍为已验P0，P1尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。P1升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。
+当前运行仍为已验P0，P1/P2尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前V1–V4/十一表八trigger升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。
 
 要求：Docker Desktop处于Linux容器模式；Java17可选（使用Maven17容器构建）；Node24.14.1/npm11.11；Python3用于本机配置与备份。所有命令从仓库根目录执行。
 
@@ -15,7 +15,7 @@ Push-Location apps/web
 npm ci
 npm test
 # 每轮选择新的空目录，禁止覆盖运行Web直接绑定的apps/web/dist。
-npm run build -- --outDir ../../.runtime/p1-build/web-dist-<本轮唯一标识>
+npm run build -- --outDir ../../.runtime/p2-build/web-dist-<本轮唯一标识>
 Pop-Location
 ```
 
@@ -56,8 +56,8 @@ smoke固定访问本机15173，不使用系统代理、不跟随OAuth跳转、�
 完成阶段测试和提交后，先关联可信测试记录，再生成及独立验证部署包：
 
 ```powershell
-python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p1-build/web-dist-r2 --record-evidence docs/testing/2026-12-07-p1-local.md docs/testing/2026-12-07-backup-p1.md
-python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p1-build/web-dist-r2
+python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p2-build/web-dist-r2 --record-evidence docs/testing/2026-12-07-p2-local.md docs/testing/2026-12-07-backup-p2.md
+python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p2-build/web-dist-r2
 python -X utf8 -B tools/dev/package_release.py --verify "F:\CODE\工程整改与售后\nux-buildcare\.runtime\releases\buildcare-p0-local-<提交前8位>.zip"
 ```
 

@@ -1,0 +1,41 @@
+{
+  "retrievedAt": "2026-12-07",
+  "upstream": "https://github.com/kamaslau/chinese_regions",
+  "upstreamCommit": "f07cd1def5f88049ef218d5fb13dfd1fd563ac3b",
+  "upstreamPackageVersion": "0.6.0",
+  "upstreamDataFile": "out/all.min.json",
+  "license": "MIT",
+  "sourceDateClaim": "README声称2026-02-20；package.json描述仍为2025-05-14，两者不一致，不能据此证明数据现势性。",
+  "officialBaseClaim": "上游README指向民政部2025-04-25发布页；本项目未将第三方数据视作官方最新认证。",
+  "officialBaseUrl": "https://www.mca.gov.cn/mzsj/xzqh/2025/202401xzqh.html",
+  "supplement": "港澳台编码采用上游参考表，codeSystem=UPSTREAM_REFERENCE，不能当作民政部统一编码。",
+  "transformation": "保留源省/市/县代码及名称；六位数字转字符串；将与省同码市级重复层、XX9000省直辖汇总层移除，其区县直接接省；不生成新编码，不将乡镇补作区县；无县城市children=[]；按代码排序。",
+  "sourceCounts": {
+    "province": 34,
+    "city": 365,
+    "county": 3241
+  },
+  "treeCounts": {
+    "PROVINCE": 34,
+    "CITY": 355,
+    "DISTRICT": 3241
+  },
+  "files": {
+    "china-regions.json": {
+      "sha256": "043e5167f15cecb484819ecb34b9e01cefcccf5186c3f8f44f337b1ea8d56278",
+      "bytes": 350298
+    },
+    "upstream-all.min.json": {
+      "sha256": "480f89194d8453e80dfafc55b18bdf553225fd8039bb9c646da7a85b79f831cc",
+      "bytes": 396239
+    },
+    "LICENSE.chinese_regions.txt": {
+      "sha256": "3297f79d71103f369c31c6882f60d09bc3579ad40127b1517c8cd8d90bcf8102",
+      "bytes": 1076
+    },
+    "UPSTREAM-README.md": {
+      "sha256": "bdf59ec05baccdc679a97e54699e0562caa182632d0e340246e7aaa346b804af",
+      "bytes": 13503
+    }
+  }
+}

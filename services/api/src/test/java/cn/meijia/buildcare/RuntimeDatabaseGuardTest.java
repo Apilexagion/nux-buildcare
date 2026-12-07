@@ -21,6 +21,8 @@ class RuntimeDatabaseGuardTest {
         assertDoesNotThrow(() -> RuntimeDatabaseGuard.validate("nux_buildcare", "NONE", grants()));
         for (String forbidden : List.of("GRANT ALL PRIVILEGES ON `nux_buildcare`.* TO `u`@`%`", "GRANT DROP ON `nux_buildcare`.`p0_users` TO `u`@`%`",
                 "GRANT DELETE ON `nux_buildcare`.`p0_auth_audit` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`personnel_audit_events` TO `u`@`%`",
+                "GRANT DELETE ON `nux_buildcare`.`project_audit_events` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`project_audit_events` TO `u`@`%`",
+                "GRANT DELETE ON `nux_buildcare`.`projects` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`project_members` TO `u`@`%`",
                 "GRANT SELECT ON *.* TO `u`@`%`", "GRANT `power_role`@`%` TO `u`@`%`", "GRANT SELECT ON `another_project`.`p0_users` TO `u`@`%`",
                 "GRANT SELECT ON `nux_buildcare`.`p0_users` TO `u`@`%` WITH GRANT OPTION")) {
             List<String> changed = grants(); changed.add(forbidden);

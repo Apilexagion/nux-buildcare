@@ -1,23 +1,37 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { ConfigProvider as VanConfigProvider } from 'vant'
+import { getSession } from './lib/api'
+import type { Session } from './lib/api'
+import { directoryAllowed } from './lib/projects'
 
 const dark = ref(false)
+const route = useRoute(), navigationSession = ref<Session | null>(null)
+let navigationGeneration = 0
+async function refreshNavigation() {
+  const current = ++navigationGeneration
+  navigationSession.value = null
+  try { const value = await getSession(); if (current === navigationGeneration) navigationSession.value = value } catch { /* 页面本身显示可重试错误。 */ }
+}
 onMounted(() => {
   try { dark.value = localStorage.getItem('buildcare-theme') === 'dark' } catch { /* 浏览器禁用存储时仍可切换主题。 */ }
+  void refreshNavigation()
 })
+watch(() => route.path, refreshNavigation)
 watch(dark, (value) => {
   document.documentElement.dataset.theme = value ? 'dark' : 'light'
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#111418' : '#F8F9FA')
   try { localStorage.setItem('buildcare-theme', value ? 'dark' : 'light') } catch { /* 不影响页面。 */ }
 })
-const navigation = [
+const navigation = computed(() => [
+  ...(directoryAllowed(navigationSession.value) ? [{ to: '/projects', label: '项目目录' }] : []),
   { to: '/p0', label: '登录' },
   { to: '/auth/result', label: '身份验证' },
   { to: '/bind', label: '邀请绑定' },
   { to: '/p0/media', label: '照片验证' },
   { to: '/p0/storage', label: '归档验证' },
-]
+])
 </script>
 
 <template>
@@ -32,8 +46,8 @@ const navigation = [
         </button>
       </div>
     </header>
-    <nav class="app-nav" aria-label="接入验证导航"><div class="nav-inner"><RouterLink v-for="item in navigation" :key="item.to" :to="item.to">{{ item.label }}</RouterLink></div></nav>
+    <nav class="app-nav" aria-label="应用导航"><div class="nav-inner"><RouterLink v-for="item in navigation" :key="item.to" :to="item.to">{{ item.label }}</RouterLink></div></nav>
     <main id="main" class="page-shell" tabindex="-1"><RouterView :key="$route.path" /></main>
-    <footer class="app-footer">{{ $route.path.startsWith('/admin/') ? '工程整改与售后' : 'P0 接入验证 · 状态以服务实际返回为准' }}</footer>
+    <footer class="app-footer">{{ $route.path.startsWith('/admin/') || $route.path.startsWith('/projects') ? '工程整改与售后' : 'P0 接入验证 · 状态以服务实际返回为准' }}</footer>
   </van-config-provider>
 </template>
