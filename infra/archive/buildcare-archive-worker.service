@@ -1,0 +1,37 @@
+# 可选Linux原生入口；不自动安装/enable/start，Docker方案不调用本service或其launcher。
+[Unit]
+Description=工程整改专用NAS归档worker（不提供HTTP）
+After=network-online.target
+Wants=network-online.target
+ConditionPathIsMountPoint=/mnt/buildcare-nas
+StartLimitIntervalSec=3600
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=buildcare-archive
+Group=buildcare-archive
+UMask=0077
+EnvironmentFile=/etc/buildcare/archive-worker.env
+ExecStart=/opt/buildcare/bin/run-archive-worker.sh --daemon
+Restart=on-failure
+RestartSec=60
+TimeoutStopSec=10
+KillMode=control-group
+SendSIGKILL=yes
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateMounts=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadOnlyPaths=/var/lib/buildcare/files
+ReadWritePaths=/mnt/buildcare-nas/archive
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+MemoryMax=768M
+TasksMax=64
+LimitNOFILE=256
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

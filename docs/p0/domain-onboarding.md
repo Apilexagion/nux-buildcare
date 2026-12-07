@@ -19,7 +19,7 @@
 
 历史早期只读检查曾见本机DNS及dns.google返回10.126.126.3，本机该地址属于EasyTier接口et_5_fd08，正常证书验证后的HTTPS HEAD到既有nginx/1.26.3返回404。保留这一快照用于比较，不覆盖最新分歧，也不推断该nginx位于ECS。私网404、默认解析的新A或用户保存DNS，均不能单独作为公网手机回调通过证据。
 
-早期Workbench仅显示Administrator Windows RDP、当时尚未确认实例身份的观察保留为历史；最新实例表确认优先。当前唯一用户操作为执行本项目 [Windows只读脚本](../../tools/dev/inspect_ecs_windows.ps1) 并返回脱敏结果，执行细节以专项说明为准；保留专用SSH密钥，不安装新服务，不继续云助手超时重试。
+早期Workbench仅显示Administrator Windows RDP、当时尚未确认实例身份的观察保留为历史；最新实例表确认优先。用户已连接远程并要求助手操作；本轮复核到Workbench标签但控制绑定超时，没有执行远端脚本或命令，且不要求用户重复相同操作。当前等待可用控制通道；恢复后由助手按[Windows只读脚本](../../tools/dev/inspect_ecs_windows.ps1)采集并仅保留脱敏结果，保留专用SSH密钥，不安装新服务，不继续云助手超时重试。
 
 ## Windows 只读检查与后续 SSH
 

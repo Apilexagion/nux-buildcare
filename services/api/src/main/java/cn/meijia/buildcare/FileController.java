@@ -2,8 +2,6 @@ package cn.meijia.buildcare;
 
 import jakarta.servlet.http.HttpServletRequest;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.LinkOption;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,7 +23,7 @@ public class FileController {
     @PostMapping("/file-uploads/{id}/cancel") public FileService.UploadView cancel(@PathVariable String id,HttpServletRequest request){auth.requireCsrf(request);return files.cancel(auth.resolve(request,true),id);}
     @GetMapping("/files/{id}/content") public ResponseEntity<InputStreamResource> content(@PathVariable String id,@RequestParam(defaultValue="original") String variant,HttpServletRequest request){
         FileService.Content content=files.content(auth.resolve(request,true),id,variant);
-        try{return ResponseEntity.ok().contentType(MediaType.parseMediaType(content.media())).contentLength(content.bytes()).header("Content-Disposition","inline; filename*=UTF-8''"+TencentOAuthGateway.encode(content.name()).replace("+","%20")).body(new InputStreamResource(Files.newInputStream(content.path(),LinkOption.NOFOLLOW_LINKS)));}
-        catch(IOException ex){throw new ApiException(503,"FILE_STORAGE_UNAVAILABLE","图片暂时无法读取，请稍后重试");}
+        try{return ResponseEntity.ok().contentType(MediaType.parseMediaType(content.media())).contentLength(content.bytes()).header("Content-Disposition","inline; filename*=UTF-8''"+TencentOAuthGateway.encode(content.name()).replace("+","%20")).body(new InputStreamResource(content.body()));}
+        catch(RuntimeException ex){try{content.close();}catch(IOException ignored){}throw ex;}
     }
 }

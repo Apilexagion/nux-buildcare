@@ -39,7 +39,7 @@ class RuntimeDatabaseGuardTest {
         assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("nux_buildcare", "`role`@`%`", grants()));
     }
     @Test void p4RequiresAllFiveNewTablesWithoutGrantingHistoricalMutationOrPhysicalDelete() {
-        assertEquals(33, RuntimeDatabaseGuard.REQUIRED.size());
+        assertEquals(41, RuntimeDatabaseGuard.REQUIRED.size());
         for (String table : List.of("aftersales", "aftersale_submissions", "aftersale_reviews", "super_data_revisions", "super_deleted_records")) {
             assertEquals(table.equals("aftersales") ? java.util.Set.of("SELECT", "INSERT", "UPDATE") : java.util.Set.of("SELECT", "INSERT"), RuntimeDatabaseGuard.REQUIRED.get(table));
             List<String> missing = grants(); missing.removeIf(grant -> grant.contains(".`" + table + "`"));
@@ -55,6 +55,26 @@ class RuntimeDatabaseGuardTest {
         P0Settings settings = new P0Settings("development", "", 300, "", 0, null, null, null);
         new RuntimeDatabaseGuard(settings, new MockEnvironment(), jdbc);
         verifyNoInteractions(jdbc);
+    }
+    @Test void p5RequiresSevenTablesAndApiCannotInsertNasReceiptsOrChangeAppendOnlyEvidence(){
+        for(String table:List.of("file_archive_objects","file_archive_jobs","file_archive_receipts","file_archive_events","notification_attempt_events","notification_daily_buckets","notification_daily_items")){
+            List<String> missing=grants();missing.removeIf(g->g.contains(".`"+table+"`"));assertThrows(IllegalStateException.class,()->RuntimeDatabaseGuard.validate("nux_buildcare","NONE",missing));
+            List<String> extra=grants();extra.add("GRANT DELETE ON `nux_buildcare`.`"+table+"` TO `u`@`%`");assertThrows(IllegalStateException.class,()->RuntimeDatabaseGuard.validate("nux_buildcare","NONE",extra));
+            if(!table.equals("file_archive_objects")&&!table.equals("file_archive_jobs")){
+                List<String> mutation=grants();mutation.add("GRANT UPDATE ON `nux_buildcare`.`"+table+"` TO `u`@`%`");assertThrows(IllegalStateException.class,()->RuntimeDatabaseGuard.validate("nux_buildcare","NONE",mutation));
+            }
+        }
+        assertEquals(java.util.Set.of("SELECT"),RuntimeDatabaseGuard.REQUIRED.get("file_archive_receipts"));
+        List<String> inserted=grants();inserted.add("GRANT INSERT ON `nux_buildcare`.`file_archive_receipts` TO `u`@`%`");assertThrows(IllegalStateException.class,()->RuntimeDatabaseGuard.validate("nux_buildcare","NONE",inserted));
+    }
+    @Test void p5ManualRetryAuthorizationIsAppendOnlyAndReadInsertOnly(){
+        assertEquals(java.util.Set.of("SELECT","INSERT"),RuntimeDatabaseGuard.REQUIRED.get("notification_manual_retries"));
+        List<String> missing=grants();missing.removeIf(g->g.contains(".`notification_manual_retries`"));
+        assertThrows(IllegalStateException.class,()->RuntimeDatabaseGuard.validate("nux_buildcare","NONE",missing));
+        for(String privilege:List.of("UPDATE","DELETE","TRIGGER","DROP")){
+            List<String> extra=grants();extra.add("GRANT "+privilege+" ON `nux_buildcare`.`notification_manual_retries` TO `u`@`%`");
+            assertThrows(IllegalStateException.class,()->RuntimeDatabaseGuard.validate("nux_buildcare","NONE",extra),privilege);
+        }
     }
     @Test void productionRejectsRuntimeFlywayBeforeDatabaseAccess() {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);

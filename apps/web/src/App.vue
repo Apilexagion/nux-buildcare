@@ -29,7 +29,7 @@ const navigation = computed(() => [
   ...(directoryAllowed(navigationSession.value) ? [{ to: '/projects', label: '项目目录' }] : []),
   ...((directoryAllowed(navigationSession.value)||aftersaleReviewAllowed(navigationSession.value)) ? [{to:'/todos',label:'我的待办'}] : []),
   ...(aftersaleReviewAllowed(navigationSession.value)?[{to:'/aftersale-review-center',label:'售后审核'}]:[]),
-  ...(navigationSession.value?.authenticated&&navigationSession.value.bound&&navigationSession.value.role==='SUPER_ADMIN'?[{to:'/admin/data',label:'数据管理'},{to:'/admin/deleted-records',label:'删除留档'}]:[]),
+  ...(navigationSession.value?.authenticated&&navigationSession.value.bound&&navigationSession.value.role==='SUPER_ADMIN'?[{to:'/admin/data',label:'数据管理'},{to:'/admin/deleted-records',label:'删除留档'},{to:'/admin/storage',label:'存储管理'},{to:'/admin/notifications',label:'通知队列'}]:[]),
   ...(navigationSession.value?.authenticated && navigationSession.value.bound && ['SUPER_ADMIN','ADMIN'].includes(navigationSession.value.role||'') ? [{to:'/rectification-review-center',label:'整改审核'}] : []),
   { to: '/p0', label: '登录' },
   { to: '/auth/result', label: '身份验证' },

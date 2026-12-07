@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
   title: 工程整改接入验证、人员项目、整改隐蔽及售后超管接口
-  version: 0.5.0
+  version: 0.6.0
   description: >-
-    P1人员、P2项目、P3整改隐蔽及P4售后/超管数据为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
+    P1至P4业务及P5归档/通知/存储管理为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
     微盘/NAS、固定出口、真机和冷启动已通过。overall 固定为 BLOCKED，自动清理固定关闭。
 servers:
   - url: /api/v1
@@ -2248,6 +2248,161 @@ paths:
           $ref: '#/components/responses/Conflict'
         '503':
           $ref: '#/components/responses/Unavailable'
+  /admin/storage:
+    get:
+      summary: 超级管理员查看存储账本与明确未验证的外部状态
+      description: 每次复核真实身份、角色和权限版本。账本不是平台实际配额，历史NAS回执不是当前在线证明；不返回路径、远端ID或凭据。
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 存储元数据；自动清理始终关闭
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StorageOverview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/storage/files:
+    get:
+      summary: 超级管理员分页查看本项目文件存储元数据
+      description: 包含软删项目的保留档案，不赋予绕过原业务鉴权的图片读取能力。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+        - name: state
+          in: query
+          schema: {$ref: '#/components/schemas/FileStorageState'}
+      responses:
+        '200':
+          description: 按上传时间倒序的文件列表
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StorageFilePage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/storage/files/{id}/objects:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    get:
+      summary: 超级管理员查看原件与两类衍生图的独立归档状态
+      description: 回执按file/version/variant/object及权威大小和SHA精确关联；verifiedAt仅历史时刻，不代表当前NAS在线。
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 脱敏归档对象元数据
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/StorageArchiveObject'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/storage/files/{id}/retry:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    post:
+      summary: 超级管理员确认后将失败归档对象重新排队
+      description: 仅RETRY_WAIT且无有效租约；不能重置RUNNING/DONE。记录理由、操作人与幂等结果。QUEUED只是入队，不表示NAS成功。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StorageArchiveRetry'}
+      responses:
+        '200':
+          description: 已记录的幂等排队结果
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StorageArchiveRetryResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/storage/cleanup-simulation:
+    post:
+      summary: 超级管理员预演完整文件清理选择与阻塞项
+      description: 纯计算，绝不删除。服务端真实安全门不能由客户端自报；当前P0、平台配额、NAS在线及独立恢复未验，状态保持BLOCKED。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/StorageCleanupSimulation'}
+      responses:
+        '200':
+          description: 始终executionEnabled=false的预演
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/StorageCleanupPlan'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/notifications:
+    get:
+      summary: 超级管理员分页查看通知投递状态
+      description: 只返回本项目脱敏通知元数据，不返回租约令牌、外部收件人ID或平台消息ID；UNKNOWN、SENDING、SENT等状态不可人工重发。
+      security: [{sessionCookie: []}]
+      parameters:
+        - name: status
+          in: query
+          schema: {type: string, enum: [PENDING, SENDING, SENT, FAILED, BLOCKED, UNKNOWN, CANCELED]}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: 脱敏分页通知状态
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationAdminPage'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/notifications/{id}/attempts:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    get:
+      summary: 超级管理员查看通知脱敏尝试历史
+      description: 只显示错误码、阶段及平台消息ID是否存在，不暴露消息ID内容、租约令牌或平台收件人ID。
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 追加式通知尝试历史
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationAttemptHistory'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/notifications/{id}/retry:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    post:
+      summary: 超级管理员确认后将明确失败通知重新排队
+      description: 仅FAILED且实时业务/人员权限快照仍有效时追加一次精确授权。UNKNOWN、SENDING、SENT等禁止盲重发。排队不表示平台发送；deliveryEnabled仅反映发送开关，关闭时仍不会投递。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NotificationManualRetry'}
+      responses:
+        '202':
+          description: 已授权并排入队列；不是平台发送成功回执
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationManualRetryResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
 components:
   securitySchemes:
     sessionCookie:
@@ -3820,6 +3975,7 @@ components:
           maximum: 100
     FileStorageState:
       type: string
+      description: EXPIRED是由RECEIVING状态及上传会话expires_at派生的展示/筛选状态，数据库文件状态仍为RECEIVING。P5独立归档worker以三种variant精确回执推进NAS_VERIFIED；历史回执不表示当前在线或生产验收，清理状态暂不执行。
       enum:
       - RECEIVING
       - TEMP_READY
@@ -3833,7 +3989,6 @@ components:
       - NAS_VERIFIED
       - CLEAN_ELIGIBLE
       - WEDRIVE_REMOVED
-      description: P3只实现至微盘校验/恢复；ARCHIVING等四个归档相关状态仅兼容未来归档，不表示NAS已真实验收。
     FileUploadPurpose:
       type: string
       enum:
@@ -4787,3 +4942,159 @@ components:
       - total
       - page
       - pageSize
+    StorageOverview:
+      type: object
+      required: [logicalCapacityBytes, warningBytes, minimumCleanupBytes, ledgerStoredBytes, reservedBytes, warning, platformUsedBytes, platformQuotaStatus, nasFreeBytes, nasOnlineStatus, independentBackupStatus, p0Acceptance, autoCleanupEnabled, fileCount, archiveObjectCount, verifiedObjectCount, verifiedFileCount, archiveFailures, uploadFailures, recentEvents]
+      properties:
+        logicalCapacityBytes: {type: integer, const: 10000000000}
+        warningBytes: {type: integer, const: 9000000000}
+        minimumCleanupBytes: {type: integer, const: 1000000000}
+        ledgerStoredBytes: {type: integer, format: int64, minimum: 0}
+        reservedBytes: {type: integer, format: int64, minimum: 0}
+        warning: {type: boolean}
+        platformUsedBytes: {type: 'null', description: 未测量，不能用账本代替}
+        platformQuotaStatus: {type: string, const: UNVERIFIED}
+        nasFreeBytes: {type: 'null'}
+        nasOnlineStatus: {type: string, const: UNVERIFIED}
+        independentBackupStatus: {type: string, const: UNVERIFIED}
+        p0Acceptance: {type: string, const: BLOCKED}
+        autoCleanupEnabled: {type: boolean, const: false}
+        fileCount: {type: integer, minimum: 0}
+        archiveObjectCount: {type: integer, minimum: 0}
+        verifiedObjectCount: {type: integer, minimum: 0}
+        verifiedFileCount: {type: integer, minimum: 0}
+        archiveFailures: {type: integer, minimum: 0}
+        uploadFailures: {type: integer, minimum: 0}
+        recentEvents:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            required: [fileId, action, createdAt]
+            properties:
+              fileId: {type: string, format: uuid}
+              action: {type: string}
+              createdAt: {type: string, format: date-time}
+    StorageFile:
+      type: object
+      required: [id, projectId, name, purpose, bytes, state, storageVersion, archivedVariants, deletedProject, uploadedAt]
+      properties:
+        id: {type: string, format: uuid}
+        projectId: {type: string, format: uuid}
+        name: {type: string}
+        purpose: {$ref: '#/components/schemas/FileUploadPurpose'}
+        bytes: {type: integer, format: int64, minimum: 1, maximum: 52428800}
+        state: {$ref: '#/components/schemas/FileStorageState'}
+        storageVersion: {type: integer, const: 1}
+        archivedVariants: {type: integer, minimum: 0, maximum: 3}
+        deletedProject: {type: boolean}
+        uploadedAt: {type: string, format: date-time}
+    StorageFilePage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/StorageFile'}}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+    StorageArchiveObject:
+      type: object
+      required: [id, variant, bytes, sha256, state, jobState, attempts, lastError, nextAttemptAt, verifiedAt, location]
+      properties:
+        id: {type: string, format: uuid}
+        variant: {type: string, enum: [ORIGINAL, THUMBNAIL, PREVIEW]}
+        bytes: {type: integer, format: int64, minimum: 1}
+        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        state: {type: string, enum: [PENDING, ARCHIVING, NAS_VERIFIED]}
+        jobState: {type: string, enum: [PENDING, RUNNING, RETRY_WAIT, DONE]}
+        attempts: {type: integer, minimum: 0}
+        lastError: {type: [string, 'null'], description: 仅脱敏错误码}
+        nextAttemptAt: {type: [string, 'null'], format: date-time}
+        verifiedAt: {type: [string, 'null'], format: date-time}
+        location: {type: string, enum: [NOT_VERIFIED, NAS_NETWORK_MOUNT]}
+    StorageArchiveRetry:
+      type: object
+      required: [expectedStorageVersion, confirm, reason, idempotencyKey]
+      properties:
+        expectedStorageVersion: {type: integer, const: 1}
+        confirm: {type: boolean, const: true}
+        reason: {type: string, minLength: 1, maxLength: 200}
+        idempotencyKey: {type: string, minLength: 8, maxLength: 100, pattern: '^[A-Za-z0-9_-]+$'}
+    StorageArchiveRetryResult:
+      type: object
+      required: [queuedObjects, fileId, state, autoCleanupEnabled]
+      properties:
+        queuedObjects: {type: integer, minimum: 0}
+        fileId: {type: string, format: uuid}
+        state: {type: string, enum: [QUEUED, UNCHANGED]}
+        autoCleanupEnabled: {type: boolean, const: false}
+    StorageCleanupSimulation:
+      type: object
+      properties:
+        incomingBytes: {type: integer, minimum: 0, maximum: 52428800, default: 0}
+    StorageCleanupPlan:
+      type: object
+      required: [executionEnabled, status, warning, requiredBytes, selectedBytes, fileIds, blockers, rejectedCandidates]
+      properties:
+        executionEnabled: {type: boolean, const: false}
+        status: {type: string, enum: [BLOCKED, SIMULATION_READY]}
+        warning: {type: boolean}
+        requiredBytes: {type: integer, format: int64, minimum: 1000000000}
+        selectedBytes: {type: integer, format: int64, minimum: 0}
+        fileIds: {type: array, items: {type: string, format: uuid}}
+        blockers: {type: array, items: {type: string}}
+        rejectedCandidates: {type: integer, minimum: 0}
+    NotificationAdminPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/NotificationAdminSummary'}}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1, maximum: 100}
+    NotificationAdminSummary:
+      type: object
+      required: [id, eventId, status, attempts, maxAttempts, nextAttemptAt, lastErrorCode, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        eventId: {type: string, format: uuid}
+        status: {type: string, enum: [PENDING, SENDING, SENT, FAILED, BLOCKED, UNKNOWN, CANCELED]}
+        attempts: {type: integer, minimum: 0}
+        maxAttempts: {type: integer, minimum: 1}
+        nextAttemptAt: {type: [string, 'null'], format: date-time}
+        lastErrorCode: {type: [string, 'null'], maxLength: 64}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    NotificationAttemptHistory:
+      type: object
+      required: [outboxId, items]
+      properties:
+        outboxId: {type: string, format: uuid}
+        items:
+          type: array
+          items:
+            type: object
+            required: [attemptNumber, stage, errorCode, platformMessageIdPresent, createdAt]
+            properties:
+              attemptNumber: {type: integer, minimum: 1}
+              stage: {type: string, maxLength: 32}
+              errorCode: {type: [string, 'null'], maxLength: 64}
+              platformMessageIdPresent: {type: boolean}
+              createdAt: {type: string, format: date-time}
+    NotificationManualRetry:
+      type: object
+      required: [expectedAttempts, confirm, reason, idempotencyKey]
+      properties:
+        expectedAttempts: {type: integer, minimum: 0}
+        confirm: {type: boolean, const: true}
+        reason: {type: string, minLength: 1, maxLength: 200}
+        idempotencyKey: {type: string, minLength: 8, maxLength: 100, pattern: '^[A-Za-z0-9_-]+$'}
+    NotificationManualRetryResult:
+      type: object
+      required: [id, status, attempts, nextAttemptNumber, deliveryEnabled]
+      properties:
+        id: {type: string, format: uuid}
+        status: {type: string, const: QUEUED, description: 已入队，非平台发送成功}
+        attempts: {type: integer, minimum: 0}
+        nextAttemptNumber: {type: integer, minimum: 1}
+        deliveryEnabled: {type: boolean, description: 仅反映开关状态；false时不会投递}

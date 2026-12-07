@@ -84,18 +84,49 @@ final class SafeWeDriveHttp {
         }catch(IllegalArgumentException ex){throw new Failure("WEDRIVE_DOWNLOAD_HOST_REJECTED");}
     }
     void verify(JsonObject credentials,List<String> hosts,long expected,String expectedSha){
+        download(credentials,hosts,expected,expectedSha,in->{byte[] buffer=new byte[65536];while(in.read(buffer)!=-1){}return null;});
+    }
+    static void downloadExpectation(long bytes,String sha,Object reader){
+        if(bytes<1||bytes>52428800||sha==null||!sha.matches("[0-9a-f]{64}")||reader==null)throw new Failure("WEDRIVE_DOWNLOAD_EXPECTATION_INVALID");
+    }
+    <T>T download(JsonObject credentials,List<String> hosts,long expected,String expectedSha,WeDriveGateway.DownloadReader<T> reader){
+        downloadExpectation(expected,expectedSha,reader);
         try{
             URI uri=downloadUri(text(credentials,"download_url",8192),hosts);String name=text(credentials,"cookie_name",128),cookie=text(credentials,"cookie_value",4096);
             if(!name.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")||cookie.chars().anyMatch(c->c<=32||c>=127||c==';'||c==','||c=='\"'||c=='\\'))throw new Failure("WEDRIVE_DOWNLOAD_COOKIE_REJECTED");
             HttpRequest request=HttpRequest.newBuilder(uri).timeout(Duration.ofSeconds(180)).header("Cookie",name+"="+cookie).GET().build();
-            exchange(client,request,(response,in)->{
-                if(response.statusCode()!=200)throw new Failure("WEDRIVE_DOWNLOAD_FAILED");MessageDigest hash=FileStore.digest();long total=0;byte[] b=new byte[65536];int n;
-                while((n=in.read(b))!=-1){total+=n;if(total>expected)throw new Failure("WEDRIVE_READBACK_MISMATCH");hash.update(b,0,n);}
-                if(total!=expected||!FileStore.hex(hash.digest()).equals(expectedSha))throw new Failure("WEDRIVE_READBACK_MISMATCH");
-                return null;
+            return exchange(client,request,(response,in)->{
+                if(response.statusCode()!=200)throw new Failure("WEDRIVE_DOWNLOAD_FAILED");
+                CheckedDownload body=new CheckedDownload(in,expected,expectedSha);
+                try{
+                    T value;
+                    try{value=reader.read(body);}catch(Failure ex){throw ex;}catch(IOException|RuntimeException ex){throw new Failure("WEDRIVE_DOWNLOAD_CALLBACK_FAILED");}
+                    body.requireVerified();return value;
+                }finally{body.revoke();}
             });
         }catch(InterruptedException ex){Thread.currentThread().interrupt();throw new Failure("WEDRIVE_INTERRUPTED");}
         catch(IOException|IllegalArgumentException|IllegalStateException|com.google.gson.JsonParseException|UnsupportedOperationException ex){throw new Failure("WEDRIVE_DOWNLOAD_FAILED");}
+    }
+    /** 不暴露原response/URL；任何读法均计数和摘要，读完前不得作为持久化成功依据。 */
+    private static final class CheckedDownload extends InputStream {
+        private final InputStream input;private final long expected;private final String sha;private final MessageDigest hash=FileStore.digest();
+        private final Thread owner=Thread.currentThread();private long total;private boolean verified;private volatile boolean revoked,closed;
+        CheckedDownload(InputStream input,long expected,String sha){this.input=input;this.expected=expected;this.sha=sha;}
+        private void readable()throws IOException{if(Thread.currentThread()!=owner||revoked||closed)throw new IOException("WEDRIVE_DOWNLOAD_STREAM_CLOSED");}
+        @Override public int read()throws IOException{byte[] one=new byte[1];int count;do{count=read(one,0,1);}while(count==0);return count<0?-1:one[0]&255;}
+        @Override public int read(byte[] bytes,int offset,int length)throws IOException{
+            java.util.Objects.checkFromIndexSize(offset,length,bytes.length);readable();if(length==0)return 0;if(verified)return -1;
+            int count=input.read(bytes,offset,length);
+            if(count<0){if(total!=expected||!FileStore.hex(hash.digest()).equals(sha))throw new Failure("WEDRIVE_READBACK_MISMATCH");verified=true;return -1;}
+            total+=count;if(total>expected)throw new Failure("WEDRIVE_READBACK_MISMATCH");if(count>0)hash.update(bytes,offset,count);return count;
+        }
+        @Override public long skip(long amount)throws IOException{readable();if(amount<=0)return 0;long done=0;byte[] buffer=new byte[(int)Math.min(65536,amount)];while(done<amount){int count=read(buffer,0,(int)Math.min(buffer.length,amount-done));if(count<0)break;done+=count;}return done;}
+        @Override public boolean markSupported(){return false;}
+        @Override public synchronized void reset()throws IOException{throw new IOException("WEDRIVE_DOWNLOAD_RESET_FORBIDDEN");}
+        @Override public void close(){closed=true;}
+        void requireVerified(){if(!verified)throw new Failure("WEDRIVE_DOWNLOAD_NOT_CONSUMED");}
+        void revoke(){revoked=true;}
+        @Override public String toString(){return "WeDriveDownload[redacted]";}
     }
     static String text(JsonObject value,String field,int max){
         if(!value.has(field)||!value.get(field).isJsonPrimitive()||!value.getAsJsonPrimitive(field).isString())throw new Failure("WEDRIVE_INVALID_RESPONSE");String s=value.get(field).getAsString();

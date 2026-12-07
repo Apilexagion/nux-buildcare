@@ -87,8 +87,10 @@ public class ProjectService {
         }
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM projects p" + where, Long.class, args.toArray());
         args.add(pageSize); args.add((page - 1) * pageSize);
-        List<Map<String, Object>> items = jdbc.query(SELECT + where + " ORDER BY p.created_at DESC,p.id LIMIT ? OFFSET ?",
-                (rs, n) -> summary(row(rs, n), actor), args.toArray());
+        // Release the page query connection before statistics/capability lookups borrow another one.
+        List<Row> rows = jdbc.query(SELECT + where + " ORDER BY p.created_at DESC,p.id LIMIT ? OFFSET ?", this::row, args.toArray());
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Row project : rows) items.add(summary(project, actor));
         return new PersonnelService.Page<>(items, total, page, pageSize);
     }
 

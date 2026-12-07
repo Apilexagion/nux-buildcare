@@ -1,0 +1,69 @@
+# 独立项目；不构建镜像、不启动API/MySQL、不创建NAS挂载或外部卷。
+name: nux-buildcare-archive
+services:
+  archive-worker:
+    profiles: [archive-worker]
+    image: ${ARCHIVE_API_IMAGE:?请指定已核对最终JAR的本项目不可变API镜像}
+    pull_policy: never
+    entrypoint: [java, -Xms64m, -Xmx512m, -Dfile.encoding=UTF-8, -Dloader.main=cn.meijia.buildcare.ArchiveWorkerMain, -cp, /app/api.jar, org.springframework.boot.loader.launch.PropertiesLauncher]
+    command: [--daemon]
+    env_file:
+      - path: ${ARCHIVE_WORKER_ENV_FILE:?请指定独立的受保护worker配置绝对路径}
+        required: true
+        format: raw
+    environment:
+      NAS_HISTORY_ENABLED: "false"
+      ARCHIVE_ENQUEUE_ENABLED: "false"
+      NAS_CLEANUP_ENABLED: "false"
+      NOTIFICATIONS_ENABLED: "false"
+      NOTIFICATIONS_DAILY_ENABLED: "false"
+      SPRING_FLYWAY_ENABLED: "false"
+      NAS_ARCHIVE_ROOT: /mnt/buildcare-nas/archive
+      NAS_ARCHIVE_MOUNT: /mnt/buildcare-nas
+      FILES_STORAGE_ROOT: /var/lib/buildcare/files
+      JAVA_TOOL_OPTIONS: ""
+      JDK_JAVA_OPTIONS: ""
+      _JAVA_OPTIONS: ""
+      JAVA_OPTS: ""
+      CLASSPATH: ""
+      LOADER_PATH: ""
+      LOADER_MAIN: ""
+      LOADER_HOME: ""
+      LOADER_CONFIG_LOCATION: ""
+    volumes:
+      - type: bind
+        source: ${BUILDCARE_NAS_BIND_SOURCE:?请指定Docker引擎可见且已受控挂载的专用NAS挂载点}
+        target: /mnt/buildcare-nas
+        bind:
+          create_host_path: false
+          propagation: rprivate
+      - type: volume
+        source: file-data
+        target: /var/lib/buildcare/files
+        read_only: true
+        volume:
+          nocopy: true
+    networks: [buildcare]
+    restart: "no"
+    init: true
+    read_only: true
+    tmpfs: ["/tmp:size=64m,mode=1777"]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    pids_limit: 64
+    mem_limit: 768m
+    cpus: 1.0
+    stop_grace_period: 10s
+    ulimits:
+      nofile: {soft: 256, hard: 256}
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: "3"}
+volumes:
+  file-data:
+    external: true
+    name: ${ARCHIVE_FILES_VOLUME:?请人工核对本项目既有file-data卷名}
+networks:
+  buildcare:
+    external: true
+    name: ${ARCHIVE_NETWORK:?请人工核对本项目既有数据库网络名}

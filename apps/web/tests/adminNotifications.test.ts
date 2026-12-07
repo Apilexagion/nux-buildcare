@@ -1,0 +1,43 @@
+import { afterEach,describe,expect,it,vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import type { ProjectSession } from '../src/lib/projects'
+import { requireBusinessSession } from '../src/lib/aftersales'
+import { ApiError } from '../src/lib/api'
+import { useBusinessResource } from '../src/lib/business'
+import * as api from '../src/lib/adminNotifications'
+
+const id='11111111-1111-4111-8111-111111111111',event='22222222-2222-4222-8222-222222222222'
+const actor:ProjectSession={authenticated:true,bound:true,provider:'wecom',role:'SUPER_ADMIN',userId:'fixture-user',csrfToken:'fixture-csrf'}
+const row:api.NotificationSummary={id,eventId:event,status:'FAILED',attempts:1,maxAttempts:3,nextAttemptAt:'2026-12-07T02:00:00Z',lastErrorCode:'TOKEN_UNAVAILABLE',createdAt:'2026-12-07T01:00:00Z',updatedAt:'2026-12-07T01:00:05Z'}
+const page={items:[row],total:1,page:1,pageSize:20}
+const history={outboxId:id,items:[{attemptNumber:1,stage:'FAILED',errorCode:'TOKEN_UNAVAILABLE',platformMessageIdPresent:false,createdAt:'2026-12-07T01:00:05Z'}]}
+function response(v:unknown,status=200){return new Response(JSON.stringify(v),{status,headers:{'Content-Type':'application/json'}})}
+function sequence(...values:Array<unknown|Response>){const fetch=vi.fn();for(const value of values)fetch.mockResolvedValueOnce(value instanceof Response?value:response(value));vi.stubGlobal('fetch',fetch);return fetch}
+afterEach(()=>vi.unstubAllGlobals())
+
+describe('通知管理契约和最小数据',()=>{
+ it('仅解析安全业务字段，丢弃收件人、企微ID、租约和真实消息编号',()=>{const parsed=api.parseNotificationHistory({...history,recipient:'secret-user',leaseToken:'secret-lease',items:[{...history.items[0],platformMessageId:'secret-platform-id'}]});expect(parsed.items[0]).not.toHaveProperty('platformMessageId');expect(parsed).not.toHaveProperty('recipient');expect(parsed).not.toHaveProperty('leaseToken');expect(()=>api.parseNotificationHistory({...history,items:[{...history.items[0],stage:'SEND_TO=evil'}]})).toThrow()})
+ it.each(['PENDING','SENDING','FAILED','SENT','BLOCKED','CANCELED','UNKNOWN'] as const)('准确解析队列状态%s',status=>{expect(api.parseNotificationSummary({...row,status}).status).toBe(status)})
+ it('保留人工重排耗尽自动次数后的真实尝试计数',()=>{expect(api.parseNotificationSummary({...row,attempts:4}).attempts).toBe(4)})
+ it.each([{...row,attempts:-1},{...row,eventId:'not-uuid'},{...row,status:'SECRET'},{...row,lastErrorCode:'path=C:\private'},{...row,maxAttempts:0}])('拒绝非法状态、身份或次数数据',input=>expect(()=>api.parseNotificationPage({items:[input],total:1,page:1,pageSize:20})).toThrow())
+ it('按白名单筛选并严控URL id和页码',async()=>{const fetch=sequence(page);await api.getNotificationView({status:'FAILED',page:2,id:''});expect(fetch.mock.calls[0]![0]).toBe('/api/v1/admin/notifications?page=2&pageSize=20&status=FAILED');expect(api.notificationFilters({status:'OTHER',page:'-1',id:'../../etc'})).toEqual({status:'',page:1,id:''});expect(api.notificationFilters({status:'UNKNOWN',page:'3',id}).id).toBe(id)})
+ it('按需加载历史并验证目标outbox一致',async()=>{const fetch=sequence(page,history,page,history);const data=await api.getNotificationView({status:'',page:1,id});expect(data.history?.items[0]?.platformMessageIdPresent).toBe(false);expect(fetch.mock.calls[1]![0]).toBe('/api/v1/admin/notifications/'+id+'/attempts');await expect(api.getNotificationView({status:'',page:1,id:'33333333-3333-4333-8333-333333333333'})).rejects.toMatchObject({code:'INVALID_RESPONSE'})})
+ it('不显示消息、外部收件人、secret、lease token和发送内容',()=>{const source=readFileSync(new URL('../src/pages/AdminNotificationsPage.vue',import.meta.url),'utf8');for(const safe of ['排队状态不表示已发送','UNKNOWN 或发送中的记录结果不确定','平台消息编号','不显示原值','完整历史'])expect(source).toContain(safe);for(const sensitive of ['recipientIdentity','leaseToken','messageContent','v-html'])expect(source).not.toContain(sensitive);expect(source).not.toMatch(/attempt\.platformMessageId(?!Present)/)})
+})
+
+describe('超管门禁与历史清理',()=>{
+ it.each(['ADMIN','PROJECT_MANAGER','DESIGNER','WORKER','CUSTOMER','AFTERSALES_REVIEWER'] as const)('非超管%s的session guard在业务请求前拒绝',async role=>{const fetch=sequence({...actor,role}),loader=vi.fn(),model=useBusinessResource(loader,()=>requireBusinessSession('super'));await model.load();expect(model.error.value?.status).toBe(403);expect(model.data.value).toBeNull();expect(loader).not.toHaveBeenCalled();expect(fetch).toHaveBeenCalledTimes(1)})
+ it.each([401,403,409])('服务端返回%d后useBusinessResource会清理敏感旧状态',async status=>{const session=vi.fn().mockResolvedValue(actor),model=useBusinessResource(async()=>({sentinel:'sensitive'}),session);await model.load();expect(model.data.value).toEqual({sentinel:'sensitive'});await model.mutate(async()=>{throw new ApiError('CHANGED','状态已变化',undefined,status)});expect(model.data.value).toBeNull();expect(model.session.value).toBeNull();expect(model.error.value?.status).toBe(status)})
+ it('导航和路由仅向SUPER增加通知入口，页面再次执行super guard',()=>{const app=readFileSync(new URL('../src/App.vue',import.meta.url),'utf8'),router=readFileSync(new URL('../src/router.ts',import.meta.url),'utf8'),pageSource=readFileSync(new URL('../src/pages/AdminNotificationsPage.vue',import.meta.url),'utf8');expect(app).toContain("navigationSession.value.role==='SUPER_ADMIN'");expect(app).toContain("{to:'/admin/notifications',label:'通知队列'}");expect(router).toContain("path: '/admin/notifications'");expect(pageSource).toContain("requireBusinessSession('super')")})
+})
+
+describe('确定失败记录的受控人工重排',()=>{
+ it.each([{confirm:false,reason:'原因'},{confirm:true,reason:' '},{confirm:true,reason:'x'.repeat(201)}])('确认或理由无效时不访问发送接口',async value=>{const fetch=sequence({});await expect(api.retryNotification(row,{...value,idempotencyKey:'fixture-key'},actor)).rejects.toMatchObject({code:'NOTIFICATION_RETRY_CONFIRM_REQUIRED'});expect(fetch).not.toHaveBeenCalled()})
+ it.each(['PENDING','SENDING','SENT','UNKNOWN','BLOCKED','CANCELED'] as const)('%s不允许人工重排',async status=>{const fetch=sequence({});await expect(api.retryNotification({...row,status},{confirm:true,reason:'核实失败',idempotencyKey:'fixture-key'},actor)).rejects.toMatchObject({code:'NOTIFICATION_RETRY_CONFIRM_REQUIRED'});expect(fetch).not.toHaveBeenCalled()})
+ it('人工重排可越过自动次数上限，但非超管仍不能调用',async()=>{const fetch=sequence({id,status:'QUEUED',attempts:3,nextAttemptNumber:4,deliveryEnabled:false});const queued=await api.retryNotification({...row,attempts:3},{confirm:true,reason:'核实失败',idempotencyKey:'fixture-key'},actor);expect(queued.nextAttemptNumber).toBe(4);expect(fetch).toHaveBeenCalledTimes(1);const forbidden=sequence({});await expect(api.retryNotification(row,{confirm:true,reason:'核实失败',idempotencyKey:'fixture-key'},{...actor,role:'ADMIN'})).rejects.toMatchObject({status:403});expect(forbidden).not.toHaveBeenCalled()})
+ it('接受后端返回已启用调度的合法入队回执',async()=>{sequence({id,status:'QUEUED',attempts:4,nextAttemptNumber:5,deliveryEnabled:true});const queued=await api.retryNotification({...row,attempts:4},{confirm:true,reason:'已核实确定失败',idempotencyKey:'fixture-key'},actor);expect(queued).toMatchObject({status:'QUEUED',attempts:4,nextAttemptNumber:5,deliveryEnabled:true})})
+ it('只POST当前attempt、理由确认、CSRF和幂等键，回执仅是发送关闭状态下的队列入队',async()=>{const fetch=sequence({id,status:'QUEUED',attempts:1,nextAttemptNumber:2,deliveryEnabled:false});const result=await api.retryNotification(row,{confirm:true,reason:' 核对确定失败 ',idempotencyKey:'fixture-key'},actor);expect(result).toEqual({id,status:'QUEUED',attempts:1,nextAttemptNumber:2,deliveryEnabled:false});expect(fetch.mock.calls[0]![0]).toBe('/api/v1/admin/notifications/'+id+'/retry');expect(JSON.parse(fetch.mock.calls[0]![1].body)).toEqual({expectedAttempts:1,confirm:true,reason:'核对确定失败',idempotencyKey:'fixture-key'});expect(new Headers(fetch.mock.calls[0]![1].headers).get('X-CSRF-Token')).toBe(actor.csrfToken);expect(fetch.mock.calls[0]![1].credentials).toBe('same-origin')})
+ it('拒绝谎报已发送的排队回执或不匹配ID',async()=>{for(const invalid of [{id,status:'SENT',attempts:1,nextAttemptNumber:2,deliveryEnabled:true},{id:'other',status:'QUEUED',attempts:1,nextAttemptNumber:2,deliveryEnabled:false}]){sequence(invalid);await expect(api.retryNotification(row,{confirm:true,reason:'核对确定失败',idempotencyKey:'fixture-key'},actor)).rejects.toMatchObject({code:'INVALID_RESPONSE'})}})
+ it('出现409不重试也不自动重新POST，页面清敏感旧数据',async()=>{const fetch=sequence(response({code:'STATE_CHANGED',message:'状态已变化'},409));await expect(api.retryNotification(row,{confirm:true,reason:'核对确定失败',idempotencyKey:'fixture-key'},actor)).rejects.toMatchObject({status:409});expect(fetch).toHaveBeenCalledTimes(1)})
+ it('不提供任何自动发送、删除或直接发送接口',()=>{const source=readFileSync(new URL('../src/pages/AdminNotificationsPage.vue',import.meta.url),'utf8');expect(source).not.toContain('method:\'DELETE\'');expect(source).not.toContain('sendNotification');expect(source).not.toContain('发送通知')})
+})

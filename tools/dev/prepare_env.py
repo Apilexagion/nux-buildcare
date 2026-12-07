@@ -18,6 +18,10 @@ API_KEYS = (
     "WECHAT_APP_ID", "WECHAT_APP_SECRET", "WEDRIVE_SPACE_ID", "P0_EGRESS_PROXY_HOST", "P0_EGRESS_PROXY_PORT",
     "WECOM_WEDRIVE_SECRET", "WEDRIVE_FOLDER_ID", "WEDRIVE_DOWNLOAD_HOSTS", "WEDRIVE_ENABLED",
     "FILES_STORAGE_ROOT", "FILES_WORKER_ENABLED", "FILES_MAX_PIXELS", "FILES_WORKER_DELAY_MS",
+    "ARCHIVE_ENQUEUE_ENABLED", "NAS_HISTORY_ENABLED", "NAS_ARCHIVE_ENABLED", "NAS_CLEANUP_ENABLED",
+    "NAS_ARCHIVE_ROOT", "NAS_ARCHIVE_MOUNT", "NAS_ARCHIVE_SOURCE", "NAS_ARCHIVE_FS", "NAS_ARCHIVE_IDENTITY",
+    "NAS_ARCHIVE_BATCH", "NAS_ARCHIVE_RECONCILE_PAGES", "NAS_ARCHIVE_LEASE_SECONDS", "NAS_ARCHIVE_CYCLE_SECONDS",
+    "NOTIFICATIONS_ENABLED", "NOTIFICATIONS_DAILY_ENABLED", "NOTIFICATIONS_BATCH_SIZE", "NOTIFICATIONS_MAX_ATTEMPTS",
 )
 API_DEFAULTS = {
     "SERVER_PORT": "18180", "MYSQL_HOST": "mysql", "MYSQL_PORT": "3306", "MYSQL_DATABASE": "nux_buildcare",
@@ -25,7 +29,18 @@ API_DEFAULTS = {
     "P0_PUBLIC_BASE_URL": "", "SESSION_COOKIE_SECURE": "false", "P0_EGRESS_PROXY_HOST": "", "P0_EGRESS_PROXY_PORT": "0",
     "WEDRIVE_ENABLED": "false", "FILES_STORAGE_ROOT": "/var/lib/buildcare/files", "FILES_WORKER_ENABLED": "true",
     "FILES_MAX_PIXELS": "20000000", "FILES_WORKER_DELAY_MS": "3000",
+    "ARCHIVE_ENQUEUE_ENABLED": "false", "NAS_HISTORY_ENABLED": "false", "NAS_ARCHIVE_ENABLED": "false", "NAS_CLEANUP_ENABLED": "false",
+    "NAS_ARCHIVE_ROOT": "", "NAS_ARCHIVE_MOUNT": "", "NAS_ARCHIVE_SOURCE": "", "NAS_ARCHIVE_FS": "", "NAS_ARCHIVE_IDENTITY": "",
+    "NAS_ARCHIVE_BATCH": "20", "NAS_ARCHIVE_RECONCILE_PAGES": "5", "NAS_ARCHIVE_LEASE_SECONDS": "900", "NAS_ARCHIVE_CYCLE_SECONDS": "240",
+    "NOTIFICATIONS_ENABLED": "false", "NOTIFICATIONS_DAILY_ENABLED": "false", "NOTIFICATIONS_BATCH_SIZE": "5", "NOTIFICATIONS_MAX_ATTEMPTS": "3",
 }
+# 示例不是启用授权：仅显式本机配置可开启这些API能力。
+API_OPT_IN_KEYS = (
+    "ARCHIVE_ENQUEUE_ENABLED", "NAS_HISTORY_ENABLED", "NAS_ARCHIVE_ENABLED", "NAS_CLEANUP_ENABLED",
+    "NOTIFICATIONS_ENABLED", "NOTIFICATIONS_DAILY_ENABLED",
+)
+# NAS写入仅由独立worker启用；API不运行worker，P0验收前也不开放清理。
+API_FORCED_VALUES = {"NAS_ARCHIVE_ENABLED": "false", "NAS_CLEANUP_ENABLED": "false"}
 ASSIGNMENT = re.compile(r"^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(.*)$")
 
 
@@ -169,6 +184,8 @@ def prepare(root: Path = ROOT) -> None:
     additions = {key: value for key, value in example.items() if key not in current}
     for key in ("P0_ENVIRONMENT", "SESSION_COOKIE_SECURE"):
         if key not in current: additions[key] = API_DEFAULTS[key]
+    for key in API_OPT_IN_KEYS:
+        if key in additions: additions[key] = API_DEFAULTS[key]
     for key in PASSWORD_KEYS:
         if not current.get(key): additions[key] = secrets.token_hex(32)
     if additions:
@@ -176,6 +193,7 @@ def prepare(root: Path = ROOT) -> None:
         document.save(path)
         current = document.values()
     api = {key: current.get(key, API_DEFAULTS.get(key, "")) for key in API_KEYS}
+    api.update(API_FORCED_VALUES)
     if runtime_user:
         api["MYSQL_USERNAME"], api["MYSQL_PASSWORD"] = runtime_user, runtime_password
     api_text = "".join(f"{key}={quote_value(value)}\n" for key, value in api.items())

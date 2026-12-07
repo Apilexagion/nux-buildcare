@@ -19,13 +19,13 @@ import backup_safety as safety
 import verify_backup as verify
 
 
-def fixture_dump(*, p1=False, p2=False, p3=False, p4=False, wrapped=False):
-    tables = verify.P4_TABLES if p4 else verify.P3_TABLES if p3 else verify.P2_TABLES if p2 else verify.P1_TABLES if p1 else verify.P0_TABLES
+def fixture_dump(*, p1=False, p2=False, p3=False, p4=False, p5_archive=False, p5_v11=False, p5=False, wrapped=False):
+    tables = verify.P5_TABLES if p5 else verify.P5_V11_TABLES if p5_v11 else verify.P5_ARCHIVE_TABLES if p5_archive else verify.P4_TABLES if p4 else verify.P3_TABLES if p3 else verify.P2_TABLES if p2 else verify.P1_TABLES if p1 else verify.P0_TABLES
     body = "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n/*!40101 SET NAMES utf8mb4 */;\n"
     for name in sorted(tables):
         body += f"DROP TABLE IF EXISTS `{name}`;\nCREATE TABLE `{name}` (`id` int NOT NULL, `value` varchar(500)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n"
         body += f"LOCK TABLES `{name}` WRITE;\n/*!40000 ALTER TABLE `{name}` DISABLE KEYS */;\nINSERT INTO `{name}` VALUES (1,'fixture; USE mysql;'),(-2,NULL);\n/*!40000 ALTER TABLE `{name}` ENABLE KEYS */;\nUNLOCK TABLES;\n"
-    if p1 or p2 or p3 or p4:
+    if p1 or p2 or p3 or p4 or p5_archive or p5_v11 or p5:
         for name in sorted(verify.SCHEMA_TRIGGERS[tables]):
             ddl = verify.TRIGGERS[name]
             if wrapped:
@@ -169,6 +169,49 @@ class BackupTests(unittest.TestCase):
                 verify.normalize_dump(incomplete)
         for older, expected in ((fixture_dump(), 0), (fixture_dump(p1=True), 5), (fixture_dump(p2=True), 8), (p3, 24)):
             self.assertEqual(len(verify.normalize_dump(older).trigger_names), expected)
+
+    def test_p5_archive_and_notification_stages_match_all_forward_migrations(self):
+        folder = Path(__file__).absolute().parents[2] / "services/api/src/main/resources/db/migration"
+        import re
+        for version, options, expected_tables, expected_triggers in (
+                (10, {"p5_archive": True}, verify.P5_ARCHIVE_TABLES, verify.P5_ARCHIVE_TRIGGER_NAMES),
+                (11, {"p5_v11": True}, verify.P5_V11_TABLES, verify.P5_V11_TRIGGER_NAMES),
+                (12, {"p5": True}, verify.P5_TABLES, verify.P5_TRIGGER_NAMES)):
+            plan = verify.normalize_dump(fixture_dump(**options, wrapped=True))
+            self.assertEqual(set(plan.rows), expected_tables)
+            self.assertEqual(set(plan.trigger_names), expected_triggers)
+            self.assertEqual((len(plan.rows), len(plan.trigger_names)), {10: (37, 37), 11: (40, 43), 12: (41, 45)}[version])
+            names, tables = [], set()
+            for migration in range(1, version + 1):
+                sources = list(folder.glob(f"V{migration}__*.sql"))
+                self.assertEqual(len(sources), 1)
+                source = sources[0].read_text(encoding="utf-8")
+                tables.update(re.findall(r"CREATE TABLE\s+([a-z_0-9]+)", source, re.I))
+                for statement in verify.dump_statements(source):
+                    tokens = list(verify.tokenize(statement))
+                    if len(tokens) > 1 and [x[1].upper() for x in tokens[:2]] == ["CREATE", "TRIGGER"]:
+                        names.append(verify.checked_trigger(tokens))
+            self.assertEqual(tables | {"flyway_schema_history"}, expected_tables)
+            self.assertEqual(set(names), expected_triggers)
+            self.assertEqual(len(names), len(expected_triggers))
+
+    def test_p5_rejects_partial_mixed_mutated_or_duplicate_archive_and_notification_history(self):
+        p4, archive, v11, complete = fixture_dump(p4=True), fixture_dump(p5_archive=True), fixture_dump(p5_v11=True), fixture_dump(p5=True)
+        receipt = verify.TRIGGERS["file_archive_receipts_no_update"]
+        notification = verify.TRIGGERS["notification_attempts_no_delete"]
+        cases = [p4 + receipt + ";", archive + notification + ";",
+                 complete.replace(receipt + ";\n", ""), complete + notification + ";",
+                 complete.replace(notification, notification.replace("BEFORE DELETE", "AFTER DELETE")),
+                 complete.replace("`notification_daily_items`", "`unknown_daily_items`"),
+                 complete.replace("`file_archive_receipts`", "`unknown_receipts`")]
+        for source in cases:
+            with self.subTest(case=cases.index(source)), self.assertRaises(verify.VerificationError):
+                verify.normalize_dump(source)
+        # V10独立归档中间阶段仍可恢复，但不能混入V11的部分表或trigger。
+        self.assertEqual(len(verify.normalize_dump(archive).trigger_names), 37)
+        self.assertEqual(len(verify.normalize_dump(v11).trigger_names), 43)
+        self.assertEqual(len(verify.normalize_dump(complete).trigger_names), 45)
+        self.assertEqual(len(verify.normalize_dump(p4).trigger_names), 33)
 
     def test_trigger_keyword_case_and_comments_normalize_but_string_content_is_exact(self):
         ddl = verify.TRIGGERS["personnel_audit_no_update"]

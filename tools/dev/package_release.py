@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime, timezone
 import hashlib
+from io import BytesIO
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -18,9 +19,11 @@ ROOT = Path(__file__).absolute().parents[2]
 JAR = "services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar"
 DIST = "apps/web/dist"
 MANIFEST = "release-manifest.json"
-MODE = "RECOVERED_EXISTING_ARTIFACTS"
-FORBIDDEN_DIRS = {".private", ".runtime", "runtime", "backups", "node_modules", ".git", ".ssh", ".m2", "coverage", ".vite", "__pycache__"}
+MODE = "CI_VERIFIED_ARTIFACTS"
+RECOVERED_MODE = "RECOVERED_EXISTING_ARTIFACTS"
+FORBIDDEN_DIRS = {".private", ".runtime", "runtime", "backups", "node_modules", ".git", ".ssh", ".m2", ".aws", ".azure", ".gnupg", ".kube", ".docker", "coverage", ".vite", "__pycache__", "secrets", "secret", "credentials", "credential", "certs", "certificates"}
 PRIVATE_KEY = re.compile(rb"(?m)^-----BEGIN (?:[A-Z0-9 ]+ )?PRIVATE KEY-----\r?$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
 class ReleaseError(RuntimeError):
@@ -81,11 +84,19 @@ def allowed_name(name: str, *, artifact: bool = False) -> None:
         raise ReleaseError("部署清单含禁止目录。")
     if any(x == ".env" or x.startswith(".env.") and not x.endswith(".example") for x in parts[:-1]):
         raise ReleaseError("部署清单含环境目录。")
-    if filename == MANIFEST or filename in {".envrc", ".npmrc", ".netrc", ".pypirc", "id_rsa", "id_ed25519", "id_ecdsa", "authorized_keys"}:
+    if filename == MANIFEST or filename in {
+        ".envrc", ".npmrc", ".netrc", ".pypirc", ".pgpass", ".my.cnf", ".git-credentials",
+        "credentials", "credentials.json", "secrets.json", "secret.json", "token.json",
+        "service-account.json", "application-credentials.json", "client_secret.json", ".dockerconfigjson",
+        "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "id_xmss", "authorized_keys", "known_hosts",
+    } or re.fullmatch(r"(?i:id_(?:rsa|ed25519|ecdsa|dsa|xmss)(?:[-_.].*)?)", filename):
         raise ReleaseError("部署清单含敏感或保留文件名。")
     if filename.startswith(".env") and not (filename == ".env.example" or filename.startswith(".env.") and filename.endswith(".example")):
         raise ReleaseError("部署清单含本机环境文件。")
-    if path.suffix.casefold() in {".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".log", ".pyc", ".dump", ".bak", ".backup"} or filename.endswith((".delivery.json", ".invite.sql")) or re.fullmatch(r"ssh_host_.+_key", filename):
+    if path.suffix.casefold() in {
+        ".pem", ".key", ".p12", ".pfx", ".p8", ".jks", ".jceks", ".keystore",
+        ".sqlite", ".sqlite3", ".db", ".db3", ".mdb", ".log", ".pyc", ".dump", ".bak", ".backup",
+    } or filename.endswith((".delivery.json", ".invite.sql", ".sql.gz", ".secret", ".token", ".credentials")) or re.fullmatch(r"(?:ssh_host_.+_key|id_(?:rsa|ed25519|ecdsa|dsa|xmss)(?:[-_.].*)?)", filename):
         raise ReleaseError("部署清单含凭证、备份或运行文件。")
     if any(x in {"target", "dist"} for x in parts) and not artifact:
         raise ReleaseError("构建产物不得作为已跟踪源码混入。")
@@ -134,8 +145,23 @@ def web_input(root: Path, web_dist: Path | None = None) -> Path:
     return directory
 
 
-def artifact_path(root: Path, name: str, web_dist: Path) -> Path:
-    return web_dist / name.removeprefix(DIST + "/") if name.startswith(DIST + "/") else root / name
+def api_jar_input(root: Path, api_jar: Path | None = None, *, strict: bool = False) -> tuple[Path, str]:
+    path = root / JAR if api_jar is None else (api_jar if api_jar.is_absolute() else root / api_jar)
+    path = checked_path(root, path)
+    relative = path.relative_to(root).as_posix()
+    if api_jar is not None and (not relative.startswith(".runtime/") or path.suffix.casefold() != ".jar"):
+        raise ReleaseError("隔离API JAR必须是项目.runtime目录内的普通JAR文件。")
+    if strict and not relative.startswith(".runtime/"):
+        raise ReleaseError("CI验证的新包必须直接使用.runtime内的隔离API JAR。")
+    return path, relative
+
+
+def artifact_path(root: Path, name: str, web_dist: Path, api_jar: Path | None = None) -> Path:
+    if name.startswith(DIST + "/"):
+        return web_dist / name.removeprefix(DIST + "/")
+    if name == JAR and api_jar is not None:
+        return api_jar if api_jar.is_absolute() else root / api_jar
+    return root / name
 
 
 def walk_files(root: Path, directory: Path, base: Path | None = None) -> list[str]:
@@ -156,10 +182,9 @@ def walk_files(root: Path, directory: Path, base: Path | None = None) -> list[st
     return result
 
 
-def check_jar(root: Path) -> None:
-    checked_path(root, root / JAR)
+def check_jar(data: bytes) -> None:
     try:
-        with zipfile.ZipFile(root / JAR) as jar:
+        with zipfile.ZipFile(BytesIO(data)) as jar:
             names = set()
             for item in jar.infolist():
                 name = item.filename.rstrip("/")
@@ -188,8 +213,9 @@ def clean_commit(root: Path) -> str:
     return git(root, "rev-parse", "HEAD").decode("ascii").strip()
 
 
-def capture(root: Path, web_dist: Path | None = None) -> dict:
+def capture(root: Path, web_dist: Path | None = None, api_jar: Path | None = None, *, strict_api_jar: bool = False) -> dict:
     directory = web_input(root, web_dist)
+    jar_path, jar_input = api_jar_input(root, api_jar, strict=strict_api_jar)
     sources = sorted(x for x in git(root, "ls-files", "-z").decode("utf-8").split("\0") if x)
     artifacts = sorted([JAR] + walk_files(root, directory))
     if DIST + "/index.html" not in artifacts:
@@ -202,9 +228,12 @@ def capture(root: Path, web_dist: Path | None = None) -> dict:
     names = sources + artifacts
     if len({x.casefold() for x in names}) != len(names):
         raise ReleaseError("部署清单有重复或大小写冲突路径。")
-    check_jar(root)
+    jar_data = read_checked(root, jar_path)
+    check_jar(jar_data)
+    jar_record = {"path": JAR, "bytes": len(jar_data), "sha256": hashlib.sha256(jar_data).hexdigest()}
+    artifact_records = [jar_record if name == JAR else file_record(root, name, artifact_path(root, name, directory, jar_path)) for name in artifacts]
     return {"webDistInput": directory.relative_to(root).as_posix(), "sourceFiles": [file_record(root, x) for x in sources],
-            "artifacts": [file_record(root, x, artifact_path(root, x, directory)) for x in artifacts]}
+            "apiJarInput": jar_input, "artifacts": artifact_records}
 
 
 def output_dir(root: Path) -> Path:
@@ -218,29 +247,128 @@ def provenance_path(root: Path, commit: str) -> Path:
 
 
 def validate_provenance(provenance: dict, commit: str, state: dict) -> None:
-    if (not isinstance(provenance, dict) or provenance.get("schemaVersion") != 1
-            or provenance.get("sourceCommit") != commit or provenance.get("evidenceMode") != MODE
+    if (not isinstance(provenance, dict) or provenance.get("schemaVersion") not in {1, 2}
+            or provenance.get("sourceCommit") != commit or provenance.get("evidenceMode") not in {MODE, RECOVERED_MODE}
             or not provenance.get("limitations") or any(provenance.get(key) != value for key, value in state.items())):
         raise ReleaseError("源码或构建产物与证据快照不符；停止打包。")
-    archive_name(provenance["webDistInput"])
+    if provenance["schemaVersion"] == 1 and provenance["evidenceMode"] != RECOVERED_MODE:
+        raise ReleaseError("旧版构建证据模式无效。")
+    if provenance["schemaVersion"] == 2 and not isinstance(provenance.get("webDistInput"), str):
+        raise ReleaseError("构建证据缺少H5输入目录。")
+    if provenance["schemaVersion"] == 2 and not isinstance(provenance.get("apiJarInput"), str):
+        raise ReleaseError("构建证据缺少API JAR输入路径。")
+    if "apiJarInput" in provenance:
+        archive_name(provenance["apiJarInput"])
+    if "webDistInput" in provenance:
+        archive_name(provenance["webDistInput"])
     records = {x["path"]: x for x in state["sourceFiles"]}
     evidence = provenance.get("testEvidence")
     if not isinstance(evidence, list) or not evidence or any(not isinstance(x, dict) or not x.get("path", "").startswith("docs/testing/") or records.get(x.get("path")) != x for x in evidence):
         raise ReleaseError("产物快照缺少匹配的已提交测试证据。")
+    if provenance["evidenceMode"] == MODE:
+        api_build = provenance.get("apiBuild")
+        if not isinstance(api_build, dict) or not isinstance(api_build.get("jarSha256"), str) or not SHA256.fullmatch(api_build["jarSha256"]):
+            raise ReleaseError("缺少匹配源码清单与最终JAR摘要的CI构建证据。")
+        jar_records = {x["path"]: x for x in state["artifacts"]}
+        if jar_records.get(JAR, {}).get("sha256") != api_build["jarSha256"]:
+            raise ReleaseError("CI验证的JAR与部署JAR不一致。")
+        if not provenance["apiJarInput"].startswith(".runtime/") or not provenance["apiJarInput"].casefold().endswith(".jar"):
+            raise ReleaseError("新包的API JAR必须来自项目.runtime隔离产物。")
+        expected_api = sorted([
+            {"path": record["path"].removeprefix("services/api/"), "sha256": record["sha256"]}
+            for record in state["sourceFiles"]
+            if record["path"] == "services/api/pom.xml" or record["path"].startswith("services/api/src/")
+        ], key=lambda item: item["path"])
+        if api_build.get("sourceManifestFiles") != expected_api:
+            raise ReleaseError("CI构建输入与部署源码不一致。")
+        if (not isinstance(api_build.get("sourceManifestSha256"), str) or not SHA256.fullmatch(api_build["sourceManifestSha256"])
+                or not isinstance(api_build.get("buildReceiptSha256"), str) or not SHA256.fullmatch(api_build["buildReceiptSha256"])):
+            raise ReleaseError("CI证据摘要格式无效。")
 
 
-def record_evidence(root: Path, evidence: list[str], web_dist: Path | None = None) -> Path:
-    """恢复证据快照，不伪称事后快照能证明历史编译输入。"""
+def api_build_evidence(root: Path, state: dict, manifest_path: Path, receipt_path: Path) -> dict:
+    """核验隔离CI源码清单/收据，并把匹配的输入摘要绑定到当前JAR。"""
+    paths = []
+    for candidate in (manifest_path, receipt_path):
+        path = candidate if candidate.is_absolute() else root / candidate
+        checked_path(root, path)
+        relative = path.relative_to(root).as_posix()
+        if not relative.startswith(".runtime/") or path.suffix.casefold() != ".json":
+            raise ReleaseError("API构建证据必须是.runtime下的JSON文件。")
+        paths.append((path, relative))
+    try:
+        manifest_bytes = read_checked(root, paths[0][0])
+        receipt_bytes = read_checked(root, paths[1][0])
+        manifest, receipt = json.loads(manifest_bytes), json.loads(receipt_bytes)
+    except (OSError, ValueError, ReleaseError):
+        raise ReleaseError("API CI构建证据缺失或格式无效。") from None
+    files = manifest.get("files") if isinstance(manifest, dict) else None
+    if not isinstance(files, list) or manifest.get("scope") != "ISOLATED_PUBLIC_POM_SRC_ONLY":
+        raise ReleaseError("API CI输入清单范围无效。")
+    normalized = []
+    seen = set()
+    for record in files:
+        if (not isinstance(record, dict) or not isinstance(record.get("path"), str)
+                or not isinstance(record.get("sha256"), str) or not SHA256.fullmatch(record["sha256"])):
+            raise ReleaseError("API CI输入清单记录无效。")
+        relative = archive_name(record["path"]).as_posix()
+        if relative != "pom.xml" and not relative.startswith("src/"):
+            raise ReleaseError("API CI输入清单超出pom/src范围。")
+        folded = relative.casefold()
+        if folded in seen:
+            raise ReleaseError("API CI输入清单含重复路径。")
+        seen.add(folded)
+        normalized.append({"path": relative, "sha256": record["sha256"]})
+    normalized.sort(key=lambda item: item["path"])
+    expected = sorted([
+        {"path": record["path"].removeprefix("services/api/"), "sha256": record["sha256"]}
+        for record in state["sourceFiles"]
+        if record["path"] == "services/api/pom.xml" or record["path"].startswith("services/api/src/")
+    ], key=lambda item: item["path"])
+    if (normalized != expected or not any(item["path"] == "pom.xml" for item in expected)
+            or not any(item["path"].startswith("src/") for item in expected)):
+        raise ReleaseError("API CI输入源码与当前提交不完全一致。")
+    if not isinstance(receipt, dict):
+        raise ReleaseError("API CI测试/源码验证收据格式无效。")
+    counts = receipt.get("counts")
+    if (receipt.get("sourceFiles") != len(normalized) or receipt.get("sourceManifestMatchesCurrent") is not True
+            or not isinstance(counts, dict) or not counts
+            or any(not isinstance(result, dict) or not isinstance(result.get("tests"), int) or result["tests"] <= 0
+                   or any(result.get(key) != 0 for key in ("failures", "errors", "skipped"))
+                   for result in counts.values())):
+        raise ReleaseError("API CI测试/源码验证收据不完整或非全绿。")
+    jar_record = next((item for item in state["artifacts"] if item["path"] == JAR), None)
+    if (not jar_record or not state.get("apiJarInput", "").startswith(".runtime/")
+            or receipt.get("finalJarSha256") != jar_record["sha256"]
+            or not isinstance(receipt.get("artifactOrigin"), str) or not receipt["artifactOrigin"].startswith(".runtime/")):
+        raise ReleaseError("CI最终JAR收据与部署JAR不一致。")
+    return {
+        "sourceManifestPath": paths[0][1], "sourceManifestSha256": hashlib.sha256(manifest_bytes).hexdigest(),
+        "sourceManifestFiles": normalized, "buildReceiptPath": paths[1][1],
+        "buildReceiptSha256": hashlib.sha256(receipt_bytes).hexdigest(), "jarSha256": jar_record["sha256"],
+    }
+
+
+def record_evidence(root: Path, evidence: list[str], web_dist: Path | None = None, api_jar: Path | None = None,
+                    api_build_manifest: Path | None = None, api_build_receipt: Path | None = None) -> Path:
+    """记录既有产物；可选绑定隔离CI的精确源码清单和最终JAR收据。"""
+    if (api_build_manifest is None) != (api_build_receipt is None):
+        raise ReleaseError("CI构建证据须同时提供源码清单与最终JAR收据。")
     commit = clean_commit(root)
-    state = capture(root, web_dist)
+    state = capture(root, web_dist, api_jar, strict_api_jar=api_build_manifest is not None)
     source_records = {x["path"]: x for x in state["sourceFiles"]}
     if not evidence or len(set(evidence)) != len(evidence) or any(x not in source_records or not x.startswith("docs/testing/") for x in evidence):
         raise ReleaseError("须指定已提交且无重复的docs/testing测试证据。")
-    snapshot = {"schemaVersion": 1, "sourceCommit": commit, "recordedAt": datetime.now(timezone.utc).isoformat(),
-                "evidenceMode": MODE,
-                "limitations": "事后恢复的既有产物快照；关联历史测试证据并检测后续漂移，不能独立证明历史编译使用了该源码，也不是新的构建或测试通过记录。",
+    strict = api_build_manifest is not None
+    api_build = api_build_evidence(root, state, api_build_manifest, api_build_receipt) if strict else None
+    snapshot = {"schemaVersion": 1 if not strict else 2, "sourceCommit": commit, "recordedAt": datetime.now(timezone.utc).isoformat(),
+                "evidenceMode": MODE if strict else RECOVERED_MODE,
+                "limitations": ("事后恢复的快照绑定了CI源码清单、全绿测试收据和同一JAR摘要；依赖CI执行收据，不是独立可复现构建证明。" if strict else
+                                "事后恢复的既有产物快照；仅关联历史测试并检测后续漂移，不能证明历史编译使用了该源码，也不是新的构建或测试通过记录。"),
                 "testEvidence": [source_records[x] for x in evidence], **state}
-    if state != capture(root, web_dist) or clean_commit(root) != commit:
+    if api_build is not None:
+        snapshot["apiBuild"] = api_build
+    if state != capture(root, web_dist, api_jar, strict_api_jar=strict) or clean_commit(root) != commit:
         raise ReleaseError("记录期间源码或产物发生变化。")
     output_dir(root)
     path = checked_path(root, provenance_path(root, commit), missing=True)
@@ -277,7 +405,8 @@ def verify_release(root: Path, package: Path) -> dict:
                 state["artifacts" if name == JAR or name.startswith(DIST + "/") else "sourceFiles"].append(record)
             for entries in state.values():
                 entries.sort(key=lambda x: x["path"])
-            state["webDistInput"] = manifest["buildProvenance"]["webDistInput"]
+            if "webDistInput" in manifest["buildProvenance"]:
+                state["webDistInput"] = manifest["buildProvenance"]["webDistInput"]
             if not {JAR, DIST + "/index.html"}.issubset(expected):
                 raise ReleaseError("部署包缺少API或H5必需产物。")
             validate_provenance(manifest["buildProvenance"], manifest["sourceCommit"], state)
@@ -295,15 +424,17 @@ def verify_release(root: Path, package: Path) -> dict:
         raise ReleaseError("部署包或清单格式无效。") from None
 
 
-def package_release(root: Path, web_dist: Path | None = None) -> Path:
+def package_release(root: Path, web_dist: Path | None = None, api_jar: Path | None = None) -> Path:
     commit = clean_commit(root)
     directory = web_input(root, web_dist)
-    state = capture(root, directory)
+    state = capture(root, directory, api_jar, strict_api_jar=True)
     try:
         provenance = json.loads(read_checked(root, provenance_path(root, commit)))
     except (FileNotFoundError, ValueError, ReleaseError):
         raise ReleaseError("缺少有效产物证据快照，须先使用--record-evidence关联既有测试记录。") from None
     validate_provenance(provenance, commit, state)
+    if provenance.get("evidenceMode") != MODE:
+        raise ReleaseError("不能用事后关联快照生成新包；须提供与当前源码/JAR匹配的CI构建证据。")
     manifest = {"schemaVersion": 2, "sourceCommit": commit, "phase": "P0_LOCAL_ONLY", "externalAcceptance": "BLOCKED",
                 "containsCredentials": False, "buildProvenance": provenance, "files": sorted(state["sourceFiles"] + state["artifacts"], key=lambda x: x["path"])}
     out = output_dir(root)
@@ -314,13 +445,13 @@ def package_release(root: Path, web_dist: Path | None = None) -> Path:
     try:
         with zipfile.ZipFile(temporary, "x", zipfile.ZIP_DEFLATED) as archive:
             for record in manifest["files"]:
-                data = read_checked(root, artifact_path(root, record["path"], directory))
+                data = read_checked(root, artifact_path(root, record["path"], directory, api_jar))
                 if len(data) != record["bytes"] or hashlib.sha256(data).hexdigest() != record["sha256"]:
                     raise ReleaseError("打包期间输入发生变化。")
                 archive.writestr(record["path"], data)
             archive.writestr(MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         verify_release(root, temporary)
-        if state != capture(root, directory) or clean_commit(root) != commit:
+        if state != capture(root, directory, api_jar, strict_api_jar=True) or clean_commit(root) != commit:
             raise ReleaseError("打包期间源码或产物发生变化。")
         # 排他创建，避免并发或同提交覆盖；失败时仅清除本次新建文件。
         created = False
@@ -348,18 +479,26 @@ def main() -> None:
     group.add_argument("--record-evidence", nargs="+", metavar="TEST_RECORD", help="关联已提交测试记录，恢复既有产物哈希快照；不等同重新构建")
     group.add_argument("--verify", type=Path, metavar="ZIP", help="独立检查部署ZIP路径、清单与逐文件SHA256")
     parser.add_argument("--web-dist", type=Path, metavar="DIRECTORY", help="本项目内已构建H5输入目录；归档路径仍为apps/web/dist，默认使用该目录")
+    parser.add_argument("--api-jar", type=Path, metavar="JAR", help="本项目.runtime内隔离CI构建的API JAR；打包路径仍为services/api/target/...jar")
+    parser.add_argument("--api-build-manifest", type=Path, metavar="JSON", help="隔离API CI的pom/src输入摘要，仅与--record-evidence一起使用")
+    parser.add_argument("--api-build-receipt", type=Path, metavar="JSON", help="隔离API CI的全绿测试及最终JAR收据，仅与--record-evidence一起使用")
     args = parser.parse_args()
     try:
         if args.record_evidence:
-            print("已恢复既有产物证据快照：" + str(record_evidence(ROOT, args.record_evidence, args.web_dist)))
-            print("模式：" + MODE + "；仅关联既有测试并检测后续漂移，不证明历史编译输入。")
+            if (args.api_build_manifest is None) != (args.api_build_receipt is None):
+                raise ReleaseError("CI构建证据须同时提供--api-build-manifest与--api-build-receipt。")
+            path = record_evidence(ROOT, args.record_evidence, args.web_dist, args.api_jar, args.api_build_manifest, args.api_build_receipt)
+            print("已记录产物证据快照：" + str(path))
+            print("模式：" + (MODE if args.api_build_manifest else RECOVERED_MODE))
         elif args.verify:
-            if args.web_dist is not None:
-                raise ReleaseError("独立验包不使用本机H5构建目录，请省略--web-dist。")
+            if args.web_dist is not None or args.api_jar is not None or args.api_build_manifest is not None or args.api_build_receipt is not None:
+                raise ReleaseError("独立验包不接受本机构建输入或CI证据参数。")
             manifest = verify_release(ROOT, args.verify.absolute())
             print("部署包清单及SHA256校验通过，文件数：" + str(len(manifest["files"])))
         else:
-            package = package_release(ROOT, args.web_dist)
+            if args.api_build_manifest is not None or args.api_build_receipt is not None:
+                raise ReleaseError("CI构建证据参数仅用于--record-evidence。")
+            package = package_release(ROOT, args.web_dist, args.api_jar)
             print("P0本地部署包：" + str(package))
             print("SHA256：" + hashlib.sha256(read_checked(ROOT, package)).hexdigest())
     except (ReleaseError, OSError, subprocess.CalledProcessError) as error:

@@ -34,3 +34,13 @@ GRANT SELECT,INSERT ON nux_buildcare.business_audit_events TO 'buildcare_runtime
 GRANT SELECT,INSERT ON nux_buildcare.business_events TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT,UPDATE ON nux_buildcare.work_todos TO 'buildcare_runtime'@'%';
 GRANT SELECT,INSERT,UPDATE ON nux_buildcare.notification_outbox TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT,UPDATE ON nux_buildcare.file_archive_objects TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT,UPDATE ON nux_buildcare.file_archive_jobs TO 'buildcare_runtime'@'%';
+-- NAS回执仅独立归档账号可追加；普通HTTP运行账号只能读已有回执。
+GRANT SELECT ON nux_buildcare.file_archive_receipts TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.file_archive_events TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.notification_attempt_events TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.notification_daily_buckets TO 'buildcare_runtime'@'%';
+GRANT SELECT,INSERT ON nux_buildcare.notification_daily_items TO 'buildcare_runtime'@'%';
+-- 人工补发仅记录精确一次授权；历史记录不可更新或删除。
+GRANT SELECT,INSERT ON nux_buildcare.notification_manual_retries TO 'buildcare_runtime'@'%';

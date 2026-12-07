@@ -1,8 +1,8 @@
-# P1–P4受控迁移及账号切换
+# P1–P5受控迁移及账号切换
 
-2026-12-07：此流程已准备，**当前未执行原库迁移或P1–P4切换**。P0真实门槛未通过前不执行正式业务切换。本地独立MySQL探针不等于生产验收。本文随当前候选更新；恢复历史P1/P2包时使用对应包内V1–V3/十表五触发器或V1–V4/十一表八触发器说明，不能混用当前授权SQL。
+2026-12-08：此流程已准备，**当前未执行原库迁移或P1–P5切换**。P0真实门槛未通过前不执行正式业务切换。本地独立MySQL探针不等于生产验收。本文随当前候选更新；恢复历史包时使用对应包内的迁移/授权说明，不能混用当前授权SQL。
 
-原运行MySQL 8.4.9保持`log_bin=1`、`log_bin_trust_function_creators=0`；V3含五个审计/版本触发器，V4新增项目字段、项目范围邀请、项目审计和三个触发器，V5–V7增加文件、整改/隐蔽、事务事件/待办/通知Outbox，V8/V9增加售后、超管修订/删除历史与父项目软删，当前共三十三表/三十三触发器。普通旧应用账号直接迁移会失败。采用[ADR0003](adr/0003-separate-database-migration.md)的受控入口，不改全局trust，不授API DDL/TRIGGER或审计改删权。
+原运行MySQL 8.4.9保持`log_bin=1`、`log_bin_trust_function_creators=0`；V3含审计/版本触发器，V4增加项目，V5–V7增加文件、整改/隐蔽、事务事件/待办/Outbox，V8/V9增加售后及超管留档，V10–V12增加归档对象/回执、通知投递及人工重试不可变历史，当前共41表/45触发器。普通旧应用账号直接迁移会失败。采用[ADR0003](adr/0003-separate-database-migration.md)的受控入口，不改全局trust，不授API DDL/TRIGGER或审计改删权。
 
 ## 先核对与备份
 
@@ -12,10 +12,10 @@
 
 ## 准备候选和私密文件
 
-全部命令从仓库根目录执行。使用已验JAR构建独立候选镜像，不替换运行容器：
+以下命令从**已独立验包并新解压的P5交付目录**执行，该包规范target路径含同次CI已验JAR。开发工作区target仍是旧P4，不能直接在该工作区执行候选构建；也不能覆盖旧产物来假定来源一致。先比对包清单与JAR摘要，再构建独立候选镜像，不替换运行容器：
 
 ```powershell
-docker build -f infra/Dockerfile.api-local -t nux-buildcare-p4-api:candidate .
+docker build -f infra/Dockerfile.api-local -t nux-buildcare-p5-api:candidate .
 if ($LASTEXITCODE -ne 0) { throw '候选构建失败' }
 $migration = python -X utf8 -B tools/dev/prepare_database_access.py --kind migration | ConvertFrom-Json
 if ($LASTEXITCODE -ne 0 -or $migration.executed -ne $false) { throw '迁移文件准备失败' }
@@ -30,18 +30,20 @@ if ($LASTEXITCODE -ne 0 -or $runtime.executed -ne $false) { throw '运行账号�
 先确认网络确为本项目`nux-buildcare-p0_default`，MySQL名称与下面一致；不成立即停止，不能扩大root公网访问或借用其他网络/数据库。默认mysql主机只适用于本项目Compose网络；受控root无远程迁移权时改用已有受控迁移途径，不调整全局安全策略。
 
 ```powershell
-docker run --rm --network nux-buildcare-p0_default --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges:true --env-file $migration.envFile nux-buildcare-p4-api:candidate --migrate-only
+docker run --rm --network nux-buildcare-p0_default --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges:true --env-file $migration.envFile nux-buildcare-p5-api:candidate --migrate-only
 if ($LASTEXITCODE -ne 0) { throw '迁移失败，检查实际schema与Flyway历史，不继续切换' }
 ```
 
-该单参数入口不启动Spring/Boot/Tomcat/HTTP/OAuth上下文。核对V1–V9历史和三十三个已审阅触发器；不要将迁移配置传给常驻API。随后在本项目MySQL内通过既有受控root环境应用准备好的CREATE USER及逐表授权，不把密码写入命令行或输出：
+该单参数入口不启动Spring/Boot/Tomcat/HTTP/OAuth上下文。核对V1–V12完整历史、41表及45个已审阅触发器；不要将迁移配置传给常驻API。随后在本项目MySQL内通过既有受控root环境应用准备好的CREATE USER及逐表授权，不把密码写入命令行或输出：
 
 ```powershell
 Get-Content -Raw -LiteralPath $runtime.sqlFile | docker exec -i nux-buildcare-p0-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=socket -uroot'
 if ($LASTEXITCODE -ne 0) { throw '账号创建/授权失败，不重置原账号，不继续切换' }
 ```
 
-核对实际SHOW GRANTS与`infra/mysql/runtime-grants.sql`三十三表集合相同；项目和业务主表允许SELECT/INSERT/UPDATE，成员关系允许SELECT/INSERT/DELETE，历史、文件关联及审计仅SELECT/INSERT，文件容量单例仅SELECT/UPDATE。文件、上传、分片、任务、历史、事件和通知均不授DELETE。拒绝额外库、全局/库级ALL、继承角色、审计改删、DDL/TRIGGER及GRANT OPTION。原buildcare账号保留供受控备份，不传给production API。若此前专用账号已存在，工具将拒绝CREATE；应核对其当前授权和回滚点后通过受控会话仅增加当前审阅的逐表权限，不重置密码，不覆盖其他账号。
+核对实际SHOW GRANTS与当前`infra/mysql/runtime-grants.sql`精确集合相同；项目和业务主表允许SELECT/INSERT/UPDATE，成员关系允许SELECT/INSERT/DELETE，历史、文件关联及审计仅SELECT/INSERT，文件容量单例仅SELECT/UPDATE。API对归档回执只读；归档对象/任务允许所需SELECT/INSERT/UPDATE，归档事件、通知尝试/每日汇总/人工重试仅SELECT/INSERT。文件、上传、分片、任务、历史、事件和通知均不授DELETE。拒绝额外库、全局/库级ALL、继承角色、审计改删、DDL/TRIGGER及GRANT OPTION。原buildcare账号保留供受控备份，不传给production API。若此前专用账号已存在，工具将拒绝CREATE；应核对其当前授权和回滚点后通过受控会话仅增加当前审阅的逐表权限，不重置密码，不覆盖其他账号。
+
+NAS worker使用另外的独立账号和精确列级grants，不能将worker授权叠加到HTTP运行账号，详见[worker部署说明](../infra/archive/README.md)。首次切换保持归档、历史读取、通知及自动清理开关关闭；各项仅在真实外部条件验收后按单独步骤启用，清理执行器尚未实现、不得开启。
 
 在本机受限编辑器将runtime.env三项合入本项目`.env`，只改API_MYSQL_USERNAME、API_MYSQL_PASSWORD、SPRING_FLYWAY_ENABLED=false，保留原MYSQL_*及其他配置；不要打印文件。运行`python -X utf8 -B tools/dev/prepare_env.py`生成API白名单配置，核对真实HTTPS/Secure Cookie/固定出口，不以本地替身补齐生产开关。
 

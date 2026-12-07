@@ -51,5 +51,11 @@ public class TencentWeDriveGateway implements WeDriveGateway {
         }catch(IOException ex){throw new SafeWeDriveHttp.Failure("FILE_SOURCE_UNAVAILABLE");}
     }
     @Override public void verify(String remoteId,long bytes,String sha256){requireConfiguration();JsonObject request=new JsonObject();request.addProperty("fileid",remoteId);http.verify(http.post("file_download",token(),request),settings.downloadHosts(),bytes,sha256);}
+    @Override public <T>T download(String remoteId,long bytes,String sha256,DownloadReader<T> reader){
+        requireConfiguration();SafeWeDriveHttp.downloadExpectation(bytes,sha256,reader);
+        if(remoteId==null||remoteId.isBlank()||remoteId.length()>512||remoteId.chars().anyMatch(Character::isISOControl))throw new SafeWeDriveHttp.Failure("WEDRIVE_REMOTE_ID_INVALID");
+        JsonObject request=new JsonObject();request.addProperty("fileid",remoteId);
+        return http.download(http.post("file_download",token(),request),settings.downloadHosts(),bytes,sha256,reader);
+    }
     @Override public String toString(){return "TencentWeDriveGateway[redacted]";}
 }

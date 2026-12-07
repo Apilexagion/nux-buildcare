@@ -49,6 +49,14 @@ final class RuntimeDatabaseGuard {
             Map.entry("business_events", Set.of("SELECT", "INSERT")),
             Map.entry("work_todos", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("notification_outbox", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("file_archive_objects", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("file_archive_jobs", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("file_archive_receipts", Set.of("SELECT")),
+            Map.entry("file_archive_events", Set.of("SELECT", "INSERT")),
+            Map.entry("notification_attempt_events", Set.of("SELECT", "INSERT")),
+            Map.entry("notification_daily_buckets", Set.of("SELECT", "INSERT")),
+            Map.entry("notification_daily_items", Set.of("SELECT", "INSERT")),
+            Map.entry("notification_manual_retries", Set.of("SELECT", "INSERT")),
             Map.entry("flyway_schema_history", Set.of("SELECT")));
 
     RuntimeDatabaseGuard(P0Settings settings, Environment environment, JdbcTemplate jdbc) {

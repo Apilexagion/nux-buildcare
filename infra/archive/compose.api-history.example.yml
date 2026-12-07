@@ -1,0 +1,25 @@
+# 仅供与infra/compose.p0.yml显式合并的API只读挂载示例；本文件不启动服务。
+# 真实NAS验收及受控API重建方案获批前保持所有开关false，不覆盖其他服务/卷/网络。
+services:
+  api:
+    environment:
+      NAS_HISTORY_ENABLED: ${NAS_HISTORY_ENABLED:-false}
+      NAS_ARCHIVE_ENABLED: "false"
+      ARCHIVE_ENQUEUE_ENABLED: ${ARCHIVE_ENQUEUE_ENABLED:-false}
+      NAS_CLEANUP_ENABLED: "false"
+      NOTIFICATIONS_ENABLED: ${NOTIFICATIONS_ENABLED:-false}
+      NOTIFICATIONS_DAILY_ENABLED: ${NOTIFICATIONS_DAILY_ENABLED:-false}
+      NAS_ARCHIVE_ROOT: /mnt/buildcare-nas/archive
+      NAS_ARCHIVE_MOUNT: /mnt/buildcare-nas
+      # history关闭时允许为空，避免仅做API配置校验就要求真实NAS值；开启后由ArchiveWorkerSettings严格拒绝空值。
+      NAS_ARCHIVE_SOURCE: ${NAS_ARCHIVE_SOURCE:-}
+      NAS_ARCHIVE_FS: ${NAS_ARCHIVE_FS:-}
+      NAS_ARCHIVE_IDENTITY: ${NAS_ARCHIVE_IDENTITY:-}
+    volumes:
+      - type: bind
+        source: ${BUILDCARE_NAS_BIND_SOURCE:?请指定Docker引擎可见的已挂载专用NAS挂载点}
+        target: /mnt/buildcare-nas
+        read_only: true
+        bind:
+          create_host_path: false
+          propagation: rprivate

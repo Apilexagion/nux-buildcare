@@ -1,7 +1,7 @@
-"""仅对本次随机创建、无公网端口的 P4 临时 MySQL 验证迁移和生产运行权限。
+"""仅对本次随机创建、无公网端口的 P5 临时 MySQL 验证迁移和生产运行权限。
 
 不读取部署 .env、不创建/停止既有业务资源；运行结束只删除本次名称和标签匹配的夹具。
-最终 JAR 必须已稳定；包含 V1–V9，结果不替代业务、真实接入或生产验收。
+最终 JAR 必须已稳定；包含 V1–V12，结果不替代业务、真实接入或生产验收。
 """
 from __future__ import annotations
 
@@ -15,10 +15,10 @@ import time
 import uuid
 
 from backup_safety import checked_path, read_checked, write_exclusive
-from verify_backup import P4_TABLES, P4_TRIGGER_NAMES
+from verify_backup import P5_TABLES, P5_TRIGGER_NAMES
 
 ROOT = Path(__file__).absolute().parents[2]
-FIXTURE = ROOT / ".runtime/p4-runtime-probes"
+FIXTURE = ROOT / ".runtime/p5-runtime-probes"
 OUTPUT = None
 MYSQL = None
 NETWORK = None
@@ -79,7 +79,7 @@ def main():
     extra_project_delete = False
     extra_file_delete = False
     network_created = False
-    extra_p4_grants = []
+    extra_reviewed_grants = []
     report_path = OUTPUT / "report.json"
     secrets = (root_password, "public-runtime-fixture-only", "public-all-fixture-only")
 
@@ -137,7 +137,9 @@ def main():
     production = {**common, "MYSQL_USERNAME": "buildcare_runtime", "MYSQL_PASSWORD": secrets[1],
                   "P0_ENVIRONMENT": "production", "P0_PUBLIC_BASE_URL": "https://gczg.mmjai.cn",
                   "SESSION_COOKIE_SECURE": "true", "P0_EGRESS_PROXY_HOST": "unconnected-egress-fixture",
-                  "P0_EGRESS_PROXY_PORT": "3128", "SPRING_FLYWAY_ENABLED": "false", "SERVER_PORT": "18180"}
+                  "P0_EGRESS_PROXY_PORT": "3128", "SPRING_FLYWAY_ENABLED": "false", "SERVER_PORT": "18180",
+                  "NAS_ARCHIVE_ENABLED": "false", "NAS_HISTORY_ENABLED": "false", "ARCHIVE_ENQUEUE_ENABLED": "false",
+                  "NAS_CLEANUP_ENABLED": "false", "NOTIFICATIONS_ENABLED": "false"}
     try:
         docker("network", "create", "--internal", "--label", LABEL + "=" + identifier, NETWORK)
         network_created = True
@@ -165,16 +167,16 @@ def main():
         report["checks"]["new_fixture_database_only"] = {"passed": True}
         first_log = finish("migration_first", container("migration-first", root_env, migrate=True), expected_success=True, migration=True)
         before = sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;")
-        if len(before.splitlines()) != 9 or not all(row.endswith("\t1") for row in before.splitlines()):
-            raise RuntimeError("前向迁移历史不符合 V1–V9 预期")
+        if [row.split("\t")[1] for row in before.splitlines()] != [str(v) for v in range(1, 13)] or not all(row.endswith("\t1") for row in before.splitlines()):
+            raise RuntimeError("前向迁移历史不符合 V1–V12 预期")
         finish("migration_idempotent", container("migration-repeat", root_env, migrate=True), expected_success=True, migration=True)
         if before != sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;"):
             raise RuntimeError("二次迁移改变了既有迁移历史")
         report["migrationHistory"] = before.splitlines()
         actual_tables = set(sql("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='nux_buildcare' AND TABLE_TYPE='BASE TABLE';").splitlines())
         actual_triggers = set(sql("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='nux_buildcare';").splitlines())
-        if actual_tables != P4_TABLES or actual_triggers != P4_TRIGGER_NAMES:
-            raise RuntimeError("迁移实际对象不符合P4三十三表/三十三trigger预期")
+        if actual_tables != P5_TABLES or actual_triggers != P5_TRIGGER_NAMES:
+            raise RuntimeError("迁移实际对象不符合P5四十一表/四十五trigger预期")
         report["checks"]["migration_objects"] = {"passed": True, "tables": len(actual_tables), "triggers": len(actual_triggers)}
         sql("CREATE USER 'buildcare_runtime'@'%' IDENTIFIED BY 'public-runtime-fixture-only';")
         runtime_created = True
@@ -224,13 +226,17 @@ def main():
         finish("production_reject_file_delete", container("file-extra-delete", production), expected_success=False)
         sql("REVOKE DELETE ON nux_buildcare.files FROM 'buildcare_runtime'@'%';")
         extra_file_delete = False
-        for table, privilege in (("aftersale_submissions", "UPDATE"), ("super_deleted_records", "DELETE")):
+        for table, privilege in (("aftersale_submissions", "UPDATE"), ("super_deleted_records", "DELETE"),
+                                 ("file_archive_receipts", "INSERT"), ("file_archive_receipts", "UPDATE"),
+                                 ("notification_attempt_events", "DELETE"),
+                                 ("notification_manual_retries", "UPDATE"),
+                                 ("notification_manual_retries", "DELETE")):
             sql(f"GRANT {privilege} ON nux_buildcare.{table} TO 'buildcare_runtime'@'%';")
-            extra_p4_grants.append((table, privilege))
+            extra_reviewed_grants.append((table, privilege))
             name = "production_reject_" + table + "_" + privilege.lower()
             finish(name, container(name, production), expected_success=False)
             sql(f"REVOKE {privilege} ON nux_buildcare.{table} FROM 'buildcare_runtime'@'%';")
-            extra_p4_grants.remove((table, privilege))
+            extra_reviewed_grants.remove((table, privilege))
         if report["jarSha256"] != hashlib.sha256(read_checked(JAR, maximum=200 * 1024 * 1024)).hexdigest():
             raise RuntimeError("验证期间 JAR 发生变化，结果不可归属")
         report["passed"] = True
@@ -239,7 +245,7 @@ def main():
         report["failure"] = str(failure)
         raise
     finally:
-        for table, privilege in extra_p4_grants:
+        for table, privilege in extra_reviewed_grants:
             sql(f"REVOKE {privilege} ON nux_buildcare.{table} FROM 'buildcare_runtime'@'%';")
         if extra_file_delete and runtime_created:
             sql("REVOKE DELETE ON nux_buildcare.files FROM 'buildcare_runtime'@'%';")

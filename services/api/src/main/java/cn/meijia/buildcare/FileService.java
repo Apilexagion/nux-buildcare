@@ -28,9 +28,9 @@ public class FileService implements BusinessFiles {
     public record UploadView(String id,String fileId,String projectId,String purpose,String fileName,String mediaType,long bytes,String sha256,String state,int partBytes,int partCount,List<Integer> uploadedParts,Instant expiresAt,FileView file,String lastError) {}
     record Row(String id,String project,String uploader,String purpose,String name,String media,long bytes,String sha,String state,String remote,boolean thumbnail,boolean preview,Instant expires,int parts,String error) {}
     record Actor(String id,String role) {}
-    record Content(Path path,String media,String name,long bytes) {}
-    private final JdbcTemplate jdbc;private final TransactionTemplate tx;private final FileStore store;private final FileImages images;private final FileSettings settings;private final WeDriveGateway gateway;private final Clock clock;
-    public FileService(JdbcTemplate jdbc,TransactionTemplate tx,FileStore store,FileImages images,FileSettings settings,WeDriveGateway gateway,Clock clock){this.jdbc=jdbc;this.tx=tx;this.store=store;this.images=images;this.settings=settings;this.gateway=gateway;this.clock=clock;}
+    record Content(InputStream body,String media,String name,long bytes)implements AutoCloseable {public void close()throws IOException{body.close();}}
+    private final JdbcTemplate jdbc;private final TransactionTemplate tx;private final FileStore store;private final FileImages images;private final FileSettings settings;private final WeDriveGateway gateway;private final Clock clock;private final FileContentResolver contentResolver;private final FileArchiveEnqueuer archiveEnqueuer;
+    public FileService(JdbcTemplate jdbc,TransactionTemplate tx,FileStore store,FileImages images,FileSettings settings,WeDriveGateway gateway,Clock clock,FileContentResolver contentResolver,FileArchiveEnqueuer archiveEnqueuer){this.jdbc=jdbc;this.tx=tx;this.store=store;this.images=images;this.settings=settings;this.gateway=gateway;this.clock=clock;this.contentResolver=contentResolver;this.archiveEnqueuer=archiveEnqueuer;}
 
     public UploadView create(AuthService.AuthContext context,String projectId,CreateUpload input){
         if(input==null||!PURPOSES.contains(input.purpose()==null?"":input.purpose())||input.bytes()==null||input.bytes()<1||input.bytes()>MAX_BYTES)throw invalid("请选择有效图片及用途，单图不能超过50MiB");
@@ -104,7 +104,7 @@ public class FileService implements BusinessFiles {
     public Content content(AuthService.AuthContext context,String id,String variant){Row r=row(id,false);readable(context,r);
         if(Set.of("RECEIVING","CANCELLED","EXPIRED").contains(r.state()))throw new ApiException(404,"FILE_CONTENT_UNAVAILABLE","文件内容尚不可用");
         String key,media,name;switch(variant){case "original"->{key="original";media=r.media();name=r.name();}case "thumbnail"->{if(!r.thumbnail())throw new ApiException(404,"DERIVATIVE_NOT_READY","缩略图尚未生成");key="thumbnail.jpg";media="image/jpeg";name="thumbnail.jpg";}case "preview"->{if(!r.preview())throw new ApiException(404,"DERIVATIVE_NOT_READY","预览图尚未生成");key="preview.jpg";media="image/jpeg";name="preview.jpg";}default->throw invalid("图片版本无效");}
-        try{Path path=store.path(id,key);if(!Files.isRegularFile(path))throw storage();return new Content(path,media,name,Files.size(path));}catch(IOException ex){throw storage();}
+        FileContentResolver.OpenContent opened=contentResolver.open(r.id(),r.project(),variant);return new Content(opened.body(),media,name,opened.bytes());
     }
     private void readable(AuthService.AuthContext context,Row r){Actor a=actor(context);List<Map<String,Object>> links=jdbc.queryForList("SELECT resource_type,resource_id,project_id,purpose FROM file_links WHERE file_id=?",r.id());
         if("AFTERSALES_REVIEWER".equals(a.role())){
@@ -149,8 +149,8 @@ public class FileService implements BusinessFiles {
     public void processPending(){
         if(!settings.workerEnabled())return;
         try{
-            for(String id:jdbc.queryForList("SELECT id FROM files WHERE storage_state IN ('TEMP_READY','UPLOADING','VERIFYING','WEDRIVE_READY','RECOVERY_REQUIRED') AND thumbnail_ready=FALSE AND derivative_error IS NULL ORDER BY created_at LIMIT 1",String.class)){
-                Row r=row(id,false);try{images.derivatives(id,r.media());jdbc.update("UPDATE files SET thumbnail_ready=TRUE,preview_ready=TRUE WHERE id=?",id);}catch(IOException|RuntimeException ex){jdbc.update("UPDATE files SET derivative_error='DERIVATIVE_FAILED' WHERE id=?",id);}
+            for(String id:jdbc.queryForList("SELECT id FROM files WHERE storage_state IN ('TEMP_READY','UPLOADING','VERIFYING','WEDRIVE_READY','ARCHIVING','NAS_VERIFIED','CLEAN_ELIGIBLE','RECOVERY_REQUIRED') AND (thumbnail_ready=FALSE OR preview_ready=FALSE) AND derivative_error IS NULL ORDER BY created_at,id LIMIT 1",String.class)){
+                Row r=row(id,false);try{images.derivatives(id,r.media());jdbc.update("UPDATE files SET thumbnail_ready=TRUE,preview_ready=TRUE WHERE id=?",id);archiveEnqueuer.enqueue(id);}catch(IOException|RuntimeException ex){jdbc.update("UPDATE files SET derivative_error='DERIVATIVE_FAILED' WHERE id=?",id);}
             }
             recoverInterrupted();
             if(!gateway.configured())return;
@@ -171,6 +171,7 @@ public class FileService implements BusinessFiles {
                 jdbc.update("UPDATE files SET wedrive_file_id=?,storage_state='VERIFYING' WHERE id=?",remote,id);remoteKnown=true;}
             gateway.verify(remote,claimed.bytes(),claimed.sha());
             locked(()->{Row r=row(id,true);if(!READY.contains(r.state())){jdbc.queryForMap("SELECT reserved_bytes FROM file_capacity WHERE id=1 FOR UPDATE");jdbc.update("UPDATE file_capacity SET reserved_bytes=reserved_bytes-?,stored_bytes=stored_bytes+? WHERE id=1",r.bytes(),r.bytes());jdbc.update("UPDATE files SET storage_state='WEDRIVE_READY' WHERE id=?",id);jdbc.update("UPDATE file_transfer_jobs SET job_state='DONE',lease_until=NULL,last_error=NULL WHERE file_id=?",id);jdbc.update("UPDATE file_uploads SET last_error=NULL WHERE id=?",id);event(id,null,"WEDRIVE_READBACK_VERIFIED");}return null;});
+            archiveEnqueuer.enqueue(id);
         }catch(IOException|RuntimeException ex){final boolean known=remoteKnown;String code=ex instanceof SafeWeDriveHttp.Failure failure?failure.code:ex instanceof ApiException api?api.code():"WEDRIVE_TRANSFER_FAILED";
             locked(()->{jdbc.update("UPDATE file_transfer_jobs SET job_state=?,lease_until=NULL,next_attempt_at=?,last_error=? WHERE file_id=?",known?"RETRY_WAIT":"RECOVERY_REQUIRED",known?Timestamp.from(clock.instant().plusSeconds(60)):null,code,id);jdbc.update("UPDATE files SET storage_state=? WHERE id=?",known?"VERIFYING":"RECOVERY_REQUIRED",id);jdbc.update("UPDATE file_uploads SET last_error=? WHERE id=?",code,id);event(id,null,known?"WEDRIVE_READBACK_RETRY":"WEDRIVE_OUTCOME_UNKNOWN");return null;});
         }

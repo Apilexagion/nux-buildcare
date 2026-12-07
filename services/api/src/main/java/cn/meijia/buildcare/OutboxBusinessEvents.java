@@ -91,8 +91,21 @@ public final class OutboxBusinessEvents implements BusinessEvents {
         // 仅本企业真实企微身份；外部微信主动消息不冒充已支持。分发尚未启用，PENDING不是SENT。
         String tenant = settings.wecom() == null ? null : settings.wecom().corpId();
         if (!P0Settings.present(tenant)) return;
-        int eligible = jdbc.queryForObject("SELECT COUNT(*) FROM p0_users u WHERE u.id=? AND u.status='ACTIVE' AND u.deleted_at IS NULL AND EXISTS (SELECT 1 FROM p0_user_identities i WHERE i.user_id=u.id AND i.provider='wecom' AND i.tenant_key=?)", Integer.class, user, tenant);
-        if (eligible > 0) jdbc.update("INSERT IGNORE INTO notification_outbox(id,event_id,recipient_user_id) VALUES (?,?,?)", UUID.randomUUID().toString(), eventId, user);
+        // 与真实业务同事务捕获权限/身份以及业务版本；V11前的旧队列没有此证据，升级后不自动补发。
+        jdbc.update("""
+            INSERT IGNORE INTO notification_outbox(id,event_id,recipient_user_id,recipient_permission_version,recipient_identity_id,recipient_identity_hash,resource_version,resource_submission_id)
+            SELECT ?,e.id,u.id,u.permission_version,i.id,SHA2(CONCAT(i.tenant_key,CHAR(31),i.external_id),256),
+              CASE e.resource_type
+                WHEN 'PROJECT' THEN (SELECT version FROM projects WHERE id=e.resource_id)
+                WHEN 'RECTIFICATION' THEN (SELECT version FROM rectifications WHERE id=e.resource_id)
+                WHEN 'AFTERSALE' THEN (SELECT version FROM aftersales WHERE id=e.resource_id)
+                WHEN 'HIDDEN' THEN (SELECT version FROM hidden_records WHERE id=e.resource_id) END,
+              CASE e.resource_type
+                WHEN 'RECTIFICATION' THEN (SELECT latest_submission_id FROM rectifications WHERE id=e.resource_id)
+                WHEN 'AFTERSALE' THEN (SELECT latest_submission_id FROM aftersales WHERE id=e.resource_id) END
+            FROM p0_users u JOIN p0_user_identities i ON i.user_id=u.id AND i.provider='wecom' AND i.tenant_key=?
+            JOIN business_events e ON e.id=? WHERE u.id=? AND u.status='ACTIVE' AND u.deleted_at IS NULL
+            """,UUID.randomUUID().toString(),tenant,eventId,user);
     }
     private void liveProject(String projectId) {
         identifier(projectId);

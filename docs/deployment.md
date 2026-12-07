@@ -1,6 +1,6 @@
 # 本地构建、受控升级与恢复
 
-当前运行仍为已验P0，P1–P4尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前V1–V9/三十三表三十三trigger升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。
+当前运行仍为已验P0，P1–P5尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前候选V1–V12/41表45触发器升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。P5开发工作区target仍为旧P4；镜像构建只能取独立验包后新解压目录中的规范JAR，或另经核验的最终隔离CI JAR。
 
 要求：Docker Desktop处于Linux容器模式；Java17可选（使用Maven17容器构建）；Node24.14.1/npm11.11；Python3用于本机配置与备份。所有命令从仓库根目录执行。
 
@@ -31,7 +31,7 @@ Pop-Location
 
 备份：运行`python tools/dev/backup.py`，只备份本项目DB及本机配置到ignored backups。当前尚无正式照片和NAS原件；后续必须备份文件、审计及独立NAS原件并恢复演练，不能把本地SQL备份称作文件安全验收。
 
-P3候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume，挂载`/var/lib/buildcare/files`，镜像中目录属非root `buildcare`用户；只读根文件系统保留。该卷不是NAS，也不含在现有SQL备份中。升级时先按当前迁移说明完成V1–V9和最小账号核验，核对空新卷/已有文件卷来源及可恢复备份，不把NTFS目录、本地tmpfs或其他项目卷当作正式原件卷。当前仅修改候选配置，未重建运行API或创建正式文件卷，不能据此宣称文件持久化已部署。
+P3起候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume，挂载`/var/lib/buildcare/files`，镜像中目录属非root `buildcare`用户；只读根文件系统保留。该卷不是NAS，也不含在现有SQL备份中。升级时先按当前迁移说明完成V1–V12和最小账号核验，核对空新卷/已有文件卷来源及可恢复备份，不把NTFS目录、本地tmpfs或其他项目卷当作正式原件卷。当前仅修改候选配置，未重建运行API或创建正式文件卷，不能据此宣称文件持久化已部署。
 
 文件上传使用2MiB分片，单图最多25片（50MiB）；Nginx只对准确的`/api/v1/file-uploads/<UUID>/parts/1..25`扩大到2MiB，其余API仍为16KB。提交后先处于本地暂存/微盘传输状态，只有远端回读大小和SHA256一致才可正式关联业务。WEDRIVE_ENABLED默认false；启用前须真实微盘权限、固定出口及下载host精确白名单验证，未配置返回明确503。状态不确定保留原件并阻止盲目重复远端创建，不能以重启或取消代替人工核实。详见[ADR0005](adr/0005-p3-file-persistence-and-transactional-events.md)。
 
@@ -60,11 +60,16 @@ smoke固定访问本机15173，不使用系统代理、不跟随OAuth跳转、�
 完成阶段测试和提交后，先关联可信测试记录，再生成及独立验证部署包：
 
 ```powershell
-python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p4-build/web-dist-r1 --record-evidence docs/testing/2026-12-07-p4-local.md
-python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p4-build/web-dist-r1
+python -X utf8 -B tools/dev/ci_api.py --local --export-jar .runtime/<本次唯一CI目录>/api-ci.jar
+python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/<本次隔离Web构建目录> --api-jar .runtime/<本次唯一CI目录>/api-ci.jar --api-build-manifest .runtime/<本次API CI目录>/ci-source-manifest.json --api-build-receipt .runtime/<本次API CI目录>/final-jar-evidence.json --record-evidence docs/testing/<本次阶段测试记录>.md
+python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/<本次隔离Web构建目录> --api-jar .runtime/<本次唯一CI目录>/api-ci.jar
 python -X utf8 -B tools/dev/package_release.py --verify "F:\CODE\工程整改与售后\nux-buildcare\.runtime\releases\buildcare-p0-local-<提交前8位>.zip"
 ```
 
-输出位于 ignored `.runtime/releases`，包括完整Git源码、锁文件、JAR、H5 dist、部署说明、逐文件SHA256及源码提交号。不含本机环境、私钥、备份、数据库、node_modules或原始凭证证据；任一输入或祖先目录为链接/Windows重解析点即拒绝。同提交禁止覆盖，输入或测试证据漂移须重新核验。`RECOVERED_EXISTING_ARTIFACTS` 是事后关联既有测试的哈希快照，不是构建时源码证明。
+第一条命令仅在本地隔离 Maven 与集成测试成功后导出；会在 JAR 同目录排他生成 `ci-source-manifest.json` 和 `final-jar-evidence.json`，分别记录本次隔离workspace中实际编译的 `pom/src` 文件哈希与 Surefire/Failsafe 全绿计数，并将收据绑定到导出JAR的 SHA256。为本轮选用全新的 `.runtime` 子目录，避免与历史CI产物或旧收据混用。
 
-隔离H5由--web-dist输入，包内仍为规范apps/web/dist；证据绑定实际输入，不能混用默认/隔离输入。验证模式只读ZIP，不依赖本机产物。包名保留历史buildcare-p0-local前缀，实际阶段以清单与提交为准。解包后按[受控迁移说明](p1-database-upgrade.md)初始化配置、迁移及构建API镜像；可信JAR/dist可跳过重新编译，仍须配置和HTTP验证。它是本地验证交付包，不是正式上线批准。旧18f8607a及安全阶段fe527fa7包均保留。
+输出位于 ignored `.runtime/releases`，包括完整Git源码、锁文件、JAR、H5 dist、部署说明、逐文件SHA256及源码提交号。不含本机环境、私钥、备份、数据库、node_modules或原始凭证证据；任一输入或祖先目录为链接/Windows重解析点即拒绝。同提交禁止覆盖，输入或测试证据漂移须重新核验。
+
+`ci_api.py --local --export-jar` 仅在隔离 Maven 成功后，从本次临时工作区把 JAR 排他导出到仓库 `.runtime/`；拒绝项目外路径、链接祖先及覆盖已有文件。新包须提供本阶段隔离 API CI 的 `pom/src` 输入清单和全绿最终 JAR 收据（P4 的 `.runtime/p4-tests/` 证据只对应 P4，不能复用于 P5）。工具会将清单中每个 API 源文件哈希与干净提交逐一比对，并验证收据测试无失败/错误/跳过、CI JAR SHA256 与待打包 JAR 完全相同；ZIP 内仍使用规范路径 `services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar`，而文件字节取自 `.runtime` 明确指定的隔离JAR。禁止以旧 target JAR 配当前源码生成包。清单/收据须保存在仓库 `.runtime/` 内，文件内容不进入部署包。只执行 `--record-evidence` 而不提供这两项时，工具仍可记录 `RECOVERED_EXISTING_ARTIFACTS` 历史快照，但该模式无法证明构建输入，**不能生成新部署包**。历史已交付包仍可独立验证。
+
+隔离H5由--web-dist输入，包内仍为规范apps/web/dist；证据绑定实际输入，不能混用默认/隔离输入。验证模式只读ZIP，不依赖本机产物。包名保留历史buildcare-p0-local前缀，清单phase保留P0_LOCAL_ONLY表示真实验收边界；已实现范围以包内任务/测试记录与sourceCommit为准，当前是P5本地候选。解包后按[受控迁移说明](p1-database-upgrade.md)初始化配置、迁移及构建API镜像；可信JAR/dist可跳过重新编译，仍须配置和HTTP验证。它是本地验证交付包，不是正式上线批准。旧18f8607a及安全阶段fe527fa7包均保留。

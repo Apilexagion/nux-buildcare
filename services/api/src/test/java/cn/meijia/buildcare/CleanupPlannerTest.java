@@ -1,0 +1,21 @@
+package cn.meijia.buildcare;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.time.*;
+import java.util.*;
+import org.junit.jupiter.api.Test;
+
+class CleanupPlannerTest {
+    final Instant now=Instant.parse("2026-12-07T14:00:00Z");
+    CleanupPlanner.Gates gates(){return new CleanupPlanner.Gates(true,true,true,true,true,now,9_500_000_000L,0);}
+    List<CleanupPlanner.Candidate> candidates(int count){List<CleanupPlanner.Candidate> out=new ArrayList<>();for(int i=0;i<count;i++)out.add(new CleanupPlanner.Candidate(String.format("00000000-0000-0000-0000-%012d",i+1),1,50_000_000L,now.minusSeconds(1000+i),"NAS_VERIFIED",now,true,false,false));return out;}
+    @Test void selectsWholeOldestFilesAtLeastDecimalOneGbAndAlwaysDisablesExecution(){var result=CleanupPlanner.simulate(gates(),candidates(21),10,now);assertEquals(1_000_000_000L,result.selectedBytes());assertEquals(20,result.fileIds().size());assertEquals(candidates(21).get(20).id(),result.fileIds().get(0));assertEquals("SIMULATION_READY",result.status());assertFalse(result.executionEnabled());assertTrue(result.warning());}
+    @Test void exactQuotaThresholdRequiresReleaseAndCanExpandBeyondOneGb(){var g=new CleanupPlanner.Gates(true,true,true,true,true,now,10_980_000_000L,40_000_000L);var result=CleanupPlanner.simulate(g,candidates(25),50_000_000L,now);assertEquals(1_070_000_001L,result.requiredBytes());assertEquals(1_100_000_000L,result.selectedBytes());}
+    @Test void unknownPlatformCannotBeReplacedByLocalLedgerOrFutureObservation(){for(var g:List.of(new CleanupPlanner.Gates(false,false,false,false,false,null,null,0),new CleanupPlanner.Gates(true,true,true,true,true,now.plusSeconds(1),0L,0),new CleanupPlanner.Gates(true,true,true,true,true,now.minusSeconds(301),0L,0))){var result=CleanupPlanner.simulate(g,candidates(21),0,now);assertEquals("BLOCKED",result.status());assertTrue(result.blockers().contains("PLATFORM_USAGE_UNVERIFIED"));assertFalse(result.executionEnabled());}}
+    @Test void eachGlobalGateIndividuallyBlocks(){for(int i=0;i<5;i++){boolean[] flags={true,true,true,true,true};flags[i]=false;var result=CleanupPlanner.simulate(new CleanupPlanner.Gates(flags[0],flags[1],flags[2],flags[3],flags[4],now,0L,0),candidates(21),0,now);assertEquals(1,result.blockers().size());}}
+    @Test void staleNasMissingBackupLeaseHoldWrongStateOrVersionNeverSelected(){var list=candidates(6);List<CleanupPlanner.Candidate> bad=new ArrayList<>();for(int i=0;i<6;i++){var c=list.get(i);bad.add(new CleanupPlanner.Candidate(c.id(),i==0?2:1,c.bytes(),c.uploadedAt(),i==1?"ARCHIVING":c.state(),i==2?now.minusSeconds(301):now,i!=3,i==4,i==5));}var result=CleanupPlanner.simulate(gates(),bad,0,now);assertEquals(6,result.rejectedCandidates());assertTrue(result.fileIds().isEmpty());assertTrue(result.blockers().contains("INSUFFICIENT_COMPLETE_FILES"));}
+    @Test void duplicateIdsAndOversizeInputAreRejected(){var list=candidates(1);assertThrows(IllegalArgumentException.class,()->CleanupPlanner.simulate(gates(),List.of(list.get(0),list.get(0)),0,now));assertThrows(IllegalArgumentException.class,()->CleanupPlanner.simulate(gates(),list,52_428_801L,now));}
+    @Test void exactTiesUseUuidAndInputsRemainUnchanged(){var list=candidates(21);List<CleanupPlanner.Candidate> tied=list.stream().map(c->new CleanupPlanner.Candidate(c.id(),1,c.bytes(),now.minusSeconds(100),c.state(),now,true,false,false)).toList();List<CleanupPlanner.Candidate> reversed=new ArrayList<>(tied);Collections.reverse(reversed);var result=CleanupPlanner.simulate(gates(),reversed,0,now);assertEquals(tied.get(0).id(),result.fileIds().get(0));assertEquals(tied.get(20).id(),reversed.get(0).id());}
+    @Test void integerOverflowFailsClosedAsInsufficientFullBatch(){var result=CleanupPlanner.simulate(new CleanupPlanner.Gates(true,true,true,true,true,now,Long.MAX_VALUE,Long.MAX_VALUE),candidates(21),1,now);assertEquals("BLOCKED",result.status());assertTrue(result.blockers().contains("INSUFFICIENT_COMPLETE_FILES"));}
+    @Test void absentCandidateStateIsConservativelyRejected(){var c=candidates(1).get(0);var bad=new CleanupPlanner.Candidate(c.id(),1,c.bytes(),c.uploadedAt(),null,now,true,false,false);var result=CleanupPlanner.simulate(gates(),List.of(bad),0,now);assertEquals(1,result.rejectedCandidates());assertEquals("BLOCKED",result.status());assertTrue(result.fileIds().isEmpty());}
+}
