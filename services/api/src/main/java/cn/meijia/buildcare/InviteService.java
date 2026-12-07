@@ -37,6 +37,8 @@ public class InviteService {
         return outcome.userId();
     }
     private Outcome consumeLocked(AuthService.AuthContext context, String token, String code, String requestId) {
+        // 与人员变更、签发/撤销和初始超管使用同一锁顺序，避免停用与绑定交错。
+        jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE", Integer.class);
         List<Invite> rows = jdbc.query("SELECT * FROM p0_identity_invites WHERE token_hash=? FOR UPDATE", (rs, row) ->
                 new Invite(rs.getString("id"), rs.getString("target_user_id"), rs.getString("provider"), rs.getString("tenant_key"),
                         rs.getString("verification_hash"), rs.getInt("verification_attempts"), rs.getTimestamp("expires_at").toInstant(),
@@ -56,10 +58,14 @@ public class InviteService {
             // 返回失败值而非在事务内抛出，以持久保存错误次数。
             return failure(400, "INVITE_VERIFICATION_FAILED", "核验码错误，请核实后重试");
         }
-        List<IdentityStore.User> users = jdbc.query("SELECT id,display_name,role,status FROM p0_users WHERE id=? FOR UPDATE",
+        List<IdentityStore.User> users = jdbc.query("SELECT id,display_name,role,status FROM p0_users WHERE id=? AND deleted_at IS NULL FOR UPDATE",
                 (rs, row) -> new IdentityStore.User(rs.getString("id"), rs.getString("display_name"), rs.getString("role"), rs.getString("status")), invite.targetUserId());
         if (users.isEmpty() || !"ACTIVE".equals(users.get(0).status())) return failure(403, "INVITE_TARGET_UNAVAILABLE", "受邀账号不可用，请联系管理员");
         if ("SUPER_ADMIN".equals(users.get(0).role())) return failure(403, "INVITE_ROLE_FORBIDDEN", "超级管理员不得通过邀请绑定");
+        String preferredProvider = jdbc.queryForObject("SELECT preferred_provider FROM p0_users WHERE id=?", String.class, invite.targetUserId());
+        int bindingCount = jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities WHERE user_id=?", Integer.class, invite.targetUserId());
+        if (bindingCount == 0 && preferredProvider != null && !preferredProvider.equals(identity.provider().id()))
+            return failure(403, "INVITE_IDENTITY_MISMATCH", "首次绑定必须匹配人员档案选择的身份来源");
         IdentityStore.User current = identities.find(identity.provider(), identity.tenant(), identity.externalId());
         if (current != null && !current.id().equals(invite.targetUserId())) return failure(409, "IDENTITY_CONFLICT", "当前身份已绑定其他人员，请联系管理员");
         List<String> targetIdentities = jdbc.queryForList("SELECT external_id FROM p0_user_identities WHERE user_id=? AND provider=? AND tenant_key=? FOR UPDATE",
@@ -68,6 +74,8 @@ public class InviteService {
             return failure(409, "IDENTITY_CONFLICT", "受邀人员已绑定其他身份，请联系管理员");
         if (current == null) jdbc.update("INSERT INTO p0_user_identities(id,user_id,provider,tenant_key,external_id) VALUES (?,?,?,?,?)",
                 UUID.randomUUID().toString(), invite.targetUserId(), identity.provider().id(), identity.tenant(), identity.externalId());
+        if (bindingCount == 0 && preferredProvider == null)
+            jdbc.update("UPDATE p0_users SET preferred_provider=? WHERE id=?", identity.provider().id(), invite.targetUserId());
         int changed = jdbc.update("UPDATE p0_identity_invites SET consumed_at=? WHERE id=? AND consumed_at IS NULL", Timestamp.from(clock.instant()), invite.id());
         if (changed != 1) throw new IllegalStateException("邀请消费状态冲突");
         identities.audit("INVITE_CONSUMED", invite.targetUserId(), requestId);

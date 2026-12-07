@@ -97,6 +97,16 @@ class ReleaseTests(unittest.TestCase):
             with self.assertRaises(release.ReleaseError):
                 release.capture(self.root)
 
+    def test_tracked_invite_delivery_material_is_rejected_before_read(self):
+        self.write("fixture.delivery.json", '{"token":"fixture-only"}')
+        self.git("add", "fixture.delivery.json")
+        self.commit()
+        with patch.object(release, "read_checked", side_effect=AssertionError("禁止读取交付材料")):
+            with self.assertRaises(release.ReleaseError):
+                release.capture(self.root)
+        with self.assertRaises(release.ReleaseError):
+            release.allowed_name("fixture.invite.sql")
+
     def test_secret_and_windows_ambiguous_names_are_rejected(self):
         names = [".env", ".ENV.production", "nested/.env.local", ".env/secret", "x/key.PEM", "id_ed25519", ".ssh/config", "runtime/a", "evidence/raw/a", "x/file.log", "CON", "x/nul.txt", "name.", "x/a ", "x/../a", "/outside", "x\\a", "x:a"]
         for name in names:
@@ -140,6 +150,46 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(release.ReleaseError):
             release.package_release(self.root)
         self.assertFalse(list((self.root / ".runtime/releases").glob("*.zip")))
+
+    def test_alternate_web_build_is_canonical_in_zip_and_leaves_running_dist_untouched(self):
+        alternate = self.root / ".runtime/p1-build/web-dist"
+        self.write(".runtime/p1-build/web-dist/index.html", "P1 isolated index")
+        self.write(".runtime/p1-build/web-dist/assets/p1.js", "P1 isolated code")
+        running = (self.root / release.DIST / "index.html").read_bytes()
+        release.record_evidence(self.root, ["docs/testing/passed.md"], alternate)
+        package = release.package_release(self.root, alternate)
+        manifest = release.verify_release(self.root, package)
+        self.assertEqual(manifest["buildProvenance"]["webDistInput"], ".runtime/p1-build/web-dist")
+        with zipfile.ZipFile(package) as archive:
+            self.assertEqual(archive.read(release.DIST + "/index.html"), b"P1 isolated index")
+            self.assertIn(release.DIST + "/assets/p1.js", archive.namelist())
+            self.assertFalse(any(x.startswith(".runtime/") for x in archive.namelist()))
+        self.assertEqual((self.root / release.DIST / "index.html").read_bytes(), running)
+        # 验包不依赖当前本机产物，允许在另一台机器验证。
+        (alternate / "index.html").unlink()
+        (self.root / release.DIST / "index.html").unlink()
+        release.verify_release(self.root, package)
+
+    def test_alternate_build_drift_and_accidental_default_mix_are_rejected(self):
+        alternate = self.root / ".runtime/p1-build/web-dist"
+        self.write(".runtime/p1-build/web-dist/index.html", "P1 isolated index")
+        release.record_evidence(self.root, ["docs/testing/passed.md"], alternate)
+        with self.assertRaises(release.ReleaseError):
+            release.package_release(self.root)  # 不能把默认P0 dist混入P1恢复快照。
+        (alternate / "index.html").write_text("changed", encoding="utf-8")
+        with self.assertRaises(release.ReleaseError):
+            release.package_release(self.root, alternate)
+
+    def test_alternate_build_rejects_private_paths_escape_and_hardlinks(self):
+        self.write(".private/build/index.html", "fixture-only")
+        for directory in [self.root / ".private/build", self.root / ".." / "outside"]:
+            with self.assertRaises(release.ReleaseError):
+                release.capture(self.root, directory)
+        alternate = self.root / ".runtime/p1-build/web-dist"
+        alternate.mkdir(parents=True)
+        os.link(self.root / release.DIST / "index.html", alternate / "index.html")
+        with self.assertRaises(release.ReleaseError):
+            release.capture(self.root, alternate)
 
     def test_same_commit_evidence_and_release_are_never_overwritten(self):
         package = self.package()

@@ -1,0 +1,54 @@
+# P1受控迁移及账号切换
+
+2026-12-07：此流程已准备，**当前未执行原库迁移或P1切换**。P0真实门槛未通过前不执行正式业务切换。本地独立MySQL探针不等于生产验收。
+
+原运行MySQL 8.4.9保持`log_bin=1`、`log_bin_trust_function_creators=0`；V3含五个审计/版本触发器，普通旧应用账号直接迁移会失败。采用[ADR0003](adr/0003-separate-database-migration.md)的受控入口，不改全局trust，不授API DDL/TRIGGER或审计改删权。
+
+## 先核对与备份
+
+核对切换窗口、真实接入门槛、当前数据及项目资源名称；先完成本项目受控备份和新库恢复验证，保存schema历史、原镜像ID、可信候选摘要及私密配置回滚副本。只暂停本项目新写入，不能停止共享Docker、MySQL或其他业务。DDL不保证整批回滚，失败须检查Flyway历史及实际对象，不能clean、改历史或覆盖原库。
+
+原`MYSQL_PASSWORD`继续用于MySQL初始化及受控备份，不能替换为运行账号密码。`API_MYSQL_USERNAME`与`API_MYSQL_PASSWORD`只覆盖API配置；production必须`SPRING_FLYWAY_ENABLED=false`，并满足HTTPS、Secure Cookie与固定出口全部条件。
+
+## 准备候选和私密文件
+
+全部命令从仓库根目录执行。使用已验JAR构建独立候选镜像，不替换运行容器：
+
+```powershell
+docker build -f infra/Dockerfile.api-local -t nux-buildcare-p1-api:candidate .
+if ($LASTEXITCODE -ne 0) { throw '候选构建失败' }
+$migration = python -X utf8 -B tools/dev/prepare_database_access.py --kind migration | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $migration.executed -ne $false) { throw '迁移文件准备失败' }
+$runtime = python -X utf8 -B tools/dev/prepare_database_access.py --kind runtime | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0 -or $runtime.executed -ne $false) { throw '运行账号文件准备失败' }
+```
+
+准备工具只向`.private/db-access/<新唯一目录>`写文件，先设置当前用户/SYSTEM独占ACL；不执行SQL、不改原配置或服务，输出只有路径与`executed:false`。migration.env只含六个MYSQL连接键；runtime.env为新随机密码与Flyway=false。CREATE USER不带IF NOT EXISTS，同名账号已存在时必须检查现状，不能重置或复用其他账号。不要显示、截图或提交私密文件。
+
+## 在明确切换窗口执行
+
+先确认网络确为本项目`nux-buildcare-p0_default`，MySQL名称与下面一致；不成立即停止，不能扩大root公网访问或借用其他网络/数据库。默认mysql主机只适用于本项目Compose网络；受控root无远程迁移权时改用已有受控迁移途径，不调整全局安全策略。
+
+```powershell
+docker run --rm --network nux-buildcare-p0_default --read-only --tmpfs /tmp:size=64m --cap-drop ALL --security-opt no-new-privileges:true --env-file $migration.envFile nux-buildcare-p1-api:candidate --migrate-only
+if ($LASTEXITCODE -ne 0) { throw '迁移失败，检查实际schema与Flyway历史，不继续切换' }
+```
+
+该单参数入口不启动Spring/Boot/Tomcat/HTTP/OAuth上下文。核对V1–V3历史和五个已审阅触发器；不要将迁移配置传给常驻API。随后在本项目MySQL内通过既有受控root环境应用准备好的CREATE USER及逐表授权，不把密码写入命令行或输出：
+
+```powershell
+Get-Content -Raw -LiteralPath $runtime.sqlFile | docker exec -i nux-buildcare-p0-mysql-1 sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=socket -uroot'
+if ($LASTEXITCODE -ne 0) { throw '账号创建/授权失败，不重置原账号，不继续切换' }
+```
+
+核对实际SHOW GRANTS与`infra/mysql/runtime-grants.sql`十表集合相同，拒绝额外库、全局/库级ALL、继承角色、审计改删、DDL/TRIGGER及GRANT OPTION。原buildcare账号保留供受控备份，不传给production API。
+
+在本机受限编辑器将runtime.env三项合入本项目`.env`，只改API_MYSQL_USERNAME、API_MYSQL_PASSWORD、SPRING_FLYWAY_ENABLED=false，保留原MYSQL_*及其他配置；不要打印文件。运行`python -X utf8 -B tools/dev/prepare_env.py`生成API白名单配置，核对真实HTTPS/Secure Cookie/固定出口，不以本地替身补齐生产开关。
+
+## 切换、验证和回退边界
+
+仅切换本项目API/Web；原Web直接绑定apps/web/dist，先保留原目录与回滚副本，仅在切换窗口替换候选，开发构建始终隔离输出。执行Nginx、匿名HTTP、安全边界、真实管理会话及权限版本失效验证，核对其他容器不变后才记录“已部署”。
+
+失败时停止本项目新写入并保留现场；按迁移兼容性决定镜像回切或另建隔离新卷恢复，不能把旧备份覆盖当前数据。最小运行账号无建表/触发器权，production守卫拒绝自动Flyway，不通过启动重试掩盖迁移失败。
+
+全新安装同样显式迁移：先prepare_env.py及首次无原件时的域名零文件准备，只启动本项目独立mysql，再按上述迁移、账号和切换流程执行。已有库不重复初始化；所有Secret留本机，当前没有执行这些真实切换步骤。

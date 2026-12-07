@@ -10,7 +10,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Repository
 public class IdentityStore {
-    public record User(String id, String displayName, String role, String status) {}
+    public record User(String id, String displayName, String role, String status, long permissionVersion) {
+        public User(String id, String displayName, String role, String status) { this(id, displayName, role, status, 1); }
+    }
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final P0Settings settings;
@@ -18,7 +20,7 @@ public class IdentityStore {
         this.jdbc = jdbc; this.transactions = transactions; this.settings = settings;
     }
     public User find(Provider provider, String tenant, String externalId) {
-        List<User> rows = jdbc.query("SELECT u.id,u.display_name,u.role,u.status FROM p0_user_identities i JOIN p0_users u ON u.id=i.user_id WHERE i.provider=? AND i.tenant_key=? AND i.external_id=?",
+        List<User> rows = jdbc.query("SELECT u.id,u.display_name,u.role,u.status,u.permission_version FROM p0_user_identities i JOIN p0_users u ON u.id=i.user_id WHERE i.provider=? AND i.tenant_key=? AND i.external_id=?",
                 this::user, provider.id(), tenant, externalId);
         return rows.isEmpty() ? null : rows.get(0);
     }
@@ -31,6 +33,7 @@ public class IdentityStore {
                 && externalId.equals(settings.wecom().initialAdminUserId());
         if (!exactConfiguredAdmin) return null;
         return transactions.execute(status -> {
+            jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE", Integer.class);
             User again = find(provider, tenant, externalId);
             if (again != null) return again;
             String userId = UUID.randomUUID().toString();
@@ -45,6 +48,6 @@ public class IdentityStore {
         jdbc.update("INSERT INTO p0_auth_audit(action,user_id,request_id) VALUES (?,?,?)", action, userId, requestId);
     }
     private User user(ResultSet rs, int row) throws SQLException {
-        return new User(rs.getString("id"), rs.getString("display_name"), rs.getString("role"), rs.getString("status"));
+        return new User(rs.getString("id"), rs.getString("display_name"), rs.getString("role"), rs.getString("status"), rs.getLong("permission_version"));
     }
 }

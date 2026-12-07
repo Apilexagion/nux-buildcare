@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 @RestControllerAdvice
 public class ApiErrors {
@@ -17,7 +18,7 @@ public class ApiErrors {
     public ResponseEntity<ErrorBody> api(ApiException ex, HttpServletRequest request) {
         return ResponseEntity.status(ex.status()).body(new ErrorBody(ex.code(), ex.getMessage(), id(request)));
     }
-    @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestParameterException.class})
+    @ExceptionHandler({HttpMessageNotReadableException.class, MissingServletRequestParameterException.class, MethodArgumentTypeMismatchException.class})
     public ResponseEntity<ErrorBody> malformed(Exception ignored, HttpServletRequest request) {
         return ResponseEntity.badRequest().body(new ErrorBody("INVALID_REQUEST", "请求参数不完整或格式错误", id(request)));
     }

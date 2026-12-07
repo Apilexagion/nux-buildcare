@@ -1,0 +1,224 @@
+"""仅对已标记、无公网端口的 P1 临时 MySQL 验证迁移和生产运行权限。
+
+不读取部署 .env、不创建/停止既有业务资源；只接受本项目固定 fixture。
+首次运行会在 fixture 内新建 nux_buildcare 并保留证据，不允许覆盖已有库。
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+
+ROOT = Path(__file__).absolute().parents[2]
+FIXTURE = ROOT / ".runtime/p1-tests"
+MYSQL = "nux-buildcare-p1-test-mysql"
+NETWORK = "nux-buildcare-p1-test"
+IMAGE = "maven:3.9.11-eclipse-temurin-17@sha256:e4a7ace3dc0d645ed97f8d9ad0b0d3f0b14fa8d150138f27f116d7105a639b82"
+JAR = ROOT / "services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar"
+LABEL = "cn.meijia.buildcare.runtime-probe"
+GUARD = "生产数据库必须先完成受控迁移、关闭运行时Flyway并使用本项目逐表最小权限账号"
+
+
+def command(arguments, *, data=None, check=True, timeout=90):
+    result = subprocess.run(arguments, cwd=ROOT, input=data, text=True, encoding="utf-8",
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=timeout)
+    if check and result.returncode:
+        raise RuntimeError("fixture 命令失败；请检查本次脱敏日志（不打印命令或环境变量）")
+    return result
+
+
+def docker(*arguments, **kwargs):
+    return command(["docker", *arguments], **kwargs)
+
+
+def inspect(kind, name):
+    return json.loads(docker(kind, "inspect", name).stdout)[0]
+
+
+def sql(statement):
+    return docker("exec", "-i", MYSQL, "sh", "-c",
+                  'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql --protocol=socket -uroot --batch --skip-column-names',
+                  data=statement).stdout.strip()
+
+
+def env_file(name, values):
+    path = FIXTURE / name
+    if path.is_symlink() or any(p.is_symlink() for p in path.parents if p != ROOT.parent):
+        raise RuntimeError("fixture 输出路径不得含链接")
+    if any("\n" in str(value) or "\r" in str(value) for value in values.values()):
+        raise RuntimeError("fixture 配置不允许换行")
+    path.write_text("".join(f"{key}={value}\n" for key, value in values.items()), encoding="utf-8")
+    return path
+
+
+def main():
+    if len(sys.argv) != 1:
+        raise RuntimeError("不接受数据库、容器或环境路径覆盖参数")
+    current = inspect("container", MYSQL)
+    if current["Config"].get("Labels", {}).get("cn.meijia.buildcare.p1-test") != "true":
+        raise RuntimeError("目标缺少本项目 P1 fixture 标签")
+    if not current["State"]["Running"] or current["HostConfig"].get("PortBindings"):
+        raise RuntimeError("fixture 必须运行且无宿主端口")
+    if "/var/lib/mysql" not in current["HostConfig"].get("Tmpfs", {}):
+        raise RuntimeError("fixture MySQL 必须使用临时文件系统")
+    if set(current["NetworkSettings"]["Networks"]) != {NETWORK} or not inspect("network", NETWORK)["Internal"]:
+        raise RuntimeError("fixture 必须只连接本项目 internal 网络")
+    if sql("SELECT @@log_bin;") != "0":
+        raise RuntimeError("fixture 必须关闭 binlog；本工具不会修改全局参数")
+    if sql("SELECT COUNT(*) FROM information_schema.SCHEMATA WHERE SCHEMA_NAME='nux_buildcare';") != "0":
+        raise RuntimeError("nux_buildcare 已存在；拒绝覆盖或猜测其归属")
+    if sql("SELECT COUNT(*) FROM mysql.user WHERE User IN ('buildcare_runtime','buildcare_probe_all');") != "0":
+        raise RuntimeError("fixture 账号已存在；拒绝修改已有账号")
+
+    FIXTURE.mkdir(parents=True, exist_ok=True)
+    # 仅读取父任务明确创建的公开 fixture 文件；从不读取根 .env 或实际业务账号。
+    fixture_values = dict(line.split("=", 1) for line in (FIXTURE / "mysql.env").read_text(encoding="utf-8-sig").splitlines()
+                          if line and not line.startswith("#") and "=" in line)
+    root_password = fixture_values.get("MYSQL_ROOT_PASSWORD", "")
+    if not root_password:
+        raise RuntimeError("缺少公开 fixture root 配置")
+    identifier = "buildcare-runtime-probe-" + uuid.uuid4().hex[:12]
+    report = {"startedAt": datetime.now(timezone.utc).isoformat(), "jarSha256": hashlib.sha256(JAR.read_bytes()).hexdigest(),
+              "mysqlFixture": MYSQL, "database": "nux_buildcare", "scope": "隔离fixture；不代表生产部署、真实OAuth或公网验收", "checks": {}}
+    created = []
+    runtime_created = False
+    extra_delete = False
+    report_path = FIXTURE / "runtime-database-probe.json"
+    secrets = (root_password, "public-runtime-fixture-only", "public-all-fixture-only")
+
+    def save_log(name, content):
+        for secret in secrets:
+            content = content.replace(secret, "[fixture-redacted]")
+        (FIXTURE / ("runtime-probe-" + name + ".log")).write_text(content, encoding="utf-8")
+
+    def container(name, environment, *, migrate=False):
+        full = identifier + "-" + name
+        env = env_file("runtime-probe-" + name + ".env", environment)
+        arguments = ["create", "--name", full, "--label", LABEL + "=" + identifier,
+                     "--network", NETWORK, "--read-only", "--tmpfs", "/tmp:rw,nosuid,nodev,size=128m",
+                     "--user", "65534:65534", "--cap-drop", "ALL", "--security-opt", "no-new-privileges",
+                     "--env-file", str(env), "--mount", "type=bind,source=" + str(JAR) + ",target=/app/api.jar,readonly",
+                     "--mount", "type=bind,source=" + str(FIXTURE) + ",target=/fixture,readonly"]
+        if migrate:
+            monitor = ('java -Dfile.encoding=UTF-8 -jar /app/api.jar --migrate-only & pid=$!; seen=0; '
+                       'while kill -0 "$pid" 2>/dev/null; do '
+                       'if awk \'$2 ~ /:4704$/ && $4=="0A" {found=1} END {exit !found}\' /proc/net/tcp /proc/net/tcp6; then seen=1; fi; '
+                       'sleep 0.05; done; wait "$pid"; status=$?; '
+                       'if [ "$seen" != 0 ]; then echo PROBE_HTTP_LISTENER_FOUND; exit 97; fi; '
+                       'echo PROBE_NO_HTTP_LISTENER_OBSERVED; exit "$status"')
+            arguments += ["--entrypoint", "sh", IMAGE, "-c", monitor]
+        else:
+            arguments += ["--entrypoint", "java", IMAGE, "-Dfile.encoding=UTF-8", "-jar", "/app/api.jar"]
+        docker(*arguments)
+        created.append(full)
+        docker("start", full)
+        if inspect("container", full)["HostConfig"].get("PortBindings"):
+            raise RuntimeError("测试容器不得映射宿主端口")
+        return full
+
+    def finish(name, full, *, expected_success, migration=False):
+        deadline = time.monotonic() + 65
+        while inspect("container", full)["State"]["Running"]:
+            if time.monotonic() > deadline:
+                raise RuntimeError("fixture 进程未在期限内结束")
+            time.sleep(0.3)
+        code = inspect("container", full)["State"]["ExitCode"]
+        log = docker("logs", full).stdout + docker("logs", full).stderr
+        save_log(name, log)
+        if (code == 0) != expected_success:
+            raise RuntimeError("fixture 退出状态不符合预期：" + name)
+        if migration:
+            if "PROBE_NO_HTTP_LISTENER_OBSERVED" not in log or any(marker in log for marker in ("Tomcat", ":: Spring Boot ::", "Starting P0Application", "Started P0Application")):
+                raise RuntimeError("迁移入口出现Web上下文或HTTP监听证据")
+        elif GUARD not in log:
+            raise RuntimeError("反向启动未证实由数据库权限守卫拒绝")
+        report["checks"][name] = {"passed": True, "exitCode": code}
+        return log
+
+    common = {"MYSQL_HOST": MYSQL, "MYSQL_PORT": "3306", "MYSQL_DATABASE": "nux_buildcare", "MYSQL_SSL_MODE": "DISABLED"}
+    root_env = {**common, "MYSQL_USERNAME": "root", "MYSQL_PASSWORD": root_password}
+    production = {**common, "MYSQL_USERNAME": "buildcare_runtime", "MYSQL_PASSWORD": secrets[1],
+                  "P0_ENVIRONMENT": "production", "P0_PUBLIC_BASE_URL": "https://gczg.mmjai.cn",
+                  "SESSION_COOKIE_SECURE": "true", "P0_EGRESS_PROXY_HOST": "unconnected-egress-fixture",
+                  "P0_EGRESS_PROXY_PORT": "3128", "SPRING_FLYWAY_ENABLED": "false", "SERVER_PORT": "18180"}
+    try:
+        sql("CREATE DATABASE nux_buildcare CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;")
+        report["checks"]["new_fixture_database_only"] = {"passed": True}
+        first_log = finish("migration_first", container("migration-first", root_env, migrate=True), expected_success=True, migration=True)
+        before = sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;")
+        if len(before.splitlines()) != 3 or not all(row.endswith("\t1") for row in before.splitlines()):
+            raise RuntimeError("前向迁移历史不符合 V1–V3 预期")
+        finish("migration_idempotent", container("migration-repeat", root_env, migrate=True), expected_success=True, migration=True)
+        if before != sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;"):
+            raise RuntimeError("二次迁移改变了既有迁移历史")
+        report["migrationHistory"] = before.splitlines()
+        sql("CREATE USER 'buildcare_runtime'@'%' IDENTIFIED BY 'public-runtime-fixture-only';")
+        runtime_created = True
+        sql((ROOT / "infra/mysql/runtime-grants.sql").read_text(encoding="utf-8"))
+        report["runtimeGrants"] = sql("SHOW GRANTS FOR 'buildcare_runtime'@'%';").splitlines()
+        api = container("minimal", production)
+        deadline = time.monotonic() + 65
+        while True:
+            state = inspect("container", api)["State"]
+            logs = docker("logs", api)
+            content = logs.stdout + logs.stderr
+            if "Started P0Application" in content:
+                break
+            if not state["Running"] or time.monotonic() > deadline:
+                save_log("minimal", content)
+                raise RuntimeError("最小权限 production API 未成功启动")
+            time.sleep(0.5)
+        save_log("minimal", content)
+        http_script = FIXTURE / "runtime-probe-http.jsh"
+        http_script.write_text('import java.net.*;\nimport java.net.http.*;\nimport java.time.*;\n'
+                              'var c=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(3)).build();\n'
+                              'var h=c.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:18180/api/v1/health")).timeout(Duration.ofSeconds(5)).GET().build(),HttpResponse.BodyHandlers.ofString());\n'
+                              'var m=c.send(HttpRequest.newBuilder(URI.create("http://127.0.0.1:18180/api/v1/me")).timeout(Duration.ofSeconds(5)).GET().build(),HttpResponse.BodyHandlers.ofString());\n'
+                              'if(h.statusCode()==200 && h.body().equals("{\\"status\\":\\"UP\\"}") && m.statusCode()==401) System.out.println("PROBE_ANONYMOUS_HEALTH_200_MINIMAL_UP_ME_401");\n/exit\n', encoding="utf-8")
+        http = docker("exec", api, "jshell", "-J-Duser.home=/tmp", "--feedback", "silent", "/fixture/runtime-probe-http.jsh", timeout=25)
+        save_log("http", http.stdout + http.stderr)
+        if "PROBE_ANONYMOUS_HEALTH_200_MINIMAL_UP_ME_401" not in http.stdout:
+            raise RuntimeError("匿名health/me实际HTTP结果不符合预期")
+        report["checks"]["production_minimal_grants_real_show_grants"] = {"passed": True}
+        report["checks"]["anonymous_http"] = {"passed": True, "health": 200, "me": 401}
+        docker("stop", "-t", "5", api)
+        sql("CREATE USER 'buildcare_probe_all'@'%' IDENTIFIED BY 'public-all-fixture-only'; GRANT ALL PRIVILEGES ON nux_buildcare.* TO 'buildcare_probe_all'@'%';")
+        all_env = {**production, "MYSQL_USERNAME": "buildcare_probe_all", "MYSQL_PASSWORD": secrets[2]}
+        finish("production_reject_all", container("all", all_env), expected_success=False)
+        sql("GRANT DELETE ON nux_buildcare.personnel_audit_events TO 'buildcare_runtime'@'%';")
+        extra_delete = True
+        finish("production_reject_audit_delete", container("audit-delete", production), expected_success=False)
+        sql("REVOKE DELETE ON nux_buildcare.personnel_audit_events FROM 'buildcare_runtime'@'%';")
+        extra_delete = False
+        if report["jarSha256"] != hashlib.sha256(JAR.read_bytes()).hexdigest():
+            raise RuntimeError("验证期间 JAR 发生变化，结果不可归属")
+        report["passed"] = True
+    except Exception as failure:
+        report["passed"] = False
+        report["failure"] = str(failure)
+        raise
+    finally:
+        if extra_delete and runtime_created:
+            sql("REVOKE DELETE ON nux_buildcare.personnel_audit_events FROM 'buildcare_runtime'@'%';")
+        cleanup = []
+        for name in created:
+            state = inspect("container", name)
+            if state["Config"].get("Labels", {}).get(LABEL) == identifier:
+                cleanup.append(docker("rm", "-f", name, check=False).returncode == 0)
+        report["createdContainersRemoved"] = all(cleanup) and len(cleanup) == len(created)
+        report["finishedAt"] = datetime.now(timezone.utc).isoformat()
+        report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(json.dumps({"passed": report.get("passed", False), "checks": report["checks"],
+                          "report": str(report_path), "createdContainersRemoved": report["createdContainersRemoved"]}, ensure_ascii=False))
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, RuntimeError, subprocess.SubprocessError) as failure:
+        raise SystemExit("隔离验证未完成：" + str(failure)) from None

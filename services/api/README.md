@@ -1,6 +1,6 @@
 # 工程整改 P0 接入验证 API
 
-这是开发书 D1–D3 的最小后端，使用 Java 17、Spring Boot 4.1.3、MySQL 8.4 和 Flyway。运行包不包含模拟登录、种子账号或匿名创建邀请接口。当前 API 可以验证本地协议和数据库行为，真实企微、服务号、微盘、NAS 和冷启动仍需要单独实测；`overall` 固定为 `BLOCKED`，不会因填写配置或跑通本地测试自动标记 P0 完成。
+这是开发书 D1–D3 的接入验证后端，并开始独立实现 P1 人员权限基础，使用 Java 17、Spring Boot 4.1.3、MySQL 8.4 和 Flyway。P1 尚未部署或业务验收，不表示 P0 门槛通过。运行包不包含模拟登录、种子账号或匿名创建邀请接口。当前 API 可以验证本地协议和数据库行为，真实企微、服务号、微盘、NAS 和冷启动仍需要单独实测；`overall` 固定为 `BLOCKED`，不会因填写配置或跑通本地测试自动标记 P0 完成。
 
 ## 运行与配置
 
@@ -45,7 +45,7 @@ java -jar target/buildcare-p0-api-0.1.0-SNAPSHOT.jar
 | `GET /api/v1/health` | 仅返回 `200 {"status":"UP"}` 或 `503 {"status":"DOWN"}`，不提供组件、迁移、配置或异常详情 |
 | `GET /api/v1/p0/status` | 匿名只返回 `{capabilities:{wecom:boolean,wechat:boolean}}`，供登录按钮决定是否可用，不包含内部配置诊断 |
 | `GET /api/v1/p0/status/details` | 要求真实 OAuth 后已绑定、当前启用的 `SUPER_ADMIN` 会话；返回 `phase`、`overall`、逐项 `checks`、`capabilities`、`storage`。匿名 401，未绑定及其他角色 403；角色/状态逐请求重新查询 |
-| `GET /api/v1/me` | 匿名 401；OAuth 后返回 `authenticated:true`、`bound`、`provider`、`csrfToken`；已绑定时另有 `displayName`、`role` |
+| `GET /api/v1/me` | 匿名 401；OAuth 后返回 `authenticated:true`、`bound`、`provider`、`csrfToken`；已绑定时另有内部 `userId`、`displayName`、`role`，不返回外部 UserID/OpenID |
 | `GET /api/v1/auth/wecom/authorize` | 缺配置返回 503；否则 `{authorizationUrl}`；同一浏览器必须保留会话 Cookie |
 | `GET /api/v1/auth/wechat/authorize` | 同上，使用服务号 `snsapi_base` |
 | `GET /api/v1/auth/{provider}/callback?code=...&state=...` | state 随机、5 分钟、单次、浏览器绑定；真实服务端换取身份后轮换会话 ID，302 到 `/auth/result` |
@@ -64,7 +64,7 @@ java -jar target/buildcare-p0-api-0.1.0-SNAPSHOT.jar
 
 ## 受控邀请流程
 
-初始超管只通过确切的企微 UserID 配置引导，不接受邀请码授予超管。没有自注册或公开创建邀请接口。P0 期间，由受控本地数据库操作创建所需人员档案；例如通过参数化数据库客户端向 `p0_users` 插入随机 UUID、真实姓名、固定业务角色、`ACTIVE` 状态。可用非超管角色为 `ADMIN`、`PROJECT_MANAGER`、`DESIGNER`、`WORKER`、`CUSTOMER`、`AFTERSALES_REVIEWER`。这不是公开种子账号，不提供任何预设身份或密码。
+初始超管只通过确切的企微 UserID 配置引导，不接受邀请码授予超管。没有自注册或匿名创建邀请接口。P1 新增受管理会话保护的人员和邀请接口（见下节），不再要求通过手工 SQL 才能完成本地人员闭环。历史 P0 的受控本地工具继续保留，不能用来绕过应用权限或数据库迁移要求。这不是公开种子账号，不提供任何预设身份或密码。
 
 为已存在的非超管生成邀请文件：
 
@@ -74,11 +74,38 @@ python tools/prepare_invite.py --target-user-id <人员UUID> --provider wechat -
 
 工具不读取数据库或任何平台凭证，不打印 token/核验码，不发送消息；它生成仅含哈希的 `.invite.sql` 和含单次交付材料的 `.delivery.json`。在受控客户端执行 SQL，核对 `inserted_invite_count=1` 后，将邀请与八位核验码分别交付给本人，使用后删除交付文件。Linux 文件权限为 0600；Windows 需检查父目录 ACL。两种文件均被本目录 `.gitignore` 排除。
 
-邀请数据库只保存 `SHA256(token)` 和 `SHA256(token + ':' + verificationCode)`；token 为 32 个随机字节的 Base64URL，核验码为八位数字。消费使用 MySQL 行锁与唯一约束，过期/撤销/已用/来源不匹配/身份冲突均拒绝，连续五次错误核验锁定。错误次数在失败事务返回后仍持久保存。禁止绑定超级管理员，即便有人手工插入针对超管的邀请也会拒绝。
+邀请数据库只保存 `SHA256(token)` 和 `SHA256(token + ':' + verificationCode)`；token 为 32 个随机字节的 Base64URL，核验码为密码学随机八位数字。新邀请最长24小时（API默认60分钟、5–1440分钟；CLI为1–24小时）。消费使用 MySQL 行锁与唯一约束，过期/撤销/已用/来源不匹配/身份冲突均拒绝，连续五次错误核验锁定。错误次数在失败事务返回后仍持久保存。禁止绑定超级管理员，即便有人手工插入针对超管的邀请也会拒绝。
+
+## P1 人员权限基础（独立本地开发）
+
+接口合同以 `openapi.yaml` 为准。所有人员管理入口要求当前启用、真实绑定的 `ADMIN` 或 `SUPER_ADMIN` 会话；其余五类角色、未绑定会话及匿名请求均不能取得人员管理权限。角色是七选一，不开放 `member`，项目成员表不重复设角色。
+
+| 方法与路径（均在 `/api/v1` 下） | 行为 |
+| --- | --- |
+| `GET /admin/users` | `q/role/status/page/pageSize` 查询未删除人员；字面搜索姓名/电话，分页最多100，返回项目关系数量与真实绑定来源，不返回外部标识 |
+| `GET /admin/users/{id}` | 人员档案；`version` 用于后续并发校验 |
+| `POST /admin/users` | 姓名1–50字、可选电话、五类普通业务角色及必选 `preferredProvider`；不能直接创建管理角色或传入真实身份绑定 |
+| `PATCH /admin/users/{id}` | 资料及单选角色，须 `expectedVersion`；高权晋升另须 `confirmHighPrivilege=true` |
+| `PATCH /admin/users/{id}/status` | `{status:ACTIVE或DISABLED,expectedVersion}`；停用撤销未消费邀请，旧会话立即不可用 |
+| `DELETE /admin/users/{id}?expectedVersion=...&confirm=true` | 仅超管软删除，保留人员、真实绑定和审计，清除成员关系，204 |
+| `GET /admin/users/{id}/invites` | 最近50项脱敏摘要；`PENDING/EXPIRED/CONSUMED/REVOKED/LOCKED`，没有交付材料回读接口 |
+| `POST /admin/users/{id}/invites` | `{provider,expiresInMinutes?}`；仅本次返回随机 token、核验码、有效期和分渠道交付提示，201；同人员同来源的旧未消费邀请自动撤销 |
+| `POST /admin/invites/{id}/revoke` | 撤销尚未消费邀请，204 |
+| `GET /admin/audit-events` | 仅超管只读分页查询人员管理审计，包含变更前后姓名/角色/状态快照，没有凭证或邀请材料 |
+
+所有写接口要求当前 `X-CSRF-Token`。管理员可以管理全部非超管档案，包括其他管理员与售后审核员，可授予 `ADMIN`；不能改超管或删人。管理权限只能授予已启用且有真实绑定的既有普通人员，超管晋升另须本企业的真实企微绑定；不能修改自己的角色、停用或删除自己。绑定后的默认邀请来源不可直接更改；同一人员可以经单独邀请核验保留多个真实来源，`preferredProvider` 不限制既有真实身份登录。
+
+当前 `projects.manager_id` 仍指向该人员时，停用、改角色和删除均返回 `409 MANAGER_HANDOVER_REQUIRED`；转专职售后审核员前须移除所有项目成员关系。V3 只建立这些守卫必要的 `projects` 和 `project_members` 关系基础，没有项目创建、经理交接、工单迁移或项目业务验收；完整 P2 仍待开发。
+
+人员变更和邀请消费在事务内按同一单行安全锁顺序执行，并重新核验操作者角色、真实绑定与权限版本，防止两个超管同时互相停用后无人可管理。数据库触发器维护资料 `version` 和权限 `permission_version`，角色、停用、软删除变化均使旧会话返回 `401 PERMISSIONS_CHANGED` 或 `ACCOUNT_DISABLED`，需要重新 OAuth。`409 VERSION_CONFLICT` 时应先刷新人员资料，不能覆盖并发修改。
+
+`personnel_audit_events` 与 `p0_auth_audit` 的数据库触发器均拒绝 UPDATE/DELETE，超管也没有改删审计接口；业务软删除保留历史操作者记录。MySQL 开启 binlog 且 `log_bin_trust_function_creators=0` 时，创建触发器需要受控迁移账号；不能通过修改共享全局参数、重启 MySQL 或将管理凭证注入运行 API 来规避。V3 迁移尚未应用到现有运行库，先在独立临时测试 MySQL 验证，生产迁移权限与恢复按根项目部署说明执行。
+
+一次性交付响应不写数据库明文、服务端日志、前端持久存储或 URL，不自动发送消息。操作者必须分别交付邀请令牌与核验码；接口实现及本地替身测试不证明真实消息、OAuth或手机接入已通过。
 
 ## 验证范围
 
-本地单测验证 state 的浏览器绑定/过期/单次、未配置入口失败、停用/解绑失效、CSRF、生产配置启动失败、固定出口选择、TLS 主机验证、固定官方主机/路径及脱敏上游失败。真实数据库集成测试仅允许数据库名 `nux_buildcare_test`，会清空该库的五张 P0 测试表；绝不回退到业务数据库或 H2。
+本地单测验证 state 的浏览器绑定/过期/单次、未配置入口失败、停用/解绑/权限版本失效、七角色权限策略、CSRF、生产配置启动失败、固定出口选择、TLS 主机验证、固定官方主机/路径及脱敏上游失败。真实数据库集成测试仅允许数据库名 `nux_buildcare_test`，会清理该独立库的人员、绑定、邀请与项目关系测试数据，保留并按增量校验不可变审计；绝不回退到业务数据库或 H2。P1 使用独立临时 MySQL 实例，不向原运行数据库执行 V3。
 
 ```powershell
 # 以下变量由受控环境注入；不要打印密码。

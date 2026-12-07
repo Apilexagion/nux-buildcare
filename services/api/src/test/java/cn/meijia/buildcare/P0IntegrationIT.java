@@ -40,6 +40,7 @@ class P0IntegrationIT {
     @Autowired Environment environment;
     @Autowired InviteService invites;
     private String base;
+    private long auditStart;
 
     @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
         String url = System.getenv("TEST_DB_URL");
@@ -71,7 +72,9 @@ class P0IntegrationIT {
     }
     @BeforeEach void resetOnlyDedicatedTestDatabase() {
         assertEquals("nux_buildcare_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
-        jdbc.update("DELETE FROM p0_auth_audit");
+        auditStart = jdbc.queryForObject("SELECT COALESCE(MAX(id),0) FROM p0_auth_audit", Long.class);
+        jdbc.update("DELETE FROM project_members");
+        jdbc.update("DELETE FROM projects");
         jdbc.update("DELETE FROM p0_oauth_diagnostics");
         jdbc.update("DELETE FROM p0_identity_invites");
         jdbc.update("DELETE FROM p0_user_identities");
@@ -104,7 +107,7 @@ class P0IntegrationIT {
         assertEquals(200, post(unbound, "/invites/consume", customerInvite.body(), csrf).statusCode());
         assertEquals(403, get(unbound, "/p0/status/details?role=SUPER_ADMIN").statusCode());
         jdbc.update("UPDATE p0_users SET role='ADMIN' WHERE id=?", customerId);
-        assertEquals(403, get(unbound, "/p0/status/details").statusCode());
+        assertEquals(401, get(unbound, "/p0/status/details").statusCode());
         HttpClient exactAdmin = login("wecom", "exact-admin");
         HttpResponse<String> response = get(exactAdmin, "/p0/status/details");
         assertEquals(200, response.statusCode());
@@ -116,7 +119,7 @@ class P0IntegrationIT {
         assertTrue(detailed.getAsJsonArray("checks").asList().stream().anyMatch(item -> "wecom_oauth".equals(item.getAsJsonObject().get("id").getAsString())
                 && "CONFIGURED_UNVERIFIED".equals(item.getAsJsonObject().get("status").getAsString())));
         jdbc.update("UPDATE p0_users SET role='ADMIN' WHERE role='SUPER_ADMIN'");
-        assertEquals(403, get(exactAdmin, "/p0/status/details").statusCode());
+        assertEquals(401, get(exactAdmin, "/p0/status/details").statusCode());
         jdbc.update("UPDATE p0_users SET status='DISABLED' WHERE role='ADMIN'");
         assertEquals(401, get(exactAdmin, "/p0/status/details").statusCode());
     }
@@ -186,7 +189,7 @@ class P0IntegrationIT {
             assertEquals(1, outcomes.stream().filter("SUCCESS"::equals).count());
             assertEquals(1, outcomes.stream().filter("INVITE_ALREADY_USED"::equals).count());
             assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities", Integer.class));
-            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM p0_auth_audit WHERE action='INVITE_CONSUMED'", Integer.class));
+            assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM p0_auth_audit WHERE action='INVITE_CONSUMED' AND id>?", Integer.class, auditStart));
         } finally { pool.shutdownNow(); }
     }
     @Test void onlyExactConfiguredWecomUserCanBootstrapSuperAdmin() throws Exception {

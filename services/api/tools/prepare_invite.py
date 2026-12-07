@@ -24,8 +24,8 @@ def main() -> None:
     parser.add_argument("--hours", type=int, default=24)
     parser.add_argument("--output-prefix", type=Path, required=True)
     arguments = parser.parse_args()
-    if not 1 <= arguments.hours <= 168:
-        parser.error("有效期必须为 1 至 168 小时")
+    if not 1 <= arguments.hours <= 24:
+        parser.error("有效期必须为 1 至 24 小时")
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}", arguments.tenant_key):
         parser.error("tenant-key 格式无效")
     prefix = arguments.output_prefix.resolve()
@@ -49,7 +49,7 @@ INSERT INTO p0_identity_invites
 SELECT '{invitation_id}',id,'{arguments.provider}','{arguments.tenant_key}',
   '{token_hash}','{verification_hash}','{expires.strftime('%Y-%m-%d %H:%M:%S.%f')}','p0-local-operator'
 FROM p0_users
-WHERE id='{arguments.target_user_id}' AND status='ACTIVE' AND role<>'SUPER_ADMIN';
+WHERE id='{arguments.target_user_id}' AND status='ACTIVE' AND deleted_at IS NULL AND role<>'SUPER_ADMIN';
 SELECT ROW_COUNT() AS inserted_invite_count;
 """
     delivery = {

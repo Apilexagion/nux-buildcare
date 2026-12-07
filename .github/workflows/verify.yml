@@ -15,9 +15,17 @@ concurrency:
 jobs:
   web-and-tools:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # 已核对 v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # 已核对 v4
         with:
           node-version: 24.14.1
@@ -31,34 +39,68 @@ jobs:
         run: npm test && npm run build
       - name: 探测与出口工具
         run: node --test tools/p0/*.test.mjs
+      - name: 准备隔离入口测试镜像
+        # Hosted Ubuntu 提供 Python/Git/Docker；仅拉取测试固定镜像，不使用部署 Compose。
+        # 先完成下载，避免首次 docker run 被测试自身的 30 秒超时中断。
+        run: |
+          python3 --version
+          git --version
+          docker version --format '{{.Server.Version}}'
+          docker pull nginx:1.31.1@sha256:608a100c71651bf5b773c89083b4a1ad7ef4b2bd05d7a7e552271e03123692ad
+          docker pull mysql:8.4.9@sha256:c36050afdca850f23cef85703f84c7531a5ae155a11b5ee1c60acb09937c4084
       - name: 配置、入口与发布工具
+        env:
+          # 入口用例自行创建随机命名、--network none、无宿主端口的临时容器。
+          # Windows junction 用例在 Linux 使用现有 skip 条件，仍运行其余跨平台用例。
+          BUILDCARE_INGRESS_DOCKER_TESTS: '1'
+          BUILDCARE_BACKUP_DOCKER_TESTS: '1'
         run: python3 -B -m unittest discover -s tools/dev -p 'test_*.py' -v
+
+  windows-tools:
+    name: Windows 工具（${{ matrix.shell }}）
+    runs-on: windows-2025
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      # Hosted Windows 不依赖 Linux 容器；相应实测由上面的 Ubuntu 作业负责。
+      BUILDCARE_INGRESS_DOCKER_TESTS: '0'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # 已核对 v4
+        with:
+          persist-credentials: false
+      - name: Windows PowerShell 5.1 / PowerShell 7 只读脚本夹具
+        shell: ${{ matrix.shell }}
+        run: |
+          $expectedMajor = if ('${{ matrix.shell }}' -eq 'powershell') { 5 } else { 7 }
+          if ($PSVersionTable.PSVersion.Major -ne $expectedMajor) { throw 'PowerShell 版本不符合本作业要求' }
+          & ./tools/dev/test_inspect_ecs_windows.ps1
+      - name: Windows 配置、发布及 SSH 工具夹具
+        if: matrix.shell == 'pwsh'
+        shell: pwsh
+        # 测试仅读取受版本控制的工具源文件，在专用临时目录创建虚构凭证、Git 仓库和 NTFS junction。
+        # 生成密钥/设置 ACL 的原生命令由测试替身代替，不调用真实本机准备入口或远端部署。
+        run: |
+          python --version
+          git --version
+          python -X utf8 -B -m unittest discover -s tools/dev -p 'test_*.py' -v
+          if ($LASTEXITCODE -ne 0) { throw 'Windows Python 工具验证失败' }
 
   api-with-mysql:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    container:
-      image: maven:3.9.11-eclipse-temurin-17@sha256:e4a7ace3dc0d645ed97f8d9ad0b0d3f0b14fa8d150138f27f116d7105a639b82
-    services:
-      mysql:
-        image: mysql:8.4.9@sha256:c36050afdca850f23cef85703f84c7531a5ae155a11b5ee1c60acb09937c4084
-        env:
-          # 仅本次临时 CI 服务的公开测试夹具，绝不读取项目部署凭证。
-          MYSQL_ROOT_PASSWORD: ci-root-fixture-only
-          MYSQL_DATABASE: nux_buildcare_test
-          MYSQL_USER: buildcare_test
-          MYSQL_PASSWORD: ci-user-fixture-only
-        options: >-
-          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
-          --health-interval=5s
-          --health-timeout=3s
-          --health-retries=40
+    timeout-minutes: 20
     env:
-      TEST_DB_URL: jdbc:mysql://mysql:3306/nux_buildcare_test?useUnicode=true&characterEncoding=UTF-8&allowPublicKeyRetrieval=true&sslMode=DISABLED
-      TEST_DB_USERNAME: buildcare_test
-      TEST_DB_PASSWORD: ci-user-fixture-only
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # 已核对 v4
+        with:
+          persist-credentials: false
       - name: Java 单元及真实 MySQL 集成测试
-        working-directory: services/api
-        run: mvn -B -ntp -Pintegration verify
+        # 单独随机临时 MySQL 的进程参数 --skip-log-bin，使普通夹具账号能建5个trigger。
+        # 不是 SET GLOBAL；不复用部署 Compose、网络、卷、环境文件或本机运行数据库。
+        run: python3 -B tools/dev/ci_api.py

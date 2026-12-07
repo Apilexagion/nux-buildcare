@@ -21,6 +21,7 @@ export type Session = { authenticated: false } | {
   bound: boolean
   provider: string
   displayName?: string
+  userId?: string
   role?: string
   csrfToken?: string
 }
@@ -78,7 +79,7 @@ export async function getSession(): Promise<Session> {
   try { data = await requestJson('/api/v1/me') }
   catch (error) { if (error instanceof ApiError && error.status === 401) return { authenticated: false }; throw error }
   if (!object(data) || data.authenticated !== true || typeof data.bound !== 'boolean' || typeof data.provider !== 'string') invalid()
-  for (const key of ['displayName', 'role', 'csrfToken']) if (data[key] !== undefined && typeof data[key] !== 'string') invalid()
+  for (const key of ['displayName', 'role', 'csrfToken', 'userId']) if (data[key] !== undefined && data[key] !== null && typeof data[key] !== 'string') invalid()
   return data as unknown as Session
 }
 

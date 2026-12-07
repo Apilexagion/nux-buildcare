@@ -13,13 +13,13 @@ ROOT = Path(__file__).resolve().parents[2]
 PASSWORD_KEYS = frozenset({"MYSQL_ROOT_PASSWORD", "MYSQL_PASSWORD"})
 API_KEYS = (
     "SERVER_PORT", "MYSQL_HOST", "MYSQL_PORT", "MYSQL_DATABASE", "MYSQL_USERNAME", "MYSQL_PASSWORD", "MYSQL_SSL_MODE",
-    "P0_ENVIRONMENT", "P0_PUBLIC_BASE_URL", "SESSION_COOKIE_SECURE",
+    "P0_ENVIRONMENT", "P0_PUBLIC_BASE_URL", "SESSION_COOKIE_SECURE", "SPRING_FLYWAY_ENABLED",
     "WECOM_CORP_ID", "WECOM_AGENT_ID", "WECOM_SECRET", "P0_BOOTSTRAP_SUPERADMIN_USER_ID",
     "WECHAT_APP_ID", "WECHAT_APP_SECRET", "WEDRIVE_SPACE_ID", "P0_EGRESS_PROXY_HOST", "P0_EGRESS_PROXY_PORT",
 )
 API_DEFAULTS = {
     "SERVER_PORT": "18180", "MYSQL_HOST": "mysql", "MYSQL_PORT": "3306", "MYSQL_DATABASE": "nux_buildcare",
-    "MYSQL_USERNAME": "buildcare", "MYSQL_SSL_MODE": "PREFERRED", "P0_ENVIRONMENT": "development",
+    "MYSQL_USERNAME": "buildcare", "MYSQL_SSL_MODE": "PREFERRED", "P0_ENVIRONMENT": "development", "SPRING_FLYWAY_ENABLED": "true",
     "P0_PUBLIC_BASE_URL": "", "SESSION_COOKIE_SECURE": "false", "P0_EGRESS_PROXY_HOST": "", "P0_EGRESS_PROXY_PORT": "0",
 }
 ASSIGNMENT = re.compile(r"^(\s*(?:export\s+)?)([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(.*)$")
@@ -159,6 +159,9 @@ def prepare(root: Path = ROOT) -> None:
     document = EnvDocument.load(path)
     current = document.values()
     example = read_env(root / ".env.example")
+    runtime_user, runtime_password = current.get("API_MYSQL_USERNAME", ""), current.get("API_MYSQL_PASSWORD", "")
+    if bool(runtime_user) != bool(runtime_password):
+        raise ConfigurationError("API专用数据库账号与密码必须成对在本机配置")
     additions = {key: value for key, value in example.items() if key not in current}
     for key in ("P0_ENVIRONMENT", "SESSION_COOKIE_SECURE"):
         if key not in current: additions[key] = API_DEFAULTS[key]
@@ -169,6 +172,8 @@ def prepare(root: Path = ROOT) -> None:
         document.save(path)
         current = document.values()
     api = {key: current.get(key, API_DEFAULTS.get(key, "")) for key in API_KEYS}
+    if runtime_user:
+        api["MYSQL_USERNAME"], api["MYSQL_PASSWORD"] = runtime_user, runtime_password
     api_text = "".join(f"{key}={quote_value(value)}\n" for key, value in api.items())
     test = {
         "TEST_DB_URL": "jdbc:mysql://mysql:3306/nux_buildcare_test?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true",

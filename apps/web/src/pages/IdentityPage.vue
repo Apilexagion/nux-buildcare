@@ -29,7 +29,8 @@ onMounted(load)
     <template v-else><div class="panel-heading"><h2>{{ session.bound ? '身份已绑定' : '已登录，等待人员绑定' }}</h2><span class="status-badge" :class="session.bound ? 'status-badge--local_verified' : 'status-badge--configured_unverified'">{{ session.bound ? '已绑定' : '待绑定' }}</span></div>
       <dl class="description-list"><div><dt>身份来源</dt><dd>{{ providerName(session.provider) }}</dd></div><div v-if="session.displayName"><dt>人员姓名</dt><dd>{{ session.displayName }}</dd></div><div v-if="session.role"><dt>系统角色</dt><dd>{{ session.role }}</dd></div><div><dt>人员绑定</dt><dd>{{ session.bound ? '已完成' : '尚未完成' }}</dd></div></dl>
       <p v-if="!session.bound">请打开项目负责人发送的邀请链接，使用单独提供的验证码完成绑定。</p>
-      <div class="notice"><p>{{ session.bound ? '当前仅验证身份接入，业务功能将在后续阶段开放。' : '完成内部人员绑定后，系统才能确认业务角色与授权项目。' }}</p></div>
+      <div class="notice"><p>{{ session.bound ? '业务功能按角色与项目授权开放，访问时会重新确认权限。' : '完成内部人员绑定后，系统才能确认业务角色与授权项目。' }}</p></div>
+      <RouterLink v-if="session.bound && ['ADMIN', 'SUPER_ADMIN'].includes(session.role || '')" class="text-link" to="/admin/users">进入人员管理</RouterLink>
       <div class="stack-actions"><van-button v-if="!session.bound" type="primary" block to="/bind">输入邀请信息</van-button><van-button block plain @click="load">刷新身份状态</van-button></div>
     </template>
   </section>

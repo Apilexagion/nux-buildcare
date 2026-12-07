@@ -33,7 +33,7 @@ const navigation = [
       </div>
     </header>
     <nav class="app-nav" aria-label="接入验证导航"><div class="nav-inner"><RouterLink v-for="item in navigation" :key="item.to" :to="item.to">{{ item.label }}</RouterLink></div></nav>
-    <main id="main" class="page-shell" tabindex="-1"><RouterView /></main>
-    <footer class="app-footer">P0 接入验证 · 状态以服务实际返回为准</footer>
+    <main id="main" class="page-shell" tabindex="-1"><RouterView :key="$route.path" /></main>
+    <footer class="app-footer">{{ $route.path.startsWith('/admin/') ? '工程整改与售后' : 'P0 接入验证 · 状态以服务实际返回为准' }}</footer>
   </van-config-provider>
 </template>

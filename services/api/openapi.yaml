@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: 工程整改 P0 技术接入验证接口
-  version: 0.1.0
+  title: 工程整改接入验证与人员权限基础接口
+  version: 0.2.0
   description: >-
-    仅覆盖最小技术接入。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
+    P1人员权限为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
     微盘/NAS、固定出口、真机和冷启动已通过。overall 固定为 BLOCKED，自动清理固定关闭。
 servers:
   - url: /api/v1
@@ -160,6 +160,180 @@ paths:
         '204': {description: 会话已失效}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/users:
+    get:
+      summary: 管理员或超管查询未软删除人员目录
+      security: [{sessionCookie: []}]
+      parameters:
+        - {name: q, in: query, schema: {type: string, maxLength: 100}, description: 姓名或电话的字面包含搜索}
+        - {name: role, in: query, schema: {$ref: '#/components/schemas/Role'}}
+        - {name: status, in: query, schema: {type: string, enum: [ACTIVE, DISABLED]}}
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: 不包含外部UserID、OpenID或身份凭证
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PersonPage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: 创建尚未绑定真实身份的普通业务人员
+      description: 不允许直接创建管理员或超管；无默认种子账号，不接受外部身份作为登录证明
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/NewPerson'}
+      responses:
+        '201': {$ref: '#/components/responses/PersonResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/users/{id}:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    get:
+      summary: 查看人员档案与真实绑定来源、项目关系数量
+      security: [{sessionCookie: []}]
+      responses:
+        '200': {$ref: '#/components/responses/PersonResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    patch:
+      summary: 编辑资料及单选全局角色
+      description: >-
+        管理员可编辑全部非超管档案并授予ADMIN；只有超管可授予SUPER_ADMIN。管理角色提升要求ACTIVE、真实绑定及
+        confirmHighPrivilege=true，超管另须本企业企微身份。不能修改自身角色；在任经理先交接；转专职售后审核员先移除全部成员关系。
+        已绑定人员不能直接修改preferredProvider。权限版本变化使既有会话在下次请求返回401 PERMISSIONS_CHANGED。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/EditPerson'}
+      responses:
+        '200': {$ref: '#/components/responses/PersonResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+    delete:
+      summary: 仅超管可确认软删除非当前账号人员
+      description: 在任经理须先交接；保留历史人员、真实绑定及审计，移除项目成员关系并撤销未消费邀请。禁止删除最后有效超管。
+      security: [{sessionCookie: [], csrfToken: []}]
+      parameters:
+        - {name: expectedVersion, in: query, required: true, schema: {type: integer, minimum: 1}}
+        - {name: confirm, in: query, required: true, schema: {type: boolean, const: true}}
+      responses:
+        '204': {description: 已软删除，不物理删除历史人员或审计}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/users/{id}/status:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    patch:
+      summary: 停用或恢复人员，停用实时撤销旧会话
+      description: 不允许停用自身、在任经理或最后有效超管。全局安全锁串行保护并发变更，事务内重新核验操作者权限版本与真实绑定。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, expectedVersion]
+              properties:
+                status: {type: string, enum: [ACTIVE, DISABLED]}
+                expectedVersion: {type: integer, minimum: 1}
+      responses:
+        '200': {$ref: '#/components/responses/PersonResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+  /admin/users/{id}/invites:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    get:
+      summary: 查询最近50个邀请的脱敏状态
+      security: [{sessionCookie: []}]
+      responses:
+        '200':
+          description: 无token或验证码，无法再次取回交付材料
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/InviteInfo'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      summary: 管理会话为已启用非超管签发短时单次邀请
+      description: >-
+        首次绑定须匹配preferredProvider；已有真实绑定可经新的OAuth和核验增加另一来源。数据库只存摘要。
+        同人员同来源的旧未消费邀请自动撤销。本次响应一次显示token与验证码，由操作者分渠道交付，不自动发送消息，不写日志或前端持久化。
+      security: [{sessionCookie: [], csrfToken: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [wecom, wechat]}
+                expiresInMinutes: {type: integer, minimum: 5, maximum: 1440, default: 60}
+      responses:
+        '201':
+          description: 仅本次可见的敏感交付材料，禁止两项一起转发
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IssuedInvite'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '503': {$ref: '#/components/responses/Unavailable'}
+  /admin/invites/{id}/revoke:
+    parameters:
+      - {$ref: '#/components/parameters/Identifier'}
+    post:
+      summary: 撤销尚未消费的邀请
+      security: [{sessionCookie: [], csrfToken: []}]
+      responses:
+        '204': {description: 已撤销或此前已终结，不返回交付材料}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /admin/audit-events:
+    get:
+      summary: 仅超管只读查看人员管理审计
+      description: 不提供修改或删除审计接口；数据库触发器拒绝UPDATE及DELETE，保留删除人员的历史快照，不记录邀请材料或平台凭证。
+      security: [{sessionCookie: []}]
+      parameters:
+        - {$ref: '#/components/parameters/Page'}
+        - {$ref: '#/components/parameters/PageSize'}
+      responses:
+        '200':
+          description: 按id倒序分页的不可变事件
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total, page, pageSize]
+                properties:
+                  total: {type: integer}
+                  page: {type: integer}
+                  pageSize: {type: integer}
+                  items: {type: array, items: {$ref: '#/components/schemas/AuditEvent'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
 components:
   securitySchemes:
     sessionCookie:
@@ -173,19 +347,42 @@ components:
       name: X-CSRF-Token
       description: 从当前 /me 响应获取；OAuth 和绑定完成后轮换
   parameters:
+    Identifier:
+      name: id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    Page:
+      name: page
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100000, default: 1}
+    PageSize:
+      name: pageSize
+      in: query
+      schema: {type: integer, minimum: 1, maximum: 100, default: 20}
     Provider:
       name: provider
       in: path
       required: true
       schema: {type: string, enum: [wecom, wechat]}
   responses:
+    PersonResult:
+      description: 最新人员档案，version供下一次编辑/停用/删除作乐观并发校验
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Person'}
+    Conflict:
+      description: 版本冲突、在任经理/成员守卫、二次确认、自身保护、最后有效超管或真实身份条件不满足
+      content:
+        application/json:
+          schema: {$ref: '#/components/schemas/Error'}
     BadRequest:
       description: 请求格式、state 或邀请核验失败
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
     Unauthorized:
-      description: 未登录、账号停用或身份绑定已撤销
+      description: 未登录、账号停用、身份绑定已撤销或权限版本变化需要重新登录
       content:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
@@ -205,6 +402,83 @@ components:
         application/json:
           schema: {$ref: '#/components/schemas/Error'}
   schemas:
+    Role:
+      type: string
+      enum: [SUPER_ADMIN, ADMIN, PROJECT_MANAGER, DESIGNER, WORKER, CUSTOMER, AFTERSALES_REVIEWER]
+    NewPerson:
+      type: object
+      required: [displayName, role, preferredProvider]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 50}
+        phone: {type: [string, 'null'], maxLength: 32}
+        role: {type: string, enum: [PROJECT_MANAGER, DESIGNER, WORKER, CUSTOMER, AFTERSALES_REVIEWER]}
+        preferredProvider: {type: string, enum: [wecom, wechat]}
+    EditPerson:
+      type: object
+      required: [displayName, role, expectedVersion]
+      properties:
+        displayName: {type: string, minLength: 1, maxLength: 50}
+        phone: {type: [string, 'null'], maxLength: 32}
+        role: {$ref: '#/components/schemas/Role'}
+        preferredProvider: {type: [string, 'null'], enum: [wecom, wechat, null]}
+        expectedVersion: {type: integer, minimum: 1}
+        confirmHighPrivilege: {type: boolean, default: false}
+    Person:
+      type: object
+      required: [id, displayName, role, status, bound, boundProviders, version, managedProjectCount, memberProjectCount, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        displayName: {type: string}
+        phone: {type: [string, 'null']}
+        role: {$ref: '#/components/schemas/Role'}
+        status: {type: string, enum: [ACTIVE, DISABLED]}
+        preferredProvider: {type: [string, 'null'], enum: [wecom, wechat, null]}
+        bound: {type: boolean}
+        boundProviders: {type: array, items: {type: string, enum: [wecom, wechat]}, uniqueItems: true}
+        version: {type: integer, minimum: 1}
+        managedProjectCount: {type: integer, minimum: 0}
+        memberProjectCount: {type: integer, minimum: 0}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PersonPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Person'}}
+        total: {type: integer, minimum: 0}
+        page: {type: integer, minimum: 1}
+        pageSize: {type: integer, minimum: 1}
+    InviteInfo:
+      type: object
+      required: [id, provider, status, expiresAt, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        provider: {type: string, enum: [wecom, wechat]}
+        status: {type: string, enum: [PENDING, EXPIRED, CONSUMED, REVOKED, LOCKED]}
+        expiresAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    IssuedInvite:
+      type: object
+      required: [id, provider, token, verificationCode, expiresAt, deliveryInstruction]
+      properties:
+        id: {type: string, format: uuid}
+        provider: {type: string, enum: [wecom, wechat]}
+        token: {type: string, pattern: '^[A-Za-z0-9_-]{43}$', description: 256位随机令牌，仅本次响应可见}
+        verificationCode: {type: string, pattern: '^[0-9]{8}$', description: 密码学随机核验码，须与令牌通过独立渠道交付}
+        expiresAt: {type: string, format: date-time}
+        deliveryInstruction: {type: string}
+    AuditEvent:
+      type: object
+      required: [id, action, actorUserId, targetUserId, createdAt]
+      properties:
+        id: {type: integer}
+        action: {type: string}
+        actorUserId: {type: string, format: uuid}
+        targetUserId: {type: string, format: uuid}
+        requestId: {type: [string, 'null']}
+        beforeSnapshot: {type: [object, 'null']}
+        afterSnapshot: {type: [object, 'null']}
+        createdAt: {type: string, format: date-time}
     Error:
       type: object
       required: [code, message]
@@ -219,6 +493,7 @@ components:
         authenticated: {type: boolean, const: true}
         bound: {type: boolean}
         provider: {type: string, enum: [wecom, wechat]}
+        userId: {type: string, format: uuid, description: 仅绑定人员返回，不是外部UserID或OpenID}
         displayName: {type: string}
         role: {type: string, enum: [SUPER_ADMIN, ADMIN, PROJECT_MANAGER, DESIGNER, WORKER, CUSTOMER, AFTERSALES_REVIEWER]}
         csrfToken: {type: string, description: 当前浏览器会话的 CSRF 凭据，不得持久化到日志}

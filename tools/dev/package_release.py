@@ -85,7 +85,7 @@ def allowed_name(name: str, *, artifact: bool = False) -> None:
         raise ReleaseError("部署清单含敏感或保留文件名。")
     if filename.startswith(".env") and not (filename == ".env.example" or filename.startswith(".env.") and filename.endswith(".example")):
         raise ReleaseError("部署清单含本机环境文件。")
-    if path.suffix.casefold() in {".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".log", ".pyc", ".dump", ".bak", ".backup"} or re.fullmatch(r"ssh_host_.+_key", filename):
+    if path.suffix.casefold() in {".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".log", ".pyc", ".dump", ".bak", ".backup"} or filename.endswith((".delivery.json", ".invite.sql")) or re.fullmatch(r"ssh_host_.+_key", filename):
         raise ReleaseError("部署清单含凭证、备份或运行文件。")
     if any(x in {"target", "dist"} for x in parts) and not artifact:
         raise ReleaseError("构建产物不得作为已跟踪源码混入。")
@@ -114,24 +114,45 @@ def read_checked(root: Path, path: Path) -> bytes:
     return data
 
 
-def file_record(root: Path, name: str) -> dict:
-    data = read_checked(root, root / name)
+def file_record(root: Path, name: str, path: Path | None = None) -> dict:
+    data = read_checked(root, root / name if path is None else path)
     return {"path": name, "bytes": len(data), "sha256": hashlib.sha256(data).hexdigest()}
 
 
-def walk_files(root: Path, directory: Path) -> list[str]:
+def web_input(root: Path, web_dist: Path | None = None) -> Path:
+    directory = root / DIST if web_dist is None else web_dist
+    if not directory.is_absolute():
+        directory = root / directory
+    directory = checked_path(root, directory)
+    relative = directory.relative_to(root).as_posix()
+    # 只豁免专用构建暂存目录.runtime，不能把凭证/备份目录指定成H5输入。
+    if relative != DIST:
+        inspection_name = "build-staging/" + relative.removeprefix(".runtime/") if relative.startswith(".runtime/") else relative
+        allowed_name(inspection_name + "/placeholder", artifact=relative.startswith(DIST + "/"))
+    if not directory.is_dir():
+        raise ReleaseError("H5构建输入不是普通目录。")
+    return directory
+
+
+def artifact_path(root: Path, name: str, web_dist: Path) -> Path:
+    return web_dist / name.removeprefix(DIST + "/") if name.startswith(DIST + "/") else root / name
+
+
+def walk_files(root: Path, directory: Path, base: Path | None = None) -> list[str]:
     checked_path(root, directory)
     if not directory.is_dir():
         raise ReleaseError("H5构建目录缺失。")
     result = []
+    base = directory if base is None else base
     for path in sorted(directory.iterdir()):
         checked_path(root, path)
+        name = DIST + "/" + path.relative_to(base).as_posix()
         if path.is_dir():
             # 先检查名称再遍历，不进入伪装的私密目录。
-            allowed_name(path.relative_to(root).as_posix() + "/placeholder", artifact=True)
-            result.extend(walk_files(root, path))
+            allowed_name(name + "/placeholder", artifact=True)
+            result.extend(walk_files(root, path, base))
         else:
-            result.append(path.relative_to(root).as_posix())
+            result.append(name)
     return result
 
 
@@ -167,9 +188,10 @@ def clean_commit(root: Path) -> str:
     return git(root, "rev-parse", "HEAD").decode("ascii").strip()
 
 
-def capture(root: Path) -> dict:
+def capture(root: Path, web_dist: Path | None = None) -> dict:
+    directory = web_input(root, web_dist)
     sources = sorted(x for x in git(root, "ls-files", "-z").decode("utf-8").split("\0") if x)
-    artifacts = sorted([JAR] + walk_files(root, root / DIST))
+    artifacts = sorted([JAR] + walk_files(root, directory))
     if DIST + "/index.html" not in artifacts:
         raise ReleaseError("H5构建缺少index.html。")
     # 全部名称先过闸，再读取任何文件；已跟踪凭证也不能被读取或打包。
@@ -181,7 +203,8 @@ def capture(root: Path) -> dict:
     if len({x.casefold() for x in names}) != len(names):
         raise ReleaseError("部署清单有重复或大小写冲突路径。")
     check_jar(root)
-    return {"sourceFiles": [file_record(root, x) for x in sources], "artifacts": [file_record(root, x) for x in artifacts]}
+    return {"webDistInput": directory.relative_to(root).as_posix(), "sourceFiles": [file_record(root, x) for x in sources],
+            "artifacts": [file_record(root, x, artifact_path(root, x, directory)) for x in artifacts]}
 
 
 def output_dir(root: Path) -> Path:
@@ -199,16 +222,17 @@ def validate_provenance(provenance: dict, commit: str, state: dict) -> None:
             or provenance.get("sourceCommit") != commit or provenance.get("evidenceMode") != MODE
             or not provenance.get("limitations") or any(provenance.get(key) != value for key, value in state.items())):
         raise ReleaseError("源码或构建产物与证据快照不符；停止打包。")
+    archive_name(provenance["webDistInput"])
     records = {x["path"]: x for x in state["sourceFiles"]}
     evidence = provenance.get("testEvidence")
     if not isinstance(evidence, list) or not evidence or any(not isinstance(x, dict) or not x.get("path", "").startswith("docs/testing/") or records.get(x.get("path")) != x for x in evidence):
         raise ReleaseError("产物快照缺少匹配的已提交测试证据。")
 
 
-def record_evidence(root: Path, evidence: list[str]) -> Path:
+def record_evidence(root: Path, evidence: list[str], web_dist: Path | None = None) -> Path:
     """恢复证据快照，不伪称事后快照能证明历史编译输入。"""
     commit = clean_commit(root)
-    state = capture(root)
+    state = capture(root, web_dist)
     source_records = {x["path"]: x for x in state["sourceFiles"]}
     if not evidence or len(set(evidence)) != len(evidence) or any(x not in source_records or not x.startswith("docs/testing/") for x in evidence):
         raise ReleaseError("须指定已提交且无重复的docs/testing测试证据。")
@@ -216,7 +240,7 @@ def record_evidence(root: Path, evidence: list[str]) -> Path:
                 "evidenceMode": MODE,
                 "limitations": "事后恢复的既有产物快照；关联历史测试证据并检测后续漂移，不能独立证明历史编译使用了该源码，也不是新的构建或测试通过记录。",
                 "testEvidence": [source_records[x] for x in evidence], **state}
-    if state != capture(root) or clean_commit(root) != commit:
+    if state != capture(root, web_dist) or clean_commit(root) != commit:
         raise ReleaseError("记录期间源码或产物发生变化。")
     output_dir(root)
     path = checked_path(root, provenance_path(root, commit), missing=True)
@@ -253,6 +277,7 @@ def verify_release(root: Path, package: Path) -> dict:
                 state["artifacts" if name == JAR or name.startswith(DIST + "/") else "sourceFiles"].append(record)
             for entries in state.values():
                 entries.sort(key=lambda x: x["path"])
+            state["webDistInput"] = manifest["buildProvenance"]["webDistInput"]
             if not {JAR, DIST + "/index.html"}.issubset(expected):
                 raise ReleaseError("部署包缺少API或H5必需产物。")
             validate_provenance(manifest["buildProvenance"], manifest["sourceCommit"], state)
@@ -270,9 +295,10 @@ def verify_release(root: Path, package: Path) -> dict:
         raise ReleaseError("部署包或清单格式无效。") from None
 
 
-def package_release(root: Path) -> Path:
+def package_release(root: Path, web_dist: Path | None = None) -> Path:
     commit = clean_commit(root)
-    state = capture(root)
+    directory = web_input(root, web_dist)
+    state = capture(root, directory)
     try:
         provenance = json.loads(read_checked(root, provenance_path(root, commit)))
     except (FileNotFoundError, ValueError, ReleaseError):
@@ -288,13 +314,13 @@ def package_release(root: Path) -> Path:
     try:
         with zipfile.ZipFile(temporary, "x", zipfile.ZIP_DEFLATED) as archive:
             for record in manifest["files"]:
-                data = read_checked(root, root / record["path"])
+                data = read_checked(root, artifact_path(root, record["path"], directory))
                 if len(data) != record["bytes"] or hashlib.sha256(data).hexdigest() != record["sha256"]:
                     raise ReleaseError("打包期间输入发生变化。")
                 archive.writestr(record["path"], data)
             archive.writestr(MANIFEST, json.dumps(manifest, ensure_ascii=False, indent=2) + "\n")
         verify_release(root, temporary)
-        if state != capture(root) or clean_commit(root) != commit:
+        if state != capture(root, directory) or clean_commit(root) != commit:
             raise ReleaseError("打包期间源码或产物发生变化。")
         # 排他创建，避免并发或同提交覆盖；失败时仅清除本次新建文件。
         created = False
@@ -321,16 +347,19 @@ def main() -> None:
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--record-evidence", nargs="+", metavar="TEST_RECORD", help="关联已提交测试记录，恢复既有产物哈希快照；不等同重新构建")
     group.add_argument("--verify", type=Path, metavar="ZIP", help="独立检查部署ZIP路径、清单与逐文件SHA256")
+    parser.add_argument("--web-dist", type=Path, metavar="DIRECTORY", help="本项目内已构建H5输入目录；归档路径仍为apps/web/dist，默认使用该目录")
     args = parser.parse_args()
     try:
         if args.record_evidence:
-            print("已恢复既有产物证据快照：" + str(record_evidence(ROOT, args.record_evidence)))
+            print("已恢复既有产物证据快照：" + str(record_evidence(ROOT, args.record_evidence, args.web_dist)))
             print("模式：" + MODE + "；仅关联既有测试并检测后续漂移，不证明历史编译输入。")
         elif args.verify:
+            if args.web_dist is not None:
+                raise ReleaseError("独立验包不使用本机H5构建目录，请省略--web-dist。")
             manifest = verify_release(ROOT, args.verify.absolute())
             print("部署包清单及SHA256校验通过，文件数：" + str(len(manifest["files"])))
         else:
-            package = package_release(ROOT)
+            package = package_release(ROOT, args.web_dist)
             print("P0本地部署包：" + str(package))
             print("SHA256：" + hashlib.sha256(read_checked(ROOT, package)).hexdigest())
     except (ReleaseError, OSError, subprocess.CalledProcessError) as error:

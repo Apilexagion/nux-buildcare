@@ -31,7 +31,9 @@ python tools/dev/prepare_env.py
 | `.private/api.env` | 明确 API 白名单：运行端口、业务数据库连接、环境/公共源/会话安全、企微与微信身份配置、微盘 space_id、出口代理；不含 root 密码、测试库凭证、微盘独立 Secret、NAS 路径或未知键 |
 | `.private/test.env` | 仅 `TEST_DB_URL`、`TEST_DB_USERNAME`、`TEST_DB_PASSWORD`；URL 固定为本项目独立 `nux_buildcare_test`，不包含 OAuth/微盘/NAS/root 凭证 |
 
-`api.env` 供 Compose `env_file` 使用，采用引用与转义防止 `$` 插值并保留反斜杠/引号；`test.env` 供 `docker run --env-file` 使用，为原始单行值。不要交换两者的加载方式。`maven.ps1` 普通构建不加载环境文件，只有 `-Integration` 测试容器读取 `test.env`，不会读取 API 运行凭证。
+`api.env`供Compose env_file使用，引用与转义防止$插值并保留反斜杠/引号；test.env仅为历史兼容保留的原始单行格式，不要交换加载方式。当前maven.ps1 -Integration通过ci_api.py --local创建随机隔离空库、公开夹具凭证和临时源码副本，不再读取或生成test.env；普通构建也不加载配置或连接P0网络。
+
+P1的API_MYSQL_USERNAME/API_MYSQL_PASSWORD成对覆盖API私密连接，原MYSQL_PASSWORD继续用于MySQL初始化及受控备份，不能替换为runtime密码。production还须SPRING_FLYWAY_ENABLED=false。prepare_database_access.py --kind migration或runtime只准备独占ACL文件，不执行SQL、不改.env或服务；后续显式迁移/合并见[受控升级](../p1-database-upgrade.md)。
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools/dev/maven.ps1

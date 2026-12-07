@@ -188,7 +188,15 @@ class LocalCredentialsTests(unittest.TestCase):
         self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
         text = raw.decode("utf-8-sig")
         self.assertNotIn(".private/api.env", text)
-        self.assertIn("if ($Integration) { $argsList += @('--env-file', '.private/test.env') }", text)
+        self.assertNotIn(".private/test.env", text)
+        self.assertNotIn("prepare_env", text)
+        self.assertNotIn("nux-buildcare-p0_default", text)
+        self.assertNotIn("--env-file", text)
+        integration = text.split("if ($Integration) {", 1)[1].split("\n  }", 1)[0]
+        self.assertIn("'tools/dev/ci_api.py', '--local'", integration)
+        self.assertIn("& python @testArguments", integration)
+        self.assertIn("if ($LASTEXITCODE -ne 0)", integration)
+        self.assertIn("return", integration)
 
     def test_safe_path_allows_plain_new_output_and_rejects_escape_directory_or_network(self):
         prepare.safe_path(self.root / "new-private" / "api.env")

@@ -20,6 +20,7 @@ final class Secrets {
         RANDOM.nextBytes(bytes);
         return HexFormat.of().formatHex(bytes);
     }
+    static String randomVerificationCode() { return String.format(java.util.Locale.ROOT, "%08d", RANDOM.nextInt(100_000_000)); }
     static String hash(String value) {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8))); }
         catch (NoSuchAlgorithmException ex) { throw new IllegalStateException("SHA-256 unavailable"); }
