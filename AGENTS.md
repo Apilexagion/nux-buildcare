@@ -56,6 +56,8 @@ P5源码提交f63f537a，完整包.runtime/releases/buildcare-p0-local-f63f537a.
 
 P5运维增量最终146项工具测试及2真实MySQL E2E/19类检查通过；数据库采集器25单元和真实V1–V12/41表10检查，专用列级权限/无角色、TLS实际连接/身份及错误路径通过，不代表账号REQUIRE SSL属性已由采集器核查。最终来源与资源清理汇总.runtime/p5-ops/final-20261208/final-ops-verification.json，阶段记录docs/progress/2026-12-08-p5-ops.md。仅用同次最终API JAR及50文件Web生成新包，不覆写旧包，不push或部署。工具客户端官方来源可重建配方必须保留docs/binlog-recovery.md；RPM/二进制/私钥不打包。
 
+最新运维源码e64854bc，完整包.runtime/releases/buildcare-p0-local-e64854bc.zip独立验包444项通过，SHA256 be16d7854101e259e136a7c21edf5a05ceea6698d74be82c002c939195964f21；见docs/progress/2026-12-08-p5-ops-delivery.md。后补回执不在包内，不再为包含自身重复打包。旧f63包保留；运行旧P0三容器ID未变，未push/部署。
+
 P4最新本地证据为docs/testing/2026-12-07-p4-local.md：正式统一75单元/132真实MySQL与HTTP IT、250前端/13浏览器图通过，V1–V9为33表/33trigger，24备份单元/最终约束真实恢复/6Guard通过。最终CI JAR SHA256为897913e76eaacd6d592782fdd96531792809fc626570128cddc9d46c5678b50d，最终同一JAR的12项production最小账号/迁移/反向权限probe通过且资源已清；Web仅.runtime/p4-build/web-dist-r1的45文件。售后及完整非CLOSED责任人/待办交接已接通，ADMIN不能售后审核，审核员只能专属最小入口。软删父项目全域过滤和超管审计只读留档不得放松，retain仅精确既有link。P1–P4仍未部署。P5副本继续推进NAS/下载/归档租约及通知，不整树覆盖P4；自动清理关闭。下述P1–P3为对应历史证据。
 
 P3最新本地证据为docs/testing/2026-12-07-p3-local.md：最终74单元、86真实集成的限定沿用、190前端、11浏览器交互/14图，28表/24trigger恢复、10项最小账号及7项镜像卷复建通过；隔离Web为.runtime/p3-build/web-dist-r1。整改/隐蔽、真实整改统计及未完成整改/待办交接已接通，售后仍待P4；通知仅Outbox持久化。SafeHTTP已补完整响应体绝对deadline，不重复修复。P1–P3均未部署，运行dist不能覆盖。P4/P5副本仅ignored .runtime，整合时核manifest逐文件，禁止整树覆盖更新后的正式API；不能把副本测试当正式整合完成。下述P1/P2段落保留对应历史证据。

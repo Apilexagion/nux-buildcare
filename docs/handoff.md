@@ -80,3 +80,5 @@ P6[试点、培训、恢复与验收材料](pilot/README.md)已经准备，均�
 [项目指标](project-metrics.md)审查修复后31项、[主机总量](host-metrics.md)25项通过；先前旧P0三容器/当前Windows正常采样限定沿用，未重采或改变服务。指标报告可经本地受控JSON接入监控，不支持UNC或直接消费Prometheus；报告发布、周期监督和真实通知仍须部署。[最终运维测试](testing/2026-12-08-p5-ops.md)固定新来源/证据，业务API/Web源码未变，最终CI JAR及50文件隔离Web仍沿用，禁止混入工作区旧P4 target。
 
 [数据库指标](database-metrics.md)25单元、1真实Docker E2E/10检查通过；用SHA绑定最终JAR在独占新实例迁移V1–V12/41表，验证专用列级只读、聚合状态/租约/原始年龄、空语义、TLS/UUID/环境隔离及反向权限，全部资源精确清理。当前运维增量合计146工具测试、2真实MySQL E2E/19类检查；根来源、历史报告契约与清理复核汇总`.runtime/p5-ops/final-20261208/final-ops-verification.json`。真实账号/周期发布/独立收件没有部署，慢查询仅累计数，不能当作慢日志/速率或真实生产已接入。
+
+最新运维源码已提交`e64854bcf3c2ab22b83512f687dab89ce369f4d8`，完整包`.runtime/releases/buildcare-p0-local-e64854bc.zip`独立验包444项通过，26,366,185字节，SHA256 `be16d7854101e259e136a7c21edf5a05ceea6698d74be82c002c939195964f21`，见[运维交付回执](progress/2026-12-08-p5-ops-delivery.md)。旧f63包保留；本段及新回执属于后补文档，不声称被包包含，不因之重测未变API/Web或循环打包。未push、部署或改变原P0运行。
