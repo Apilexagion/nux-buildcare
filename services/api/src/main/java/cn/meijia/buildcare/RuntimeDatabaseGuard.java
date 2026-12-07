@@ -27,6 +27,23 @@ final class RuntimeDatabaseGuard {
             Map.entry("projects", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("project_members", Set.of("SELECT", "INSERT", "DELETE")),
             Map.entry("project_audit_events", Set.of("SELECT", "INSERT")),
+            Map.entry("files", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("file_uploads", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("file_upload_parts", Set.of("SELECT", "INSERT")),
+            Map.entry("file_transfer_jobs", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("file_links", Set.of("SELECT", "INSERT")),
+            Map.entry("file_capacity", Set.of("SELECT", "UPDATE")),
+            Map.entry("file_events", Set.of("SELECT", "INSERT")),
+            Map.entry("rectifications", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("rectification_submissions", Set.of("SELECT", "INSERT")),
+            Map.entry("rectification_reviews", Set.of("SELECT", "INSERT")),
+            Map.entry("hidden_records", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("hidden_record_versions", Set.of("SELECT", "INSERT")),
+            Map.entry("business_command_keys", Set.of("SELECT", "INSERT")),
+            Map.entry("business_audit_events", Set.of("SELECT", "INSERT")),
+            Map.entry("business_events", Set.of("SELECT", "INSERT")),
+            Map.entry("work_todos", Set.of("SELECT", "INSERT", "UPDATE")),
+            Map.entry("notification_outbox", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("flyway_schema_history", Set.of("SELECT")));
 
     RuntimeDatabaseGuard(P0Settings settings, Environment environment, JdbcTemplate jdbc) {

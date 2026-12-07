@@ -1,6 +1,7 @@
 # 必须先运行真实MySQL集成测试，使用本项目已验证的构建产物。
 FROM eclipse-temurin:17-jre-jammy@sha256:fd8fcfc0a08450cb9989b780d5c2d4e62d10d94bb7a0624e41d5431dc09fbaf9
-RUN groupadd --system buildcare && useradd --system --gid buildcare --home-dir /app buildcare
+RUN groupadd --system buildcare && useradd --system --gid buildcare --home-dir /app buildcare \
+    && mkdir -p /var/lib/buildcare/files && chown buildcare:buildcare /var/lib/buildcare/files
 WORKDIR /app
 COPY --chown=buildcare:buildcare services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar /app/api.jar
 USER buildcare

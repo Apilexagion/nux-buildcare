@@ -35,6 +35,9 @@ COMPOSE_BASE = ["docker", "compose", "--project-name", PROJECT,
 P0_TABLES = frozenset({"flyway_schema_history", "p0_users", "p0_user_identities", "p0_identity_invites", "p0_auth_audit", "p0_oauth_diagnostics"})
 P1_TABLES = P0_TABLES | {"personnel_security_lock", "projects", "project_members", "personnel_audit_events"}
 P2_TABLES = P1_TABLES | {"project_audit_events"}
+P3_TABLES = P2_TABLES | {"files", "file_uploads", "file_upload_parts", "file_transfer_jobs", "file_links", "file_capacity", "file_events",
+                         "rectifications", "rectification_submissions", "rectification_reviews", "hidden_records", "hidden_record_versions", "business_command_keys", "business_audit_events",
+                         "business_events", "work_todos", "notification_outbox"}
 TRIGGERS = {
     "personnel_audit_no_update": "CREATE TRIGGER personnel_audit_no_update BEFORE UPDATE ON personnel_audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audit events are immutable'",
     "personnel_audit_no_delete": "CREATE TRIGGER personnel_audit_no_delete BEFORE DELETE ON personnel_audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audit events are immutable'",
@@ -48,7 +51,18 @@ TRIGGERS.update({
     "project_audit_no_update": "CREATE TRIGGER project_audit_no_update BEFORE UPDATE ON project_audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audit events are immutable'",
     "project_audit_no_delete": "CREATE TRIGGER project_audit_no_delete BEFORE DELETE ON project_audit_events FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audit events are immutable'",
 })
-SCHEMA_TRIGGERS = {P0_TABLES: frozenset(), P1_TABLES: P1_TRIGGER_NAMES, P2_TABLES: frozenset(TRIGGERS)}
+P2_TRIGGER_NAMES = frozenset(TRIGGERS)
+for _table, _prefix in (("file_events", "file_events"), ("rectification_submissions", "rectification_submissions"),
+                        ("rectification_reviews", "rectification_reviews"), ("hidden_record_versions", "hidden_record_versions"),
+                        ("business_command_keys", "business_command_keys"), ("business_audit_events", "business_audit"),
+                        ("business_events", "business_events")):
+    for _action in ("update", "delete"):
+        _name = _prefix + "_no_" + _action
+        TRIGGERS[_name] = f"CREATE TRIGGER {_name} BEFORE {_action.upper()} ON {_table} FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT='Audit events are immutable'"
+for _table in ("rectifications", "hidden_records"):
+    _name = _table + "_versions"
+    TRIGGERS[_name] = f"CREATE TRIGGER {_name} BEFORE UPDATE ON {_table} FOR EACH ROW SET NEW.version=OLD.version+1"
+SCHEMA_TRIGGERS = {P0_TABLES: frozenset(), P1_TABLES: P1_TRIGGER_NAMES, P2_TABLES: P2_TRIGGER_NAMES, P3_TABLES: frozenset(TRIGGERS)}
 
 
 
@@ -384,7 +398,7 @@ def normalize_dump(text: str) -> RestorePlan:
         if pair == ["CREATE", "TABLE"]:
             require(len(tokens) > 4 and tokens[2][0] in ("word", "identifier") and tokens[3] == ("symbol", "("), "建表格式不受支持。")
             name = original[2][1]
-            require(name in P2_TABLES and name not in tables, "备份包含未知或重复项目表。")
+            require(name in P3_TABLES and name not in tables, "备份包含未知或重复项目表。")
             engine = [(index, value) for index, (kind, value) in enumerate(tokens) if kind == "word" and value == "ENGINE"]
             require(len(engine) == 1 and [x[1] for x in tokens[engine[0][0] + 1:engine[0][0] + 3]] == ["=", "INNODB"], "只允许本项目 InnoDB 表。")
             # 表定义不能调用任意服务器函数/UDF。项目只使用这些类型/约束函数，
@@ -394,10 +408,10 @@ def normalize_dump(text: str) -> RestorePlan:
                 if tokens[index + 1] != ("symbol", "(") or kind not in ("word", "identifier"):
                     continue
                 previous = tokens[index - 1][1] if index else ""
-                require(index == 2 or (kind == "word" and value in calls) or (previous in ("KEY", "REFERENCES") and (kind == "identifier" or original[index][1] in P2_TABLES)), "建表语句包含非白名单函数或对象调用。")
+                require(index == 2 or (kind == "word" and value in calls) or (previous in ("KEY", "REFERENCES") and (kind == "identifier" or original[index][1] in P3_TABLES)), "建表语句包含非白名单函数或对象调用。")
             tables[name] = 0
         elif pair == ["DROP", "TABLE"]:
-            require(len(tokens) == 5 and values[2:4] == ["IF", "EXISTS"] and original[4][1] in P2_TABLES, "删表仅允许已知项目表的 dump 前置语句。")
+            require(len(tokens) == 5 and values[2:4] == ["IF", "EXISTS"] and original[4][1] in P3_TABLES, "删表仅允许已知项目表的 dump 前置语句。")
         elif pair == ["ALTER", "TABLE"]:
             require(len(tokens) == 5 and original[2][1] in tables and values[3] in ("DISABLE", "ENABLE") and values[4] == "KEYS", "ALTER 仅允许 dump 键开关。")
         elif pair == ["LOCK", "TABLES"]:
@@ -412,7 +426,7 @@ def normalize_dump(text: str) -> RestorePlan:
         else:
             raise VerificationError("SQL 包含非白名单语句、数据库切换或客户端指令。")
         table_sql.append(statement + ";\n")
-    require(frozenset(tables) in SCHEMA_TRIGGERS, "备份表集合不是完整的已知P0/P1/P2项目结构。")
+    require(frozenset(tables) in SCHEMA_TRIGGERS, "备份表集合不是完整的已知P0/P1/P2/P3项目结构。")
     require(set(triggers) == SCHEMA_TRIGGERS[frozenset(tables)], "备份触发器集合不完整或与项目阶段不匹配。")
     prefix = "SET NAMES utf8mb4;\nSET SESSION SQL_MODE='NO_AUTO_VALUE_ON_ZERO';\nSET SESSION TIME_ZONE='+00:00';\nSET SESSION FOREIGN_KEY_CHECKS=0;\nSET SESSION UNIQUE_CHECKS=0;\n"
     suffix = "SET SESSION FOREIGN_KEY_CHECKS=1;\nSET SESSION UNIQUE_CHECKS=1;\n"
@@ -542,7 +556,7 @@ def main() -> int:
             database(restore_schema, plan.trigger_sql, root=True)
         evidence["expectedTriggerNames"] = list(plan.trigger_names)
         actual_triggers = database(restore_schema, ("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='" + restore_schema + "' ORDER BY TRIGGER_NAME;").encode()).decode("utf-8").splitlines()
-        require(actual_triggers == list(plan.trigger_names), "恢复后的触发器集合与白名单不一致。")
+        require(sorted(actual_triggers) == sorted(plan.trigger_names), "恢复后的触发器集合与白名单不一致。")
         evidence["restoredTriggerSetVerified"] = True
         evidence["stage"] = "COMPARE_BACKUP_AND_CURRENT_SOURCE"
         restored = snapshot(restore_schema)

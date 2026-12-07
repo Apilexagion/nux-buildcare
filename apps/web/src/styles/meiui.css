@@ -172,3 +172,36 @@ p { color:var(--secondary); margin-top:8px; overflow-wrap:anywhere; }
 .project-module-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:20px; }
 .project-module { min-width:0; padding:16px 12px; background:var(--subtle); border-radius:6px; }
 @media(max-width:600px) { .project-cards,.project-form-grid { grid-template-columns:1fr; }.project-filters { grid-template-columns:1fr 1fr; }.project-filters>label:first-child { grid-column:1/-1; }.project-card-link { padding:16px; }.project-members li { align-items:flex-start; flex-wrap:wrap; }.project-member-actions { margin-left:auto; }.project-module-grid { grid-template-columns:1fr; }.project-inline-form>label { min-width:120px; } }
+
+/* P3 真实照片与整改闭环：不改变既有项目表单样式。 */
+.business-wrap,.business-prewrap { overflow-wrap:anywhere; }
+.business-prewrap { white-space:pre-wrap; }
+.business-record-list,.business-upload-list { list-style:none; margin:20px 0 0; padding:0; }
+.business-record-list>li,.business-upload-list>li { padding:20px 0; border-top:1px solid var(--line); min-width:0; overflow-wrap:anywhere; }
+.business-record-list>li>a { display:block; color:var(--ink); text-decoration:none; }
+.business-record-list h2 { font-size:16px; }
+.business-photo-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:16px 0; }
+.business-photo-grid figure { margin:0; min-width:0; }
+.business-photo-button { display:flex; width:100%; padding:0; border:1px solid var(--line); background:var(--subtle); border-radius:6px; overflow:hidden; min-height:120px; align-items:center; justify-content:center; cursor:pointer; color:var(--secondary); }
+.business-photo-button img { width:100%; height:160px; object-fit:cover; }
+.business-photo-button span { padding:12px; font-size:12px; }
+.business-photo-grid figcaption { margin-top:6px; overflow-wrap:anywhere; color:var(--secondary); font-size:12px; }
+.business-photo-grid small { display:block; color:var(--muted); }
+.business-preview { max-height:90vh; overflow-y:auto; padding:24px 20px; }
+.business-preview h2 { font-size:16px; overflow-wrap:anywhere; }
+.business-preview>img { display:block; max-width:100%; max-height:65vh; object-fit:contain; margin:20px auto; }
+.business-upload { margin:24px 0; padding-top:20px; border-top:1px solid var(--line); }
+.business-upload h3 { font-size:16px; }
+.business-upload-list strong { overflow-wrap:anywhere; min-width:0; }
+.business-upload-list label { display:block; color:var(--secondary); font-size:12px; margin:12px 0; }
+.business-upload-list progress { display:block; width:100%; height:12px; margin-top:6px; accent-color:var(--brand); }
+.business-file-pick { display:block; padding:12px; border:1px dashed var(--line); border-radius:6px; color:var(--secondary); font-size:12px; }
+.business-file-pick input { display:block; max-width:100%; margin-top:8px; font-size:12px; }
+.business-upload-list .personnel-actions { gap:8px; margin-top:12px; }
+.business-history { padding:20px 0; border-top:1px solid var(--line); }
+.business-history-list { padding-left:24px; margin:16px 0; }
+.business-history-list li { padding:12px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.business-stat-grid>a { color:var(--ink); text-decoration:none; }
+.business-stat-grid strong { font-size:28px; font-weight:600; }
+@media(max-width:600px) { .business-photo-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }.business-photo-button img { height:140px; }.business-upload-list .panel-heading { align-items:flex-start; flex-wrap:wrap; }.business-record-list .panel-heading { align-items:flex-start; }.business-record-list .status-badge { flex-shrink:0; } }
+@media(max-width:360px) { .business-photo-grid { grid-template-columns:1fr; }.business-photo-button img { height:180px; } }

@@ -196,10 +196,10 @@ describe('正式项目页面接入与可访问状态',()=>{
     const form=readFileSync(new URL('../src/pages/ProjectFormPage.vue',import.meta.url),'utf8')
     expect(form).toContain('projectEditPayload(input,replaceRegion.value)');expect(form).toContain('人工补录');expect(form).toContain("router.replace({path:'/projects/'+encodeURIComponent(data.id)")
   })
-  it('未接通业务显示文字而非零计数或伪造钻取',()=>{
+  it('接通P3统计入口，售后仍不展示假计数或伪造钻取',()=>{
     const page=readFileSync(new URL('../src/pages/ProjectHomePage.vue',import.meta.url),'utf8')
-    expect(page).toContain('尚未接通');expect(page).toContain('aria-disabled="true"');expect(page).not.toMatch(/count\s*\|\|\s*0|fake|demo|mock/i)
-    expect(readFileSync(new URL('../src/pages/ProjectTransferPage.vue',import.meta.url),'utf8')).toContain('不能视为未完成事项已交接')
+    expect(page).toContain('ProjectBusinessPanel');const panel=readFileSync(new URL('../src/components/ProjectBusinessPanel.vue',import.meta.url),'utf8');expect(panel).toContain('尚未接通');expect(panel).toContain('aria-disabled="true"');expect(panel).not.toMatch(/count\s*\|\|\s*0|fake|demo|mock/i)
+    expect(readFileSync(new URL('../src/pages/ProjectTransferPage.vue',import.meta.url),'utf8')).toContain('coverageMessage');expect(api.transferCoverageMessage({...detail.transferCoverage,integratedModules:['rectifications','todos'],pendingModules:['aftersales']})).toContain('售后事项尚未接通，不能视为完整业务交接')
   })
   it('成员页面保留独立邀请渠道、按capability开放，路径和URL不保存明文',()=>{
     const page=readFileSync(new URL('../src/pages/ProjectMembersPage.vue',import.meta.url),'utf8')

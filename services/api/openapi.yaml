@@ -1,9 +1,9 @@
 openapi: 3.1.0
 info:
-  title: 工程整改接入验证、人员权限与项目基础接口
-  version: 0.3.0
+  title: 工程整改接入验证、人员项目及整改隐蔽接口
+  version: 0.4.0
   description: >-
-    P1人员权限和P2项目基础为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
+    P1人员、P2项目及P3整改隐蔽为独立本地开发，未部署或验收，不替代P0真实接入门槛。配置齐备、本地数据库测试与模拟身份平台协议测试均不能证明真实 OAuth、
     微盘/NAS、固定出口、真机和冷启动已通过。overall 固定为 BLOCKED，自动清理固定关闭。
 servers:
   - url: /api/v1
@@ -539,7 +539,7 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/ProjectTransfer'
-      description: 仅移交项目和访问授权：新经理加入、旧经理退出并记录清单。同事务撤销旧经理签发的本项目未消费邀请，日后交回也不恢复旧邀请。整改/售后/待办业务表尚未接入，businessItemsIntegrated固定false，尚不构成完整业务事项交接验收。
+      description: 同事务交接项目、访问授权、所有未核销整改（包括REVIEW）及待办；保留已核销责任人和全部历史操作者。永久撤销旧经理签发的本项目未消费邀请。审计清单包含整改ID和待办移交ID；售后仍pending，businessItemsIntegrated=false。
   /projects/{id}/members:
     parameters:
     - $ref: '#/components/parameters/Identifier'
@@ -875,6 +875,734 @@ paths:
       - $ref: '#/components/parameters/Page'
       - $ref: '#/components/parameters/PageSize'
 
+  /projects/{projectId}/rectifications:
+    parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 读取授权项目整改列表
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RectificationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: open是非CLOSED，包含REVIEW；管理全项目，经理仅当前项目，设计师/工人/客户仅授权项目；售后审核员拒绝。
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - name: filter
+        in: query
+        schema:
+          type: string
+          enum:
+          - all
+          - open
+          - review
+          - done
+          default: all
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+    post:
+      summary: 授权业务人员发布整改
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RectificationDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RectificationCreate'
+      description: 责任人服务端取当前经理。至少一张已安全持久化的本人同项目/用途照片；全部关联、历史、事件和幂等同事务。工人也可发布。
+  /rectifications/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 读取整改全部提交和审核历史
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RectificationDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /rectifications/{id}/submissions:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    post:
+      summary: 当前经理或管理角色提交完成照片，直接进入待审
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RectificationDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RectificationSubmissionInput'
+      description: 仅PENDING/REWORK；不接单、不做AI校验。保留历次照片与提交人。
+  /rectifications/{id}/reviews:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    post:
+      summary: 管理角色审核最新待审提交
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RectificationDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RectificationReviewInput'
+      description: APPROVE进入CLOSED，REJECT进入REWORK且note必填。仅审核latestSubmissionId和当前version，不强制提交人与审核人分离。
+  /rectification-review-center:
+    get:
+      summary: 管理角色读取全项目待审中心
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RectificationPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+  /projects/{projectId}/hidden-records:
+    parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 读取授权项目隐蔽照片目录
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HiddenRecordPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      parameters:
+      - name: q
+        in: query
+        schema:
+          type: string
+          maxLength: 100
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+    post:
+      summary: 管理角色、当前经理或工人上传隐蔽照片
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HiddenRecordBatch'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HiddenRecordCreate'
+      description: 一张照片一条记录，批内原子提交。说明合并必填<=500、area可选<=100、每动作最多20张是明确技术默认。工人不能编辑说明。
+  /hidden-records/{id}:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 读取隐蔽照片及全部说明版本
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HiddenRecordDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+    patch:
+      summary: 按权限编辑隐蔽说明并保留版本
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HiddenRecordDetail'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/HiddenRecordEdit'
+      description: 管理员/超管可改全部，当前经理仅本人上传；工人连本人也不能编辑。不修改照片、上传者、原拍摄时间。
+  /projects/{id}/statistics:
+    parameters:
+    - $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 读取真实项目整改/隐蔽统计
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectStatistics'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: open含REVIEW，hidden.photos按未软删照片记录张数。售后尚未实现只返回available=false，不用假零。
+  /projects/{projectId}/business-audit-events:
+    parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    get:
+      summary: 管理员或超管读取本项目不可变业务审计
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 响应见结构；本地实现不表示真实微盘和通知发送已验收
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BusinessAuditPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      description: 没有编辑/删除接口，不包含外部凭证、临时令牌或原始平台身份。
+      parameters:
+      - $ref: '#/components/parameters/Page'
+      - $ref: '#/components/parameters/PageSize'
+
+  /todos:
+    get:
+      summary: 读取本人当前有效的整改待办
+      description: P3仅RECTIFICATION。每请求重查真实绑定、停用、权限版本、当前角色；PM仅当前负责项目的WORK，管理角色只读本人待办；售后审核员403并要求专属入口。软删或无对应业务的记录不显示，COUNT与items共用谓词。PENDING表示业务待办，不代表外部通知已发送。
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: status
+        in: query
+        schema:
+          type: string
+          enum:
+          - PENDING
+          - DONE
+          - ALL
+          default: PENDING
+      - name: page
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+          default: 1
+      - name: pageSize
+        in: query
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+          default: 20
+      responses:
+        '200':
+          description: 只返回本人且当前仍有业务访问权的待办；导航索引不授予额外权限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TodoPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+
+  /projects/{projectId}/file-uploads:
+    parameters:
+    - name: projectId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    post:
+      summary: 为授权项目创建可恢复图片上传会话
+      description: 仅本应用内部文件ID，不接受外部URL或远端文件ID。整改前图允许授权项目参建成员；整改后图仅管理角色/当前经理；隐蔽图仅管理角色/当前经理/工人。创建后按uploadedParts恢复分片，不将上传状态当成业务保存成功。
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '201':
+          description: 当前上传状态；本地持久化或202接收均不表示微盘已校验或真实接入验收通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          description: IMAGE_FORMAT_UNSUPPORTED：不支持的图片类型、内容不完整或声明类型不符
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+        '507':
+          description: FILE_LOGICAL_CAPACITY_FULL：本应用逻辑容量不足，不触发自动清理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FileUploadCreate'
+  /file-uploads/{id}:
+    parameters:
+    - &id001
+      $ref: '#/components/parameters/Identifier'
+    get:
+      summary: 查询本人上传会话与已收到分片
+      description: 仅上传者本人且当前仍有项目权限可查询。file与lastError可省略；RECEIVING过期时投影为EXPIRED。轮询至WEDRIVE_READY才可提交正式业务关联。
+      security:
+      - sessionCookie: []
+      responses:
+        '200':
+          description: 当前上传状态；本地持久化或202接收均不表示微盘已校验或真实接入验收通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /file-uploads/{id}/parts/{index}:
+    parameters:
+    - *id001
+    put:
+      summary: 接收一个带SHA-256的原图分片
+      description: 分片从1开始，每片2097152字节，末片按声明总大小缩短。相同序号相同摘要可安全重传；不同内容返回PART_CONFLICT；字节数/摘要不符返回PART_SIZE_MISMATCH或PART_DIGEST_MISMATCH。必须原样发送二进制，不使用multipart或Base64。
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 当前上传状态；本地持久化或202接收均不表示微盘已校验或真实接入验收通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          description: UPLOAD_EXPIRED：24小时接收期已过，保留本地数据待安全处理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+      parameters:
+      - name: index
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 25
+      - name: X-Part-SHA256
+        in: header
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+              maxLength: 2097152
+  /file-uploads/{id}/complete:
+    parameters:
+    - *id001
+    post:
+      summary: 合并并校验原图，交由独立任务上传微盘
+      description: 验证全部分片、整图字节数/摘要和实际图片解码后本机原件进入TEMP_READY。微盘缺配置返回503 WEDRIVE_NOT_CONFIGURED，但本地完成事务已经保留，可GET恢复状态。已有TEMP_READY/UPLOADING/VERIFYING/持久化就绪态重复调用不重新合并。业务关联须WEDRIVE_READY，不能把TEMP_READY当成远端成功。
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '202':
+          description: 当前上传状态；本地持久化或202接收均不表示微盘已校验或真实接入验收通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '410':
+          description: UPLOAD_EXPIRED：24小时接收期已过，保留本地数据待安全处理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '413':
+          description: IMAGE_PIXELS_EXCEEDED：图片维度或总像素超限
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '415':
+          description: IMAGE_FORMAT_UNSUPPORTED：不支持的图片类型、内容不完整或声明类型不符
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /file-uploads/{id}/retry:
+    parameters:
+    - *id001
+    post:
+      summary: 请求恢复可确认的微盘传输或回读校验
+      description: 仅TEMP_READY/VERIFYING可请求恢复。微盘未配置返回503 WEDRIVE_NOT_CONFIGURED；远端创建结果未知且没有已知远端ID时返回409 REMOTE_OUTCOME_UNKNOWN，须管理员核实，禁止盲目重复创建。其他不安全状态返回UPLOAD_RETRY_FORBIDDEN。
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '202':
+          description: 当前上传状态；本地持久化或202接收均不表示微盘已校验或真实接入验收通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /file-uploads/{id}/cancel:
+    parameters:
+    - *id001
+    post:
+      summary: 取消尚未开始远端写入且未关联业务的上传
+      description: 仅RECEIVING/TEMP_READY且无远端ID、未关联业务时允许；已取消可重复调用。保留上传和本地数据历史，取消不代表删除原件或远端文件。远端操作已开始返回UPLOAD_CANCEL_UNSAFE，业务已关联返回FILE_ALREADY_LINKED。
+      security:
+      - sessionCookie: []
+        csrfToken: []
+      responses:
+        '200':
+          description: 当前上传状态；本地持久化或202接收均不表示微盘已校验或真实接入验收通过
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FileUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '503':
+          $ref: '#/components/responses/Unavailable'
+  /files/{id}/content:
+    parameters:
+    - *id001
+    get:
+      summary: 鉴权读取原图、缩略图或预览图
+      description: URL均为本应用内部鉴权路径，不公开微盘ID或直链。未关联文件仅上传者且仍有项目权限可读；已关联文件按当前项目和实际业务资源（含软删状态）鉴权，售后审核员不能读取P3项目图片。original返回声明且实际校验的图片类型，衍生图返回JPEG。缩略/预览未就绪返回404
+        DERIVATIVE_NOT_READY。
+      security:
+      - sessionCookie: []
+      parameters:
+      - name: variant
+        in: query
+        schema:
+          type: string
+          enum:
+          - original
+          - thumbnail
+          - preview
+          default: original
+      responses:
+        '200':
+          description: 鉴权后的图片二进制；不返回外部平台地址
+          headers:
+            Content-Disposition:
+              description: inline; filename*=UTF-8 编码的文件名
+              schema:
+                type: string
+            Content-Length:
+              schema:
+                type: integer
+                minimum: 1
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+            image/webp:
+              schema:
+                type: string
+                format: binary
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/Unavailable'
 components:
   securitySchemes:
     sessionCookie:
@@ -1195,6 +1923,8 @@ components:
       - transferManager
       - manageMembers
       - viewContacts
+      - canCreateRectification
+      - canUploadHidden
       properties:
         editBase:
           type: boolean
@@ -1205,6 +1935,10 @@ components:
         manageMembers:
           type: boolean
         viewContacts:
+          type: boolean
+        canCreateRectification:
+          type: boolean
+        canUploadHidden:
           type: boolean
     ProjectSummary:
       type: object
@@ -1217,6 +1951,7 @@ components:
       - managerName
       - version
       - capabilities
+      - statistics
       properties:
         id:
           type: string
@@ -1241,6 +1976,8 @@ components:
           minimum: 1
         capabilities:
           $ref: '#/components/schemas/ProjectCapabilities'
+        statistics:
+          $ref: '#/components/schemas/ProjectStatistics'
     ProjectDetail:
       allOf:
       - $ref: '#/components/schemas/ProjectSummary'
@@ -1296,6 +2033,7 @@ components:
             required:
             - businessItemsIntegrated
             - pendingModules
+            - integratedModules
             properties:
               businessItemsIntegrated:
                 type: boolean
@@ -1305,8 +2043,13 @@ components:
                 items:
                   type: string
                   enum:
-                  - rectifications
                   - aftersales
+              integratedModules:
+                type: array
+                items:
+                  type: string
+                  enum:
+                  - rectifications
                   - todos
     NewProject:
       type: object
@@ -1731,3 +2474,802 @@ components:
         pageSize:
           type: integer
           minimum: 1
+    BusinessFile:
+      type: object
+      required:
+      - id
+      - fileName
+      - mediaType
+      - bytes
+      - sha256
+      - state
+      - originalUrl
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileName:
+          type: string
+        mediaType:
+          type: string
+        bytes:
+          type: integer
+          minimum: 0
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        state:
+          $ref: '#/components/schemas/FileStorageState'
+        originalUrl:
+          type: string
+        thumbnailUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 衍生图尚未就绪时可省略；存在时为内部鉴权URL
+        previewUrl:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 衍生图尚未就绪时可省略；存在时为内部鉴权URL
+    RectificationSummary:
+      type: object
+      required:
+      - id
+      - projectId
+      - title
+      - area
+      - requirement
+      - status
+      - responsibleId
+      - initiatorId
+      - version
+      - createdAt
+      - updatedAt
+      - beforePhotoCount
+      - afterPhotoCount
+      - capabilities
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        title:
+          type: string
+          maxLength: 80
+        area:
+          type: string
+          maxLength: 100
+        requirement:
+          type: string
+          maxLength: 500
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        status:
+          type: string
+          enum:
+          - PENDING
+          - REVIEW
+          - REWORK
+          - CLOSED
+        responsibleId:
+          type: string
+          format: uuid
+        initiatorId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        latestSubmissionId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+        beforePhotoCount:
+          type: integer
+          minimum: 1
+        afterPhotoCount:
+          type: integer
+          minimum: 0
+        capabilities:
+          type: object
+          required:
+          - canSubmit
+          - canReview
+          properties:
+            canSubmit:
+              type: boolean
+            canReview:
+              type: boolean
+      description: 可空字段遵守全局NON_NULL约定：为空时响应可省略，客户端按缺省处理。
+    RectificationSubmission:
+      type: object
+      required:
+      - id
+      - attemptNumber
+      - submittedBy
+      - createdAt
+      - afterFiles
+      properties:
+        id:
+          type: string
+          format: uuid
+        attemptNumber:
+          type: integer
+          minimum: 1
+        submittedBy:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        afterFiles:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessFile'
+          minItems: 1
+          maxItems: 20
+    RectificationReview:
+      type: object
+      required:
+      - id
+      - submissionId
+      - reviewerId
+      - decision
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        submissionId:
+          type: string
+          format: uuid
+        reviewerId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+      description: 可空字段遵守全局NON_NULL约定：为空时响应可省略，客户端按缺省处理。
+    RectificationDetail:
+      allOf:
+      - $ref: '#/components/schemas/RectificationSummary'
+      - type: object
+        required:
+        - beforeFiles
+        - submissions
+        - reviews
+        properties:
+          beforeFiles:
+            type: array
+            items:
+              $ref: '#/components/schemas/BusinessFile'
+            minItems: 1
+            maxItems: 20
+          submissions:
+            type: array
+            items:
+              $ref: '#/components/schemas/RectificationSubmission'
+          reviews:
+            type: array
+            items:
+              $ref: '#/components/schemas/RectificationReview'
+    RectificationPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/RectificationSummary'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    RectificationCreate:
+      type: object
+      required:
+      - title
+      - area
+      - requirement
+      - beforeFileIds
+      - idempotencyKey
+      properties:
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+        area:
+          type: string
+          maxLength: 100
+          minLength: 1
+        requirement:
+          type: string
+          maxLength: 500
+          minLength: 1
+        dueDate:
+          anyOf:
+          - type: string
+            format: date
+          - type: 'null'
+        beforeFileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+    RectificationSubmissionInput:
+      type: object
+      required:
+      - afterFileIds
+      - expectedVersion
+      - idempotencyKey
+      properties:
+        afterFileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        expectedVersion:
+          type: integer
+          minimum: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+    RectificationReviewInput:
+      type: object
+      required:
+      - submissionId
+      - decision
+      - expectedVersion
+      - idempotencyKey
+      properties:
+        submissionId:
+          type: string
+          format: uuid
+        decision:
+          type: string
+          enum:
+          - APPROVE
+          - REJECT
+        note:
+          anyOf:
+          - type: string
+            maxLength: 500
+          - type: 'null'
+        expectedVersion:
+          type: integer
+          minimum: 1
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+    HiddenRecordSummary:
+      type: object
+      required:
+      - id
+      - projectId
+      - uploaderId
+      - description
+      - version
+      - createdAt
+      - updatedAt
+      - files
+      - capabilities
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        uploaderId:
+          type: string
+          format: uuid
+        area:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        description:
+          type: string
+          maxLength: 500
+        capturedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        files:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessFile'
+          minItems: 1
+          maxItems: 1
+        capabilities:
+          type: object
+          required:
+          - canEdit
+          properties:
+            canEdit:
+              type: boolean
+      description: 可空字段遵守全局NON_NULL约定：为空时响应可省略，客户端按缺省处理。
+    HiddenRecordVersion:
+      type: object
+      required:
+      - id
+      - actorId
+      - version
+      - description
+      - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        version:
+          type: integer
+          minimum: 1
+        area:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        description:
+          type: string
+          maxLength: 500
+        createdAt:
+          type: string
+          format: date-time
+      description: 可空字段遵守全局NON_NULL约定：为空时响应可省略，客户端按缺省处理。
+    HiddenRecordDetail:
+      allOf:
+      - $ref: '#/components/schemas/HiddenRecordSummary'
+      - type: object
+        required:
+        - versions
+        properties:
+          versions:
+            type: array
+            items:
+              $ref: '#/components/schemas/HiddenRecordVersion'
+            minItems: 1
+    HiddenRecordPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HiddenRecordSummary'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    HiddenRecordBatch:
+      type: object
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/HiddenRecordDetail'
+          minItems: 1
+          maxItems: 20
+    HiddenRecordCreate:
+      type: object
+      required:
+      - description
+      - fileIds
+      - idempotencyKey
+      properties:
+        area:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        description:
+          type: string
+          maxLength: 500
+          minLength: 1
+        fileIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+        capturedAt:
+          anyOf:
+          - type: string
+            format: date-time
+          - type: 'null'
+        idempotencyKey:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{8,100}$
+    HiddenRecordEdit:
+      type: object
+      required:
+      - description
+      - expectedVersion
+      properties:
+        area:
+          anyOf:
+          - type: string
+            maxLength: 100
+          - type: 'null'
+        description:
+          type: string
+          maxLength: 500
+          minLength: 1
+        expectedVersion:
+          type: integer
+          minimum: 1
+    ProjectStatistics:
+      type: object
+      required:
+      - rectifications
+      - hidden
+      - aftersales
+      properties:
+        rectifications:
+          type: object
+          required:
+          - total
+          - open
+          - review
+          - closed
+          properties:
+            total:
+              type: integer
+              minimum: 0
+            open:
+              type: integer
+              minimum: 0
+            review:
+              type: integer
+              minimum: 0
+            closed:
+              type: integer
+              minimum: 0
+        hidden:
+          type: object
+          required:
+          - photos
+          properties:
+            photos:
+              type: integer
+              minimum: 0
+        aftersales:
+          type: object
+          required:
+          - available
+          properties:
+            available:
+              type: boolean
+              const: false
+    BusinessAuditEvent:
+      type: object
+      required:
+      - id
+      - projectId
+      - resourceType
+      - resourceId
+      - actorId
+      - action
+      - createdAt
+      properties:
+        id:
+          type: integer
+          minimum: 1
+        projectId:
+          type: string
+          format: uuid
+        resourceType:
+          type: string
+          enum:
+          - RECTIFICATION
+          - HIDDEN
+        resourceId:
+          type: string
+          format: uuid
+        actorId:
+          type: string
+          format: uuid
+        action:
+          type: string
+        requestId:
+          anyOf:
+          - type: string
+          - type: 'null'
+        beforeSnapshot:
+          anyOf:
+          - type: object
+          - type: 'null'
+        afterSnapshot:
+          anyOf:
+          - type: object
+          - type: 'null'
+        createdAt:
+          type: string
+          format: date-time
+    BusinessAuditPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BusinessAuditEvent'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+        pageSize:
+          type: integer
+          minimum: 1
+    Todo:
+      type: object
+      required:
+      - id
+      - projectId
+      - projectName
+      - resourceType
+      - resourceId
+      - title
+      - kind
+      - status
+      - version
+      - createdAt
+      - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        projectId:
+          type: string
+          format: uuid
+        projectName:
+          type: string
+        resourceType:
+          type: string
+          const: RECTIFICATION
+        resourceId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        kind:
+          type: string
+          enum:
+          - WORK
+          - REVIEW
+        status:
+          type: string
+          enum:
+          - PENDING
+          - DONE
+        version:
+          type: integer
+          minimum: 1
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    TodoPage:
+      type: object
+      required:
+      - items
+      - total
+      - page
+      - pageSize
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Todo'
+        total:
+          type: integer
+          minimum: 0
+        page:
+          type: integer
+          minimum: 1
+          maximum: 1000000
+        pageSize:
+          type: integer
+          minimum: 1
+          maximum: 100
+    FileStorageState:
+      type: string
+      enum:
+      - RECEIVING
+      - TEMP_READY
+      - UPLOADING
+      - VERIFYING
+      - WEDRIVE_READY
+      - RECOVERY_REQUIRED
+      - CANCELLED
+      - EXPIRED
+      - ARCHIVING
+      - NAS_VERIFIED
+      - CLEAN_ELIGIBLE
+      - WEDRIVE_REMOVED
+      description: P3只实现至微盘校验/恢复；ARCHIVING等四个归档相关状态仅兼容未来归档，不表示NAS已真实验收。
+    FileUploadPurpose:
+      type: string
+      enum:
+      - RECTIFICATION_BEFORE
+      - RECTIFICATION_AFTER
+      - HIDDEN
+    FileUploadCreate:
+      type: object
+      required:
+      - purpose
+      - fileName
+      - mediaType
+      - bytes
+      - sha256
+      properties:
+        purpose:
+          $ref: '#/components/schemas/FileUploadPurpose'
+        fileName:
+          type: string
+          minLength: 1
+          maxLength: 150
+          description: 不可为空白，不得含控制字符或 /、\、:；服务端去除首尾空白。
+        mediaType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          - image/webp
+        bytes:
+          type: integer
+          minimum: 1
+          maximum: 52428800
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+    FileUpload:
+      type: object
+      required:
+      - id
+      - fileId
+      - projectId
+      - purpose
+      - fileName
+      - mediaType
+      - bytes
+      - sha256
+      - state
+      - partBytes
+      - partCount
+      - uploadedParts
+      - expiresAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        fileId:
+          type: string
+          format: uuid
+          description: 当前实现与上传会话id相同；业务提交仅传此内部ID。
+        projectId:
+          type: string
+          format: uuid
+        purpose:
+          $ref: '#/components/schemas/FileUploadPurpose'
+        fileName:
+          type: string
+        mediaType:
+          type: string
+          enum:
+          - image/jpeg
+          - image/png
+          - image/webp
+        bytes:
+          type: integer
+          minimum: 1
+          maximum: 52428800
+        sha256:
+          type: string
+          pattern: ^[0-9a-f]{64}$
+        state:
+          $ref: '#/components/schemas/FileStorageState'
+        partBytes:
+          type: integer
+          const: 2097152
+        partCount:
+          type: integer
+          minimum: 1
+          maximum: 25
+        uploadedParts:
+          type: array
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 25
+        expiresAt:
+          type: string
+          format: date-time
+          description: 创建后24小时的分片接收期限；已完成原件不会因此自动删除。
+        file:
+          anyOf:
+          - $ref: '#/components/schemas/BusinessFile'
+          - type: 'null'
+          description: RECEIVING/CANCELLED/EXPIRED时可省略；有值仍须检查state，不代表可关联业务。
+        lastError:
+          anyOf:
+          - type: string
+          - type: 'null'
+          description: 安全错误码，可省略；不含凭证、路径或远端URL。

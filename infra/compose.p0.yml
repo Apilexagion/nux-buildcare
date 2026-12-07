@@ -34,7 +34,10 @@ services:
       MYSQL_HOST: mysql
       MYSQL_PORT: 3306
       MYSQL_DATABASE: nux_buildcare
+      FILES_STORAGE_ROOT: /var/lib/buildcare/files
     ports: ["127.0.0.1:18180:18180"]
+    volumes:
+      - file-data:/var/lib/buildcare/files
     depends_on:
       mysql: {condition: service_healthy}
     restart: unless-stopped
@@ -65,3 +68,4 @@ services:
       options: {max-size: "10m", max-file: "3"}
 volumes:
   mysql-data:
+  file-data:

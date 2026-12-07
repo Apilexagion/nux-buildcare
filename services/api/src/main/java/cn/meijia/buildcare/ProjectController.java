@@ -25,6 +25,8 @@ public class ProjectController {
             @RequestParam(defaultValue="1") int page, @RequestParam(defaultValue="20") int pageSize, HttpServletRequest request) { return projects.list(auth.resolve(request, true), q, status, page, pageSize); }
     @GetMapping("/projects/{id}")
     public Map<String, Object> get(@PathVariable String id, HttpServletRequest request) { return projects.get(auth.resolve(request, true), id); }
+    @GetMapping("/projects/{id}/statistics")
+    public Map<String, Object> statistics(@PathVariable String id, HttpServletRequest request) { return projects.statistics(auth.resolve(request, true), id); }
     @PostMapping("/projects")
     public ResponseEntity<Map<String, Object>> create(@RequestBody ProjectService.ProjectInput body, HttpServletRequest request) { auth.requireCsrf(request); return ResponseEntity.status(HttpStatus.CREATED).body(projects.create(auth.resolve(request, true), body, AuthService.requestId(request))); }
     @PatchMapping("/projects/{id}")

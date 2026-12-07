@@ -1,6 +1,6 @@
 # 本地构建、受控升级与恢复
 
-当前运行仍为已验P0，P1/P2尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前V1–V4/十一表八trigger升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。
+当前运行仍为已验P0，P1–P3尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前V1–V7/二十八表二十四trigger升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。
 
 要求：Docker Desktop处于Linux容器模式；Java17可选（使用Maven17容器构建）；Node24.14.1/npm11.11；Python3用于本机配置与备份。所有命令从仓库根目录执行。
 
@@ -15,7 +15,7 @@ Push-Location apps/web
 npm ci
 npm test
 # 每轮选择新的空目录，禁止覆盖运行Web直接绑定的apps/web/dist。
-npm run build -- --outDir ../../.runtime/p2-build/web-dist-<本轮唯一标识>
+npm run build -- --outDir ../../.runtime/p3-build/web-dist-<本轮唯一标识>
 Pop-Location
 ```
 
@@ -27,9 +27,13 @@ Pop-Location
 
 ## 数据与凭证
 
-`.env`只留本机，通过`configure_local.py --group <分组>`隐藏输入平台Secret，不使用命令行参数传Secret。`prepare_env.py`保留已有非空数据库密码、未知键和注释；`.private/api.env`仅API白名单，不含MySQL root、测试凭证、微盘独立Secret或NAS路径；`.private/test.env`仅兼容保留，不再由集成入口读取；普通构建不加载凭证。配置工具不自动启用production/Secure，详见docs/p0/local-credentials.md。MySQL用nux-buildcare-p0_mysql-data named volume；Maven缓存为nux-buildcare-p0_maven-cache。严禁执行`down -v`、`volume prune`或删除卷。不要在日志/截图/证据中暴露OAuth查询串、Secret、code或token，不执行输出完整环境的Docker inspect/config。
+`.env`只留本机，通过`configure_local.py --group <分组>`隐藏输入平台Secret，不使用命令行参数传Secret。`prepare_env.py`保留已有非空数据库密码、未知键和注释；`.private/api.env`仅API白名单，不含MySQL root、测试凭证或NAS路径；P3微盘独立Secret在API实际使用，仅经此私密白名单传递，不进入镜像或日志；`.private/test.env`仅兼容保留，不再由集成入口读取；普通构建不加载凭证。配置工具不自动启用production/Secure，详见docs/p0/local-credentials.md。MySQL用nux-buildcare-p0_mysql-data named volume；Maven缓存为nux-buildcare-p0_maven-cache。严禁执行`down -v`、`volume prune`或删除卷。不要在日志/截图/证据中暴露OAuth查询串、Secret、code或token，不执行输出完整环境的Docker inspect/config。
 
 备份：运行`python tools/dev/backup.py`，只备份本项目DB及本机配置到ignored backups。当前尚无正式照片和NAS原件；后续必须备份文件、审计及独立NAS原件并恢复演练，不能把本地SQL备份称作文件安全验收。
+
+P3候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume，挂载`/var/lib/buildcare/files`，镜像中目录属非root `buildcare`用户；只读根文件系统保留。该卷不是NAS，也不含在现有SQL备份中。升级时先按当前迁移说明完成V1–V7和最小账号核验，核对空新卷/已有文件卷来源及可恢复备份，不把NTFS目录、本地tmpfs或其他项目卷当作正式原件卷。当前仅修改候选配置，未重建运行API或创建正式文件卷，不能据此宣称文件持久化已部署。
+
+文件上传使用2MiB分片，单图最多25片（50MiB）；Nginx只对准确的`/api/v1/file-uploads/<UUID>/parts/1..25`扩大到2MiB，其余API仍为16KB。提交后先处于本地暂存/微盘传输状态，只有远端回读大小和SHA256一致才可正式关联业务。WEDRIVE_ENABLED默认false；启用前须真实微盘权限、固定出口及下载host精确白名单验证，未配置返回明确503。状态不确定保留原件并阻止盲目重复远端创建，不能以重启或取消代替人工核实。详见[ADR0005](adr/0005-p3-file-persistence-and-transactional-events.md)。
 
 回退：首先停止本项目新写入，保留当前数据库和配置，切换已验证的上一提交/镜像再启动。Flyway前向迁移不自动降级，若有不兼容迁移应先建立新隔离卷恢复备份并核验，再由用户确认切换。不得把空库或旧备份直接覆盖现有数据。单纯重启容器不证明无人登录冷启动。
 
@@ -56,8 +60,8 @@ smoke固定访问本机15173，不使用系统代理、不跟随OAuth跳转、�
 完成阶段测试和提交后，先关联可信测试记录，再生成及独立验证部署包：
 
 ```powershell
-python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p2-build/web-dist-r2 --record-evidence docs/testing/2026-12-07-p2-local.md docs/testing/2026-12-07-backup-p2.md
-python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p2-build/web-dist-r2
+python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p3-build/web-dist-r1 --record-evidence docs/testing/2026-12-07-p3-local.md
+python -X utf8 -B tools/dev/package_release.py --web-dist .runtime/p3-build/web-dist-r1
 python -X utf8 -B tools/dev/package_release.py --verify "F:\CODE\工程整改与售后\nux-buildcare\.runtime\releases\buildcare-p0-local-<提交前8位>.zip"
 ```
 

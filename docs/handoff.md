@@ -1,6 +1,6 @@
 # 项目接管
 
-当前运行仍是P0本地验证版，P0真实接入整体BLOCKED；P1人员/权限和P2项目基础已完成本地实现、测试及隔离产物，尚未部署。P2统计及完整事项交接待后续领域接通。先读AGENTS.md、docs/plan/tasks.md及最近进度/证据，再确认git status和最新提交，不能用交接文字覆盖实际工作区。
+当前运行仍是P0本地验证版，P0真实接入整体BLOCKED；P1人员/权限、P2项目基础、P3整改/隐蔽/文件已完成本地实现、测试及隔离产物，均未部署。整改统计/未完成整改与待办交接已接通，售后及完整事项交接待P4。先读AGENTS.md、docs/plan/tasks.md及最近进度/证据，再确认git status和最新提交，不能用交接文字覆盖实际工作区。
 
 ## 历史与当前版本
 
@@ -25,15 +25,23 @@ P1核心：人员API和三页、七角色权限、真实身份绑定晋升、单
 
 最终40单元+42真实MySQL/HTTP集成、139前端、14张浏览器夹具截图与真实交互验证通过；未覆盖运行dist。最终JAR SHA256 `d3b64f759c563f22d9ecc9d027242b28d596d6aded03e5ff0d99383e44e7580a`，Web为`.runtime/p2-build/web-dist-r2`，不能混用P1/r1。V4实际十一表/八trigger、9探针、21+2备份恢复通过；探针和最终JAR的15个迁移/守卫/配置资源一致，仅限定复用该范围。probe临时资源已精确清理。详见[P2进度](progress/2026-12-07-p2.md)、[本地验证](testing/2026-12-07-p2-local.md)和[备份/守卫](testing/2026-12-07-backup-p2.md)。
 
+## P3最新本地证据
+
+P3已实现V5–V7文件分片/续传、微盘适配与远端回读门槛、原件及衍生图、整改四态/提交审核追加历史、隐蔽一图一记录/说明版本、真实整改统计与交接、事务事件/待办/Outbox（没有真实发送worker）。经理访问统一按当前manager_id，残留普通成员行不赋予经理非负责项目权限。见[ADR0005](adr/0005-p3-file-persistence-and-transactional-events.md)。
+
+最终JAR SHA256 `43f060babb7fc852b7db9348465d653b50fd928d1f660e733206145c7129e7ee`，74项单元全过；空库62单元/86真实MySQL与HTTP IT后，最终仅SafeHTTP及内部类变化，业务/迁移/依赖282条目一致，限定沿用86IT且没有重复相加。传输完整响应体绝对deadline新增11项、连旧6项定向通过，不再重复修该问题。最终JAR另通过10项真实production最小账号/反向权限探针和7项非root只读根/独立卷复建检查。
+
+前端190项、typecheck、隔离`.runtime/p3-build/web-dist-r1`（38文件）和11项Chrome交互/14图通过；20源/测及产物冻结hash一致，运行dist前/后/root读回一致。28表/24trigger真实dump恢复1项、备份22单元、Nginx16及Compose1项通过。专属测试容器/网络/卷/镜像已精确清理。具体日志/命令/有限复用边界见[P3测试](testing/2026-12-07-p3-local.md)，提交后完整包以发布目录实际清单为准。
+
 ## 运行、迁移与保护边界
 
 API回环18180、H5回环15173、MySQL私网均保留旧P0；演示8767单独存在，public8300未启用。原运行JAR SHA256 `c715ac09daa3482d5f62b4e82c1a407d98f0bc25c42a837faa5df17e0092b829`。既有44HTTP+15入口证据继续证明当时运行版本，不能拿它们证明P1已部署。
 
 原MySQL启用binlog且trust=0，不能让普通账号盲跑V3。参照[受控升级](p1-database-upgrade.md)和[ADR0003](adr/0003-separate-database-migration.md)：受控账号`--migrate-only`，production禁自动Flyway，buildcare_runtime只含逐表权限；原MYSQL_PASSWORD供初始化/受控备份，API_MYSQL_*独立覆盖API。准备工具只写私密文件，不执行SQL或改原配置，本轮未运行真实入口。
 
-备份/恢复工具支持原P0六表、P1十表/五trigger及P2十一表/八trigger，只恢复唯一新库，不覆盖原库。独立NAS/正式照片恢复未验。严禁清卷、prune、重启共享Docker/服务器或影响其他业务；未来共享重大变更与冷启动仍需明确安排。仅本项目资源可操作。
+备份/恢复工具支持原P0六表、P1十表/五trigger、P2十一表/八trigger及P3二十八表/二十四trigger，只恢复唯一新库，不覆盖原库。独立NAS/正式照片恢复未验；P3文件named volume不包含在SQL备份内。严禁清卷、prune、重启共享Docker/服务器或影响其他业务；未来共享重大变更与冷启动仍需明确安排。仅本项目资源可操作。
 
-打包前源码、测试证据须已提交；以r2隔离Web执行record-evidence、打包和独立verify，完整命令见[部署说明](deployment.md)。源码/产物/路径/敏感文件检查失败即停止，RECOVERED_EXISTING_ARTIFACTS不冒充历史构建时证明。
+打包前源码、测试证据须已提交；以P3 r1隔离Web执行record-evidence、打包和独立verify，完整命令见[部署说明](deployment.md)。源码/产物/路径/敏感文件检查失败即停止，RECOVERED_EXISTING_ARTIFACTS不冒充历史构建时证明；禁止将P3 JAR与P2 H5混包。
 
 ## 远端与外部验收
 
@@ -45,4 +53,4 @@ API回环18180、H5回环15173、MySQL私网均保留旧P0；演示8767单独存
 
 ## 继续开发
 
-P3–P6完整保留并继续实施；P2真实统计钻取和完整未完成事项交接待整改/售后/待办接通。下一步可恢复上传、微盘真实适配与失败关闭、整改/隐蔽/售后状态机与历史，然后接回统计/交接和事务Outbox。微盘安全持久化前正式业务提交必须拒绝，不能以本地替身解除门槛。每阶段更新任务/证据、本地提交并完整打包；测试无相关变化优先复用，外部阻塞不阻断独立开发。
+P4–P6完整保留并继续实施。P4售后后端在`.runtime/p4-stage/aftersales-api`仅5项冻结文件、16项独立MySQL/HTTP IT通过，精确hash/基础hash在`.runtime/p4-stage/aftersales-files.json`；不能整树覆盖正式P3。超管V9另在该副本开发；root的真实售后文件scope/retain/Todo/统计/交接整合副本为`.runtime/p4-root/api`，尚未标正式整合完成。P5 NAS安全基础在`.runtime/p5-stage/nas-api`，32项窄测试通过，仅本地隔离夹具，不能称真实NAS。先完成P3提交验包再逐文件整合P4。微盘安全持久化前正式业务提交必须拒绝，不能以本地替身解除门槛；真实外部、P5完整安全门与P6试点全部保留。每阶段更新任务/证据、本地提交并完整打包；测试无相关变化优先复用，外部阻塞不阻断独立开发。

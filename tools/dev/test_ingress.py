@@ -137,7 +137,9 @@ class IsolatedNginxTests(unittest.TestCase):
         gateway = re.sub(r"^\s*ssl_[^;]+;", "", gateway, flags=re.MULTILINE)
         gateway = gateway.replace("listen 443 ssl;", "listen 8081;").replace("http://10.126.126.3:8300", "http://127.0.0.1:8080")
         gateway = gateway.replace("/etc/nginx/private/nux-buildcare-ingress-header.conf", "/review/ingress/gateway-header.conf")
-        mock = '''server { listen 18180; access_log off; error_log /dev/null crit;
+        (cls.base / "part-exact.bin").write_bytes(b"x" * 2097152)
+        (cls.base / "part-over.bin").write_bytes(b"x" * 2097153)
+        mock = '''server { listen 18180; access_log off; error_log /dev/null crit; client_max_body_size 3m;
             add_header Cache-Control no-store always;
             location = /api/v1/p0/status { default_type application/json; return 200 '{"capabilities":{"wecom":false,"wechat":false}}'; }
             location = /api/v1/p0/status/details { default_type application/json; return 401 '{"code":"AUTHENTICATION_REQUIRED","message":"fixture"}'; }
@@ -156,13 +158,15 @@ class IsolatedNginxTests(unittest.TestCase):
         if started.returncode:
             raise AssertionError("无法启动隔离 Nginx")
 
-    def request(self, port, path, *, authorized=True, host=HOST, method="GET", headers=()):
+    def request(self, port, path, *, authorized=True, host=HOST, method="GET", headers=(), data_file=None):
         args = ["docker", "exec", self.container, "curl", "--noproxy", "*", "-sS", "--path-as-is", "--max-time", "3",
                 "-X", method, "-D", "-", "http://127.0.0.1:" + str(port) + path, "-H", "Host: " + host]
         if authorized:
             args.extend(["-H", "X-Buildcare-Ingress: " + self.token])
         for header in headers:
             args.extend(["-H", header])
+        if data_file:
+            args.extend(["-H", "Expect:", "--data-binary", "@/review/" + data_file])
         response = self.run_command(args)
         if response.returncode:
             return 0, {}, b""
@@ -197,6 +201,18 @@ class IsolatedNginxTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body), {"proto": protocol, "host": HOST, "xfh": HOST, "xff": "127.0.0.1",
                                                     "forwarded": "", "realIp": "", "ingress": ""})
+
+    def test_only_exact_upload_part_route_accepts_two_mib_and_preserves_header_boundary(self):
+        part = "/api/v1/file-uploads/00000000-0000-0000-0000-000000000001/parts/25"
+        spoof = ["X-Forwarded-Proto: attacker", "X-Forwarded-Host: wrong.example", "X-Forwarded-For: 203.0.113.1", "Forwarded: proto=attacker", "X-Real-IP: 203.0.113.2"]
+        for port, protocol in [(80, "http"), (8080, "https"), (8081, "https")]:
+            with self.subTest(port=port):
+                status, _, body = self.request(port, part, method="PUT", headers=spoof, data_file="part-exact.bin")
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body), {"proto": protocol, "host": HOST, "xfh": HOST, "xff": "127.0.0.1", "forwarded": "", "realIp": "", "ingress": ""})
+                self.assertEqual(self.request(port, part, method="PUT", data_file="part-over.bin")[0], 413)
+                for other in ("/api/v1/projects", part.replace("/25", "/26"), part.replace("000000000001", "invalid")):
+                    self.assertEqual(self.request(port, other, method="PUT", data_file="part-exact.bin")[0], 413)
 
     def test_gateway_replaces_untrusted_ingress_header_with_private_include(self):
         status, _, body = self.request(8081, "/p0", authorized=False, headers=["X-Buildcare-Ingress: attacker"])

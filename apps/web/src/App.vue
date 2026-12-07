@@ -26,6 +26,8 @@ watch(dark, (value) => {
 })
 const navigation = computed(() => [
   ...(directoryAllowed(navigationSession.value) ? [{ to: '/projects', label: '项目目录' }] : []),
+  ...(directoryAllowed(navigationSession.value) ? [{to:'/todos',label:'我的待办'}] : []),
+  ...(navigationSession.value?.authenticated && navigationSession.value.bound && ['SUPER_ADMIN','ADMIN'].includes(navigationSession.value.role||'') ? [{to:'/rectification-review-center',label:'整改审核'}] : []),
   { to: '/p0', label: '登录' },
   { to: '/auth/result', label: '身份验证' },
   { to: '/bind', label: '邀请绑定' },
@@ -48,6 +50,6 @@ const navigation = computed(() => [
     </header>
     <nav class="app-nav" aria-label="应用导航"><div class="nav-inner"><RouterLink v-for="item in navigation" :key="item.to" :to="item.to">{{ item.label }}</RouterLink></div></nav>
     <main id="main" class="page-shell" tabindex="-1"><RouterView :key="$route.path" /></main>
-    <footer class="app-footer">{{ $route.path.startsWith('/admin/') || $route.path.startsWith('/projects') ? '工程整改与售后' : 'P0 接入验证 · 状态以服务实际返回为准' }}</footer>
+    <footer class="app-footer">{{ $route.path.startsWith('/admin/') || $route.path.startsWith('/projects') || $route.path.startsWith('/rectifications') || $route.path.startsWith('/hidden-records') || $route.path==='/rectification-review-center' || $route.path==='/todos' ? '工程整改与售后' : 'P0 接入验证 · 状态以服务实际返回为准' }}</footer>
   </van-config-provider>
 </template>

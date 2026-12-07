@@ -60,8 +60,10 @@ class IsolatedBackupTests(unittest.TestCase):
             cls.sql(migrations[0].read_bytes(), schema="nux_buildcare")
         cls.sql("CREATE TABLE flyway_schema_history(installed_rank int PRIMARY KEY,version varchar(50),description varchar(200),type varchar(20),script varchar(1000),checksum int,success boolean) ENGINE=InnoDB; INSERT INTO flyway_schema_history VALUES (1,'3','fixture','SQL','fixture',123,1); INSERT INTO p0_users(id,display_name,role,status) VALUES ('00000000-0000-0000-0000-000000000001','fixture-only','SUPER_ADMIN','ACTIVE'); INSERT INTO p0_auth_audit(action,user_id) VALUES ('FIXTURE','00000000-0000-0000-0000-000000000001');", schema="nux_buildcare")
 
-        if cls.MAX_MIGRATION == 4:
+        if cls.MAX_MIGRATION >= 4:
             cls.sql("INSERT INTO projects(id,name,manager_id) VALUES ('00000000-0000-0000-0000-000000000002','fixture-project','00000000-0000-0000-0000-000000000001'); INSERT INTO project_audit_events(project_id,actor_user_id,action) VALUES ('00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','FIXTURE');", schema="nux_buildcare")
+        if cls.MAX_MIGRATION >= 7:
+            cls.sql("INSERT INTO files(id,project_id,uploader_id,purpose,file_name,media_type,byte_size,sha256) VALUES ('00000000-0000-0000-0000-000000000003','00000000-0000-0000-0000-000000000002','00000000-0000-0000-0000-000000000001','HIDDEN','fixture.png','image/png',3,REPEAT('a',64)); INSERT INTO file_uploads(id,file_id,expires_at,part_count) VALUES ('00000000-0000-0000-0000-000000000004','00000000-0000-0000-0000-000000000003',TIMESTAMPADD(DAY,1,CURRENT_TIMESTAMP),1); INSERT INTO file_upload_parts(upload_id,part_index,byte_size,sha256) VALUES ('00000000-0000-0000-0000-000000000004',1,3,REPEAT('a',64)); UPDATE file_capacity SET reserved_bytes=3; INSERT INTO business_events(id,project_id,resource_type,resource_id,event_type,actor_user_id,responsible_user_id,initiator_user_id) VALUES ('00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000002','HIDDEN','00000000-0000-0000-0000-000000000003','FIXTURE','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001','00000000-0000-0000-0000-000000000001'); INSERT INTO notification_outbox(id,event_id,recipient_user_id) VALUES ('00000000-0000-0000-0000-000000000006','00000000-0000-0000-0000-000000000005','00000000-0000-0000-0000-000000000001');", schema="nux_buildcare")
 
     def test_real_dump_restore_has_same_rows_and_immutable_triggers_under_binlog_trust_zero(self):
         dump = self.command(["docker", "exec", self.container, "sh", "-c", 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --quick --skip-lock-tables --no-tablespaces --set-gtid-purged=OFF --default-character-set=utf8mb4 --hex-blob --triggers nux_buildcare']).stdout
@@ -86,13 +88,19 @@ class IsolatedBackupTests(unittest.TestCase):
         self.assertEqual(self.sql("SELECT version,permission_version FROM p0_users;", schema="nux_buildcare_fixture_restore", app=True).stdout.strip(), b"2\t1")
         self.sql("UPDATE p0_users SET status='DISABLED';", schema="nux_buildcare_fixture_restore", app=True)
         self.assertEqual(self.sql("SELECT version,permission_version FROM p0_users;", schema="nux_buildcare_fixture_restore", app=True).stdout.strip(), b"3\t2")
-        if self.MAX_MIGRATION == 4:
-            self.assertEqual(len(plan.trigger_names), 8)
+        if self.MAX_MIGRATION >= 4:
+            self.assertEqual(len(plan.trigger_names), 24 if self.MAX_MIGRATION >= 7 else 8)
             self.assertNotEqual(self.sql("UPDATE project_audit_events SET action='MUTATED';", schema="nux_buildcare_fixture_restore", app=True, check=False).returncode, 0)
             self.assertNotEqual(self.sql("DELETE FROM project_audit_events;", schema="nux_buildcare_fixture_restore", app=True, check=False).returncode, 0)
             self.sql("UPDATE projects SET name='fixture-renamed';", schema="nux_buildcare_fixture_restore", app=True)
             self.assertEqual(self.sql("SELECT version FROM projects;", schema="nux_buildcare_fixture_restore", app=True).stdout.strip(), b"2")
             self.assertEqual(self.sql("SELECT name,version FROM projects;", schema="nux_buildcare", app=True).stdout.strip(), b"fixture-project\t1")
+        if self.MAX_MIGRATION >= 7:
+            self.assertEqual(self.sql("SELECT reserved_bytes,stored_bytes FROM file_capacity;", schema="nux_buildcare_fixture_restore", app=True).stdout.strip(), b"3\t0")
+            self.assertEqual(self.sql("SELECT status,attempts FROM notification_outbox;", schema="nux_buildcare_fixture_restore", app=True).stdout.strip(), b"PENDING\t0")
+            # 无行时 BEFORE 触发器不会运行；实际有行的不可变事件必须拒绝改删。
+            self.assertNotEqual(self.sql("UPDATE business_events SET event_type='MUTATED';", schema="nux_buildcare_fixture_restore", app=True, check=False).returncode, 0)
+            self.assertNotEqual(self.sql("DELETE FROM business_events;", schema="nux_buildcare_fixture_restore", app=True, check=False).returncode, 0)
         self.assertEqual(original.read_bytes(), dump)
         self.assertEqual(self.sql("SELECT display_name,status,version FROM p0_users;", schema="nux_buildcare", app=True).stdout.strip(), b"fixture-only\tACTIVE\t1")
 
@@ -100,6 +108,11 @@ class IsolatedBackupTests(unittest.TestCase):
 class IsolatedP2BackupTests(IsolatedBackupTests):
     MAX_MIGRATION = 4
     EXPECTED_TABLES = 11
+
+
+class IsolatedP3BackupTests(IsolatedBackupTests):
+    MAX_MIGRATION = 7
+    EXPECTED_TABLES = 28
 
 
 if __name__ == "__main__":

@@ -1,4 +1,4 @@
-"""仅对已标记、无公网端口的 P2 临时 MySQL 验证迁移和生产运行权限。
+"""仅对已标记、无公网端口的 P3 临时 MySQL 验证迁移和生产运行权限。
 
 不读取部署 .env、不创建/停止既有业务资源；只接受本项目固定 fixture。
 首次运行会在 fixture 内新建 nux_buildcare 并保留证据，不允许覆盖已有库。
@@ -15,13 +15,13 @@ import time
 import uuid
 
 from backup_safety import checked_path, read_checked, write_exclusive
-from verify_backup import P2_TABLES, TRIGGERS
+from verify_backup import P3_TABLES, TRIGGERS
 
 ROOT = Path(__file__).absolute().parents[2]
-FIXTURE = ROOT / ".runtime/p2-tests"
+FIXTURE = ROOT / ".runtime/p3-tests"
 OUTPUT = None
-MYSQL = "nux-buildcare-p2-probe-mysql"
-NETWORK = "nux-buildcare-p2-probe"
+MYSQL = "nux-buildcare-p3-probe-mysql"
+NETWORK = "nux-buildcare-p3-probe"
 IMAGE = "maven:3.9.11-eclipse-temurin-17@sha256:e4a7ace3dc0d645ed97f8d9ad0b0d3f0b14fa8d150138f27f116d7105a639b82"
 JAR = ROOT / "services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar"
 LABEL = "cn.meijia.buildcare.runtime-probe"
@@ -65,8 +65,8 @@ def main():
     if len(sys.argv) != 1:
         raise RuntimeError("不接受数据库、容器或环境路径覆盖参数")
     current = inspect("container", MYSQL)
-    if current["Config"].get("Labels", {}).get("cn.meijia.buildcare.p2-test") != "true":
-        raise RuntimeError("目标缺少本项目 P2 fixture 标签")
+    if current["Config"].get("Labels", {}).get("cn.meijia.buildcare.p3-test") != "true":
+        raise RuntimeError("目标缺少本项目 P3 fixture 标签")
     if not current["State"]["Running"] or current["HostConfig"].get("PortBindings"):
         raise RuntimeError("fixture 必须运行且无宿主端口")
     if "/var/lib/mysql" not in current["HostConfig"].get("Tmpfs", {}):
@@ -96,6 +96,7 @@ def main():
     runtime_created = False
     extra_delete = False
     extra_project_delete = False
+    extra_file_delete = False
     report_path = OUTPUT / "report.json"
     secrets = (root_password, "public-runtime-fixture-only", "public-all-fixture-only")
 
@@ -159,16 +160,16 @@ def main():
         report["checks"]["new_fixture_database_only"] = {"passed": True}
         first_log = finish("migration_first", container("migration-first", root_env, migrate=True), expected_success=True, migration=True)
         before = sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;")
-        if len(before.splitlines()) != 4 or not all(row.endswith("\t1") for row in before.splitlines()):
-            raise RuntimeError("前向迁移历史不符合 V1–V4 预期")
+        if len(before.splitlines()) != 7 or not all(row.endswith("\t1") for row in before.splitlines()):
+            raise RuntimeError("前向迁移历史不符合 V1–V7 预期")
         finish("migration_idempotent", container("migration-repeat", root_env, migrate=True), expected_success=True, migration=True)
         if before != sql("SELECT installed_rank,version,checksum,success FROM nux_buildcare.flyway_schema_history ORDER BY installed_rank;"):
             raise RuntimeError("二次迁移改变了既有迁移历史")
         report["migrationHistory"] = before.splitlines()
         actual_tables = set(sql("SELECT TABLE_NAME FROM information_schema.TABLES WHERE TABLE_SCHEMA='nux_buildcare' AND TABLE_TYPE='BASE TABLE';").splitlines())
         actual_triggers = set(sql("SELECT TRIGGER_NAME FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA='nux_buildcare';").splitlines())
-        if actual_tables != P2_TABLES or actual_triggers != set(TRIGGERS):
-            raise RuntimeError("迁移实际对象不符合P2十一表/八trigger预期")
+        if actual_tables != P3_TABLES or actual_triggers != set(TRIGGERS):
+            raise RuntimeError("迁移实际对象不符合P3二十八表/二十四trigger预期")
         report["checks"]["migration_objects"] = {"passed": True, "tables": len(actual_tables), "triggers": len(actual_triggers)}
         sql("CREATE USER 'buildcare_runtime'@'%' IDENTIFIED BY 'public-runtime-fixture-only';")
         runtime_created = True
@@ -211,6 +212,11 @@ def main():
         sql("GRANT DELETE ON nux_buildcare.project_audit_events TO 'buildcare_runtime'@'%';")
         extra_project_delete = True
         finish("production_reject_project_audit_delete", container("project-extra-delete", production), expected_success=False)
+        sql("REVOKE DELETE ON nux_buildcare.project_audit_events FROM 'buildcare_runtime'@'%';")
+        extra_project_delete = False
+        sql("GRANT DELETE ON nux_buildcare.files TO 'buildcare_runtime'@'%';")
+        extra_file_delete = True
+        finish("production_reject_file_delete", container("file-extra-delete", production), expected_success=False)
         if report["jarSha256"] != hashlib.sha256(JAR.read_bytes()).hexdigest():
             raise RuntimeError("验证期间 JAR 发生变化，结果不可归属")
         report["passed"] = True
@@ -219,6 +225,8 @@ def main():
         report["failure"] = str(failure)
         raise
     finally:
+        if extra_file_delete and runtime_created:
+            sql("REVOKE DELETE ON nux_buildcare.files FROM 'buildcare_runtime'@'%';")
         if extra_project_delete and runtime_created:
             sql("REVOKE DELETE ON nux_buildcare.project_audit_events FROM 'buildcare_runtime'@'%';")
         if extra_delete and runtime_created:

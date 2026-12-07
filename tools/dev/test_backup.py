@@ -19,13 +19,13 @@ import backup_safety as safety
 import verify_backup as verify
 
 
-def fixture_dump(*, p1=False, p2=False, wrapped=False):
-    tables = verify.P2_TABLES if p2 else verify.P1_TABLES if p1 else verify.P0_TABLES
+def fixture_dump(*, p1=False, p2=False, p3=False, wrapped=False):
+    tables = verify.P3_TABLES if p3 else verify.P2_TABLES if p2 else verify.P1_TABLES if p1 else verify.P0_TABLES
     body = "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;\n/*!40101 SET NAMES utf8mb4 */;\n"
     for name in sorted(tables):
         body += f"DROP TABLE IF EXISTS `{name}`;\nCREATE TABLE `{name}` (`id` int NOT NULL, `value` varchar(500)) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;\n"
         body += f"LOCK TABLES `{name}` WRITE;\n/*!40000 ALTER TABLE `{name}` DISABLE KEYS */;\nINSERT INTO `{name}` VALUES (1,'fixture; USE mysql;'),(-2,NULL);\n/*!40000 ALTER TABLE `{name}` ENABLE KEYS */;\nUNLOCK TABLES;\n"
-    if p1 or p2:
+    if p1 or p2 or p3:
         for name in sorted(verify.SCHEMA_TRIGGERS[tables]):
             ddl = verify.TRIGGERS[name]
             if wrapped:
@@ -88,7 +88,7 @@ class BackupTests(unittest.TestCase):
         plan = verify.normalize_dump(fixture_dump(p2=True, wrapped=True))
         self.assertEqual(set(plan.rows), verify.P2_TABLES)
         self.assertEqual(len(plan.rows), 11)
-        self.assertEqual(set(plan.trigger_names), set(verify.TRIGGERS))
+        self.assertEqual(set(plan.trigger_names), set(verify.P2_TRIGGER_NAMES))
         self.assertEqual(len(plan.trigger_names), 8)
         self.assertNotIn(b"DEFINER", plan.trigger_sql)
         self.assertEqual(set(verify.normalize_dump(fixture_dump(p1=True)).trigger_names), verify.P1_TRIGGER_NAMES)
@@ -108,7 +108,26 @@ class BackupTests(unittest.TestCase):
                 tokens = list(verify.tokenize(statement))
                 if len(tokens) > 1 and [x[1].upper() for x in tokens[:2]] == ["CREATE", "TRIGGER"]:
                     names.append(verify.checked_trigger(tokens))
-        self.assertEqual(set(names), set(verify.TRIGGERS))
+        self.assertEqual(set(names), set(verify.P2_TRIGGER_NAMES))
+
+    def test_p3_complete_schema_and_immutable_trigger_whitelist_matches_migrations(self):
+        plan = verify.normalize_dump(fixture_dump(p3=True, wrapped=True))
+        self.assertEqual(set(plan.rows), verify.P3_TABLES)
+        self.assertEqual(len(plan.rows), 28)
+        self.assertEqual(len(plan.trigger_names), 24)
+        self.assertEqual(set(plan.trigger_names), set(verify.TRIGGERS))
+        source = Path(__file__).absolute().parents[2] / "services/api/src/main/resources/db/migration"
+        names = []
+        for version in range(3, 8):
+            files = list(source.glob(f"V{version}__*.sql"))
+            self.assertEqual(len(files), 1)
+            for statement in verify.dump_statements(files[0].read_text(encoding="utf-8")):
+                tokens = list(verify.tokenize(statement))
+                if len(tokens) > 1 and [x[1].upper() for x in tokens[:2]] == ["CREATE", "TRIGGER"]:
+                    names.append(verify.checked_trigger(tokens))
+        self.assertEqual(set(names), set(plan.trigger_names))
+        with self.assertRaises(verify.VerificationError):
+            verify.normalize_dump(fixture_dump(p2=True) + verify.TRIGGERS["file_events_no_delete"] + ";")
 
     def test_trigger_keyword_case_and_comments_normalize_but_string_content_is_exact(self):
         ddl = verify.TRIGGERS["personnel_audit_no_update"]
@@ -245,7 +264,8 @@ class BackupTests(unittest.TestCase):
         calls = []
         def database(schema, sql, root=False):
             calls.append((schema, sql, root))
-            return ("\n".join(sorted(verify.P1_TRIGGER_NAMES)) + "\n").encode() if sql.startswith(b"SELECT TRIGGER_NAME") else b""
+            # 模拟与 Python 排序不同的数据库排序；集合相同应成功，仍逐项校验数量和名称。
+            return ("\n".join(sorted(verify.P1_TRIGGER_NAMES, reverse=True)) + "\n").encode() if sql.startswith(b"SELECT TRIGGER_NAME") else b""
         snapshot = {"tableRowCounts": {name: 2 for name in verify.P1_TABLES}, "migrationHistory": {"present": True}}
         stream = io.StringIO()
         with patch.object(sys, "argv", ["verify_backup.py", directory.name]), patch.object(verify, "verify_container"), patch.object(verify, "database", side_effect=database), patch.object(verify, "snapshot", return_value=snapshot), redirect_stdout(stream):

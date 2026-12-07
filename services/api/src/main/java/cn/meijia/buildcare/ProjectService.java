@@ -38,7 +38,7 @@ public class ProjectService {
     public record ExternalInput(String displayName, String phone, String role, String preferredProvider,
             Long expectedVersion, Integer expiresInMinutes) {}
     public record Capabilities(boolean editBase, boolean changeStatus, boolean transferManager,
-            boolean manageMembers, boolean viewContacts) {}
+            boolean manageMembers, boolean viewContacts, boolean canCreateRectification, boolean canUploadHidden) {}
     public record Candidate(String id, String displayName, String role, boolean bound) {}
     public record Member(String id, String displayName, String role, String status, boolean bound,
             List<String> boundProviders, String preferredProvider, boolean currentManager) {}
@@ -61,10 +61,11 @@ public class ProjectService {
     private final RegionCatalog regions;
     private final P0Settings settings;
     private final Clock clock;
+    private final BusinessEvents businessEvents;
 
     public ProjectService(JdbcTemplate jdbc, TransactionTemplate transactions, RegionCatalog regions,
-            P0Settings settings, Clock clock) {
-        this.jdbc = jdbc; this.transactions = transactions; this.regions = regions; this.settings = settings; this.clock = clock;
+            P0Settings settings, Clock clock, BusinessEvents businessEvents) {
+        this.jdbc = jdbc; this.transactions = transactions; this.regions = regions; this.settings = settings; this.clock = clock; this.businessEvents = businessEvents;
     }
 
     public PersonnelService.Page<Map<String, Object>> list(AuthService.AuthContext context, String q, String status, int page, int pageSize) {
@@ -72,8 +73,10 @@ public class ProjectService {
         List<Object> args = new ArrayList<>();
         String where = " WHERE 1=1";
         if (!management(actor)) {
-            where += " AND (p.manager_id=? OR EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=?))";
-            args.add(actor.id()); args.add(actor.id());
+            if ("PROJECT_MANAGER".equals(actor.role())) where += " AND p.manager_id=?";
+            else if (MEMBER_ROLES.contains(actor.role())) where += " AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=?)";
+            else throw forbidden();
+            args.add(actor.id());
         }
         if (status != null && !status.isBlank()) { projectStatus(status); where += " AND p.status=?"; args.add(status); }
         if (q != null && !q.isBlank()) {
@@ -152,8 +155,12 @@ public class ProjectService {
             Row changed = find(id, false);
             Map<String, Object> manifest = new LinkedHashMap<>();
             manifest.put("managerId", changed.managerId()); manifest.put("reason", reason);
-            manifest.put("scope", "PROJECT_AND_ACCESS_ONLY"); manifest.put("businessItemsIntegrated", false);
-            manifest.put("pendingModules", List.of("rectifications", "aftersales", "todos"));
+            List<String> rectificationIds = jdbc.queryForList("SELECT id FROM rectifications WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' ORDER BY id FOR UPDATE", String.class, id);
+            int moved = jdbc.update("UPDATE rectifications SET responsible_id=?,updated_at=? WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED'", input.managerId(), Timestamp.from(clock.instant()), id);
+            Map<String, Object> todos = businessEvents.transfer(id, target.managerId(), input.managerId(), actor.id(), reason);
+            manifest.put("scope", "PROJECT_ACCESS_RECTIFICATIONS_AND_TODOS"); manifest.put("businessItemsIntegrated", false);
+            manifest.put("rectificationIds", rectificationIds); manifest.put("rectificationCount", moved); manifest.put("todoTransfer", todos);
+            manifest.put("pendingModules", List.of("aftersales"));
             manifest.put("revokedProjectInvites", revoked);
             audit(id, actor.id(), "PROJECT_MANAGER_TRANSFERRED", Map.of("managerId", target.managerId()), manifest, requestId);
             return detail(changed, actor);
@@ -349,25 +356,34 @@ public class ProjectService {
         java.sql.Date date = rs.getDate("project_date");
         return new Row(rs.getString("id"), rs.getString("name"), rs.getString("code"), rs.getString("manager_id"), rs.getString("manager_name"), rs.getString("status"), JSON.fromJson(rs.getString("region_snapshot"), RegionCatalog.RegionSnapshot.class), rs.getString("detail_address"), date == null ? null : date.toLocalDate(), rs.getString("client_org"), rs.getString("contact_name"), rs.getString("contact_phone"), rs.getBigDecimal("area_square_meters"), rs.getString("project_type"), rs.getString("note"), rs.getLong("version"));
     }
-    private Capabilities capabilities(Row project, IdentityStore.User actor) { boolean manage = management(actor), current = project.managerId().equals(actor.id()); return new Capabilities("SUPER_ADMIN".equals(actor.role()), manage, manage, manage || current, manage || current); }
+    private Capabilities capabilities(Row project, IdentityStore.User actor) { boolean manage = management(actor), current = project.managerId().equals(actor.id()); return new Capabilities("SUPER_ADMIN".equals(actor.role()), manage, manage, manage || current, manage || current, true, manage || current || "WORKER".equals(actor.role())); }
     private Map<String, Object> summary(Row row, IdentityStore.User actor) {
         Map<String, Object> result = new LinkedHashMap<>(); result.put("id", row.id()); result.put("name", row.name()); result.put("code", row.code());
         result.put("status", row.status()); result.put("managerId", row.managerId()); result.put("managerName", row.managerName());
-        optional(result, "projectType", row.projectType()); result.put("version", row.version()); result.put("capabilities", capabilities(row, actor)); return result;
+        optional(result, "projectType", row.projectType()); result.put("version", row.version()); result.put("capabilities", capabilities(row, actor)); result.put("statistics", statistics(row.id())); return result;
     }
     private Map<String, Object> detail(Row row, IdentityStore.User actor) {
         Map<String, Object> result = summary(row, actor); result.put("region", row.region()); result.put("detailAddress", row.detailAddress());
         result.put("projectDate", row.projectDate() == null ? null : row.projectDate().toString()); optional(result, "clientOrg", row.clientOrg());
         if (capabilities(row, actor).viewContacts()) { optional(result, "contactName", row.contactName()); optional(result, "contactPhone", row.contactPhone()); }
         optional(result, "areaSquareMeters", row.areaSquareMeters() == null ? null : row.areaSquareMeters().toPlainString()); optional(result, "note", row.note());
-        result.put("transferCoverage", Map.of("businessItemsIntegrated", false, "pendingModules", List.of("rectifications", "aftersales", "todos"))); return result;
+        result.put("transferCoverage", Map.of("businessItemsIntegrated", false, "integratedModules", List.of("rectifications", "todos"), "pendingModules", List.of("aftersales"))); return result;
+    }
+    public Map<String, Object> statistics(AuthService.AuthContext context, String id) {
+        IdentityStore.User actor = bound(context); Row project = find(id, false); access(actor, project); return statistics(id);
+    }
+    private Map<String, Object> statistics(String id) {
+        Map<String, Object> counts = jdbc.queryForMap("SELECT COUNT(*) AS total,COALESCE(SUM(status<>'CLOSED'),0) AS open,COALESCE(SUM(status='REVIEW'),0) AS review,COALESCE(SUM(status='CLOSED'),0) AS closed FROM rectifications WHERE project_id=? AND deleted_at IS NULL", id);
+        Map<String, Object> rectifications = new LinkedHashMap<>();
+        for (String key : List.of("total", "open", "review", "closed")) rectifications.put(key, ((Number) counts.get(key)).longValue());
+        return Map.of("rectifications", rectifications, "hidden", Map.of("photos", jdbc.queryForObject("SELECT COUNT(*) FROM hidden_records WHERE project_id=? AND deleted_at IS NULL", Long.class, id)), "aftersales", Map.of("available", false));
     }
     private Map<String, Object> snapshot(Row row) { return detail(row, new IdentityStore.User("", "", "SUPER_ADMIN", "ACTIVE")); }
     private void audit(String projectId, String actor, String action, Object before, Object after, String requestId) {
         jdbc.update("INSERT INTO project_audit_events(project_id,actor_user_id,action,request_id,before_snapshot,after_snapshot) VALUES (?,?,?,?,?,?)", projectId, actor, action, requestId, before == null ? null : JSON.toJson(before), after == null ? null : JSON.toJson(after));
     }
     private static void optional(Map<String, Object> map, String key, Object value) { if (value != null) map.put(key, value); }
-    private void access(IdentityStore.User actor, Row project) { if (!management(actor) && !project.managerId().equals(actor.id()) && !isMember(project.id(), actor.id())) throw forbidden(); }
+    private void access(IdentityStore.User actor, Row project) { if (!management(actor) && !("PROJECT_MANAGER".equals(actor.role()) && project.managerId().equals(actor.id())) && !(MEMBER_ROLES.contains(actor.role()) && isMember(project.id(), actor.id()))) throw forbidden(); }
     private void requireMemberManagement(IdentityStore.User actor, Row project) { access(actor, project); if (!management(actor) && !project.managerId().equals(actor.id())) throw forbidden(); }
     private static boolean management(IdentityStore.User actor) { return "SUPER_ADMIN".equals(actor.role()) || "ADMIN".equals(actor.role()); }
     private static void requireManagement(IdentityStore.User actor) { if (!management(actor)) throw forbidden(); }

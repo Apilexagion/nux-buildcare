@@ -48,6 +48,8 @@ production必须有效HTTPS公网基础地址、Secure会话Cookie及完整固�
 
 ## 完成定义与交接
 
+P3最新本地证据为docs/testing/2026-12-07-p3-local.md：最终74单元、86真实集成的限定沿用、190前端、11浏览器交互/14图，28表/24trigger恢复、10项最小账号及7项镜像卷复建通过；隔离Web为.runtime/p3-build/web-dist-r1。整改/隐蔽、真实整改统计及未完成整改/待办交接已接通，售后仍待P4；通知仅Outbox持久化。SafeHTTP已补完整响应体绝对deadline，不重复修复。P1–P3均未部署，运行dist不能覆盖。P4/P5副本仅ignored .runtime，整合时核manifest逐文件，禁止整树覆盖更新后的正式API；不能把副本测试当正式整合完成。下述P1/P2段落保留对应历史证据。
+
 P1本地实现与测试见docs/testing/2026-12-07-p1-local.md和2026-12-07-backup-p1.md；运行环境仍是原P0，不能直接将V3套到原库。production采用受控独立迁移和buildcare_runtime逐表最小账号，禁运行时Flyway。原MYSQL_PASSWORD仍用于MySQL初始化/受控备份，API_MYSQL_*只覆盖API私密配置。现有Web绑定apps/web/dist，开发构建须隔离输出；本地集成通过maven.ps1 -Integration新建随机空库，不读取真实配置。具体安全切换步骤以docs/deployment.md为准。
 
 P2项目基础最新本地证据为docs/testing/2026-12-07-p2-local.md与2026-12-07-backup-p2.md：40单元/42真实集成、139前端和隔离浏览器通过，尚未部署；V4十一表八trigger，最小账号/恢复适配已本地验。项目邀请只委派本项目唯一授权且未绑定普通人员首次绑定，签发/消费同锁复核；追加身份走全局管理，交接永久撤旧经理邀请。完整业务统计及未完成整改/售后/待办交接待后续接通，不标P2整体验收。新Web在.runtime/p2-build/web-dist-r2，不能混用P1或覆盖运行dist。

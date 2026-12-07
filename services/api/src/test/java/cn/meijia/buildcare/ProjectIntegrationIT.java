@@ -196,11 +196,11 @@ class ProjectIntegrationIT {
         Actor newActor = login(winner.equals(one.id()) ? one : two);
         assertEquals(403, send(oldActor.client(), "GET", "/projects/" + id, null, null).statusCode());
         JsonObject detail = json(send(newActor.client(), "GET", "/projects/" + id, null, null));
-        assertFalse(detail.getAsJsonObject("transferCoverage").get("businessItemsIntegrated").getAsBoolean()); assertEquals(3, detail.getAsJsonObject("transferCoverage").getAsJsonArray("pendingModules").size());
+        assertFalse(detail.getAsJsonObject("transferCoverage").get("businessItemsIntegrated").getAsBoolean()); assertEquals(List.of("aftersales"), new Gson().fromJson(detail.getAsJsonObject("transferCoverage").getAsJsonArray("pendingModules"), List.class));
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM project_members WHERE project_id=? AND user_id=?", Integer.class, id, old.id()));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM project_audit_events WHERE project_id=? AND action='PROJECT_MANAGER_TRANSFERRED'", Integer.class, id));
         String snapshot = jdbc.queryForObject("SELECT after_snapshot FROM project_audit_events WHERE project_id=? AND action='PROJECT_MANAGER_TRANSFERRED'", String.class, id);
-        assertTrue(snapshot.contains("PROJECT_AND_ACCESS_ONLY")); assertFalse(snapshot.contains("token"));
+        assertTrue(snapshot.contains("PROJECT_ACCESS_RECTIFICATIONS_AND_TODOS")); assertFalse(snapshot.contains("token"));
         assertEquals(200, send(admin.client(), "PATCH", "/admin/users/" + old.id() + "/status", Map.of("status", "DISABLED", "expectedVersion", 1), admin.csrf()).statusCode());
     }
 

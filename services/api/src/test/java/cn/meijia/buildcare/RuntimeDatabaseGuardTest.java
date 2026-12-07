@@ -23,6 +23,9 @@ class RuntimeDatabaseGuardTest {
                 "GRANT DELETE ON `nux_buildcare`.`p0_auth_audit` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`personnel_audit_events` TO `u`@`%`",
                 "GRANT DELETE ON `nux_buildcare`.`project_audit_events` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`project_audit_events` TO `u`@`%`",
                 "GRANT DELETE ON `nux_buildcare`.`projects` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`project_members` TO `u`@`%`",
+                "GRANT DELETE ON `nux_buildcare`.`files` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`file_links` TO `u`@`%`",
+                "GRANT INSERT ON `nux_buildcare`.`file_capacity` TO `u`@`%`", "GRANT DELETE ON `nux_buildcare`.`business_events` TO `u`@`%`",
+                "GRANT UPDATE ON `nux_buildcare`.`rectification_submissions` TO `u`@`%`", "GRANT DELETE ON `nux_buildcare`.`notification_outbox` TO `u`@`%`",
                 "GRANT SELECT ON *.* TO `u`@`%`", "GRANT `power_role`@`%` TO `u`@`%`", "GRANT SELECT ON `another_project`.`p0_users` TO `u`@`%`",
                 "GRANT SELECT ON `nux_buildcare`.`p0_users` TO `u`@`%` WITH GRANT OPTION")) {
             List<String> changed = grants(); changed.add(forbidden);
