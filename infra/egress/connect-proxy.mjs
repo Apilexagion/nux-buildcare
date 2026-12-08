@@ -82,7 +82,8 @@ export function validateHeaders(request, target) {
   const allowed = new Set(['host', 'user-agent', 'proxy-connection', 'connection']);
   if (Object.keys(request.headers).some(key => !allowed.has(key))) throw new Error('HEADERS_DENIED');
   const hostHeaders = request.rawHeaders.filter((_, index) => index % 2 === 0).filter(name => name.toLowerCase() === 'host');
-  if (hostHeaders.length !== 1 || request.headers.host !== `${target}:443`) throw new Error('HEADERS_DENIED');
+  // Node 内置代理会省略 Host 的默认 HTTPS 端口；CONNECT authority 仍由 parseTarget 严格限定为 target:443。
+  if (hostHeaders.length !== 1 || (request.headers.host !== target && request.headers.host !== `${target}:443`)) throw new Error('HEADERS_DENIED');
 }
 
 export class Budget {

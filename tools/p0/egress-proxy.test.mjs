@@ -1,10 +1,11 @@
 /** 全部连接只到本机测试端口；不访问腾讯、不读取凭证。 */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import net from 'node:net';
 import { once } from 'node:events';
 import { setTimeout as delay } from 'node:timers/promises';
-import { BASE_HOSTS, MANAGEMENT_HOST, DEFAULTS, Budget, TunnelMeter, createProxy, normalizeSource, parseTarget, publicAddress, resolvePublicHost, validateConfig } from '../../infra/egress/connect-proxy.mjs';
+import { BASE_HOSTS, MANAGEMENT_HOST, DEFAULTS, Budget, TunnelMeter, createProxy, normalizeSource, parseTarget, publicAddress, resolvePublicHost, validateConfig, validateHeaders } from '../../infra/egress/connect-proxy.mjs';
 
 const target = 'qyapi.weixin.qq.com:443';
 const request = (authority = target, headers = `Host: ${authority}\r\n`, tail = '') => `CONNECT ${authority} HTTP/1.1\r\n${headers}\r\n${tail}`;
@@ -111,12 +112,52 @@ test('拒绝敏感头、重复Host、头体走私及CONNECT提前数据', async 
   const server = await setup(t);
   const cases = [request(target, `Host: ${target}\r\nCookie: secret\r\n`), request(target, `Host: ${target}\r\nAuthorization: secret\r\n`),
     request(target, `Host: ${target}\r\nHost: ${target}\r\n`), request(target, `Host: ${target}\r\nContent-Length: 1\r\n`),
+    request(target, `Host: qyapi.weixin.qq.com\r\nHost: ${target}\r\n`), request(target, 'Host: api.weixin.qq.com\r\n'),
+    request(target, 'Host: qyapi.weixin.qq.com:80\r\n'), request(target, 'Host: qyapi.weixin.qq.com:0443\r\n'),
     request(target, `Host: ${target}\r\nTransfer-Encoding: chunked\r\n`), request(target, `Host: ${target}\r\n`, 'early-data')];
   for (const payload of cases) {
     const peer = await client(t, server.port, payload); await peer.closed;
     assert.equal(peer.data().toString().startsWith('HTTP/1.1 200 '), false);
   }
   assert.equal(server.resolutions(), 0); assert.equal(server.destinations.length, 0);
+});
+
+test('Node24内置代理CONNECT省略Host默认443，仍通过唯一Host与精确目标校验', async t => {
+  assert.equal(typeof http.setGlobalProxyFromEnv, 'function');
+  const sockets = new Set(); const captured = [];
+  const server = http.createServer();
+  server.on('connection', socket => {
+    sockets.add(socket); socket.on('error', () => {}); socket.once('close', () => sockets.delete(socket));
+  });
+  server.on('connect', (incoming, socket) => {
+    let validationError;
+    try { validateHeaders(incoming, parseTarget(incoming.url, new Set(BASE_HOSTS))); }
+    catch (error) { validationError = error; }
+    captured.push({ authority: incoming.url, host: incoming.headers.host, validationError });
+    // 只捕获本机CONNECT，不建立TLS或任何真实上游连接。
+    socket.end('HTTP/1.1 200 Connection Established\r\n\r\n');
+  });
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  const restore = http.setGlobalProxyFromEnv({ HTTPS_PROXY: `http://127.0.0.1:${server.address().port}`, NO_PROXY: '' });
+  t.after(async () => { restore(); sockets.forEach(socket => socket.destroy()); await new Promise(resolve => server.close(resolve)); });
+  await assert.rejects(fetch('https://qyapi.weixin.qq.com/cgi-bin/gettoken', { signal: AbortSignal.timeout(3000) }));
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].authority, target);
+  assert.equal(captured[0].host, 'qyapi.weixin.qq.com');
+  assert.equal(captured[0].validationError, undefined);
+});
+
+test('省略Host默认端口的真实本地CONNECT正常透传，不放开非443目标', async t => {
+  const server = await setup(t);
+  const peer = await client(t, server.port, request(target, 'Host: qyapi.weixin.qq.com\r\n'));
+  assert.match(await peer.header, /^HTTP\/1.1 200 /);
+  peer.socket.write('bare-host-echo'); await until(() => peer.data().includes('bare-host-echo'));
+  peer.socket.destroy(); await peer.closed;
+  for (const authority of ['qyapi.weixin.qq.com:80', 'qyapi.weixin.qq.com:0443']) {
+    const denied = await client(t, server.port, request(authority, 'Host: qyapi.weixin.qq.com\r\n'));
+    assert.match(await denied.header, /^HTTP\/1.1 403 /); await denied.closed;
+  }
+  assert.equal(server.resolutions(), 1);
 });
 
 test('DNS任一私有地址、无地址或家族不一致都失败关闭', async () => {

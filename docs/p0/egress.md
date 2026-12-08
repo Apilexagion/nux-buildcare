@@ -71,3 +71,29 @@ node tools/p0/egress-check.mjs --execute --expected-ip <ECS固定公网IP>
 2026-12-07 使用 `node --test tools/p0/egress*.test.mjs`：20 项通过。所有 TCP 连接均为本机临时测试端口，通过注入公网 DNS 记录与本地 connector 证明数值 IP 交接、错误分支、拒绝来源/头/方法/目标、混合私网 DNS、DNS/连接/空闲/总时限、慢请求头、超大头、并发/频率、字节上限及双向共享速率。管理工具覆盖默认不执行、固定配置、固定目标 CONNECT、拒绝响应与提前数据。证据为 `infra/egress/evidence/2026-12-07-local.json`。这些是实际本地协议测试，DNS/connector 注入不能替代真实 DNS、服务器、EasyTier、外部 TLS 或固定 IP 验收。
 
 回滚只停止/禁用 `buildcare-egress.service`，或用独立草案停止并移除本服务容器（不带 `-v`，不执行全局清理）；恢复上版代码/配置。只删除经部署时记录的本服务专属防火墙规则/chain/table，不能删除其他规则。应用保持固定代理配置且失败关闭，不通过清空代理环境变量恢复直连。保留脱敏日志/证据，不删除任何业务数据、卷或其他容器；若需移除专用用户/目录，也应在确认没有进程引用后单独授权。
+
+## 2026-12-08 Windows ECS真实部署与当前边界
+
+本段更新此前“未部署到ECS”的历史状态。北京时间15:28先在Windows ECS使用既有纯JS文件前台验证，15:31已部署独立计划任务`NuxBuildcare-Egress`。任务以`LOCAL SERVICE`、`Limited`权限运行，配置`AtStartup`触发器；实际监听仅`10.126.126.1:18443`，运行态证据显示任务`Running`、进程属于本项目且身份正确。当前为**已部署并完成限定真实连接验证，固定出口整体验收仍未通过**；启动触发器存在不等于已完成无人登录冷启动。
+
+15:28首次使用`infra/egress/connect-proxy.mjs`原件，历史SHA256为`7ec779a213f95f39989a90eee9ec07a9094ea76d56a4294fc5d5cee30e368408`；15:43因真实Node24 CONNECT兼容问题完成下述最小修复并只切换本项目任务，**当前运行源码SHA256为`7795a33c3ece3f5ec234977abde484e247ac6442aae98608503aff53efb7aaf3`**，远端旧文件保留为`connect-proxy.before-host-compat-20261208.mjs`。没有套用前述Linux服务/容器草案。启动入口仍为`node.exe --max-old-space-size=96 <专用目录>\connect-proxy.mjs --config <专用目录>\config.json`；具体路径以目标任务已核实的配置为准，不用这个命令另开第二份实例。配置保留`listenHost=10.126.126.1`、`listenPort=18443`、`allowedSource=10.126.126.3`、`additionalDownloadHosts=[]`；管理回显仅验证时临时开启，任务当前已设`enableManagementEcho=false`。
+
+Windows专用Allow规则名为`Buildcare-Egress-EasyTier`，仅匹配来源`10.126.126.3`、已核实的EasyTier接口及本项目Node程序。**现场Windows防火墙各配置文件仍为关闭状态，该规则不能作为网络层隔离已生效的证据。** 本次没有启用共享主机防火墙或改变其全局策略；程序仍按实际TCP来源精确拒绝其他来源，ECS自身非业务来源的请求已被拒绝。EasyTier节点身份、路由/源地址ACL和网络层隔离仍须核验，不能仅据程序限源宣布完成。
+
+真实验证结果：三次新建的curl CONNECT/TLS回显连接均启用证书校验并匹配`47.109.102.198`；经同一代理对企微、服务号固定API发出无凭证请求，分别取得`errcode=41004`和`41002`，企微错误响应的`from ip`也为`47.109.102.198`。这证明当时两类腾讯TLS链路及公网出口观察一致，不能证明OAuth、真实企业凭证/API权限、企业可信IP或公网地址控制台固定属性已通过。管理目标关闭后请求返回403，腾讯目标仍可连接，未批准目标也返回403。
+
+既有`tools/p0/egress-check.mjs`在该真实环境返回失败，诊断为`ECONNRESET`；同路径curl及手工Node TLS连接正常。该差异尚未解决，不能把其他工具成功改记成原管理工具通过；保留现有文件及本地测试证据，不为此修改工具或重复本地CI。完整限定结果、证据路径及后续门槛见[真实出口验证](../testing/2026-12-08-egress-real.md)。
+
+另一次真实P0 `configureEgress`+`fetch`停服验证在15:38的开/关/重启三个阶段均无响应，原证据`egress-no-fallback-20261208.json`保留为失败，不能凭该轮证明无回退。定点查明Node24内置代理的CONNECT authority仍为`target:443`，但其唯一`Host`省略默认443；旧`validateHeaders`要求Host必须包含`:443`，导致403。最小修复仅允许唯一Host精确等于`target`或`target:443`，CONNECT authority仍严格匹配白名单主机`:443`，其他端口/重复Host/不同主机仍拒绝；两份既有专项测试文件合计22/22通过，未扩大API/Web测试。
+
+15:43切换后复用P0的`configureEgress`+`fetch`真实访问两类腾讯固定端点：任务停止前、重启后均HTTP200并分别返回无凭证错误`41004`/`41002`，企微响应均确认来自ECS公网IP。仅停止`NuxBuildcare-Egress`时两者都以`ECONNREFUSED`无响应，重新启动即恢复；预置`NO_PROXY='*'`仍由`configureEgress`覆盖。该**Node P0固定目标路径的停服失败关闭/无直连回退验证通过**，证据为`egress-host-compat-20261208.json`和`egress-no-fallback-patched-20261208.json`；不覆盖Java运行API、真实凭证或全部业务，也不解决独立`egress-check.mjs`的历史`ECONNRESET`。
+
+Windows本项目回退仅停止并禁用上述独立任务，再禁用本项目规则；保留代码、配置与诊断证据，不删除文件，不操作其他服务或任务：
+
+```powershell
+Stop-ScheduledTask -TaskName 'NuxBuildcare-Egress'
+Disable-ScheduledTask -TaskName 'NuxBuildcare-Egress'
+Disable-NetFirewallRule -Name 'Buildcare-Egress-EasyTier'
+```
+
+执行后核对本项目监听已消失；若任务结束后仍残留进程，只根据本项目完整命令与身份逐一核实，不按`node.exe`名称批量停止进程。业务调用方保留固定代理并失败关闭，不通过清空代理配置恢复直连。静态公网/EIP/NAT控制台属性、冷启动、真实凭证业务、Java运行API无直连回退及完整网络ACL验收仍未完成；NAS、OAuth和P0总体状态不因本项部署自动转为通过。
