@@ -1,5 +1,18 @@
 # 本地构建、受控升级与恢复
 
+2026-12-08当前P0真实登录配置已启用：原P0镜像/原V1–V2库，production/HTTPS/Secure/固定代理及已填企微/初始UserID生效；没有P1–P5迁移。当前API容器e8ee772f4f72，Web0417d7f52433/MySQL9555d6b2b694保持；完整实证和未通过范围见[本轮真实联调](testing/2026-12-08-wecom-wedrive-real.md)。
+
+**维护当前P0时必须使用`infra/compose.p0-real-auth.yml`覆盖层**：固定本机原P0镜像标签、禁build并清空当前源码基础Compose新增的API文件卷。只有核验该tag仍对应image ID`7bc3e25a…a55e`、JAR`c715ac09…b829`及配置无漂移后，才可执行下列本项目API重建；不能直接使用文末历史的单基础Compose命令。该tag不在远端镜像仓库，禁止pull或用旧P4 target替代。
+
+```powershell
+docker compose --env-file .env -f infra/compose.p0.yml -f infra/compose.public.yml -f infra/compose.p0-real-auth.yml up -d --no-deps --no-build --pull never api
+# 仅在API重建且健康恢复后，更新现有Nginx的API地址解析。
+docker exec nux-buildcare-p0-web-1 nginx -t
+docker exec nux-buildcare-p0-web-1 nginx -s reload
+```
+
+本轮已备份DB到`backups/20261208T101024Z`，旧`.env/api.env`到受限`.private/p0-oauth-before-20261208`；回退前保存新现场、核对当前配置hash及并行漂移，再用原字节/同镜像覆盖层恢复，仅重建API及reload项目Nginx，不能还原或覆盖数据库。ECS出口最新精确下载主机为szfront.wxwork.qq.com，连接总期限300秒（其他限额不变），活动hash32b4f6dd…99f4；早期egress-management-config.json仅历史，不可覆盖当前配置。无共享服务重启、文件删除或自动清理授权变化。
+
 当前运行仍为已验P0，P1–P5尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前候选V1–V12/41表45触发器升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。P5开发工作区target仍为旧P4；镜像构建只能取独立验包后新解压目录中的规范JAR，或另经核验的最终隔离CI JAR。
 
 要求：Docker Desktop处于Linux容器模式；Java17可选（使用Maven17容器构建）；Node24.14.1/npm11.11；Python3用于本机配置与备份。所有命令从仓库根目录执行。
