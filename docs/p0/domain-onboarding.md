@@ -2,6 +2,21 @@
 
 **2026-12-08最新覆盖下文历史：** 原Windows只读检查、内置远控及私网SSH已经助手完成，无需用户再复制脚本。受限SSH回源现为业务本机127.0.0.1:8300→ECS127.0.0.1:18300，7入口/3拒绝检查通过；共享Caddy回环候选已解析且原字节保留，待具体短维护窗口，活动配置未改，公网TLS尚未通过。企微token真实成功但应用读取60020；可信域名/IP均未配置，按HTTPS/平台原件发布→可信域名→可信IP47.109.102.198→微盘授权顺序。服务号真实接入暂缓，原任务保留。校验目录空，不能制造原件；后续继续复用既有导入工具。见[回源证据](../testing/2026-12-08-loopback-ingress.md)、[Java/企微证据](../testing/2026-12-08-java-egress-and-wecom.md)。
 
+## 当前真实校验文件的发布步骤
+
+校验目录为空，现有include只拒绝未导入的WW/MP路径。取得企微后台为本项目生成的`WW_verify_*.txt`原件后，使用已有位置参数CLI：`python -X utf8 -B tools/dev/domain_verification.py <原件绝对路径>`。不自造文件、不粘贴重建正文；工具不自动reload，也没有`--apply`参数。比较原件、导入副本的大小及SHA256。
+
+导入会原子替换`.private/domain-verification/nginx.conf`，运行容器的单文件bind挂载可能仍指旧文件。因此先比较宿主include的SHA256与`docker exec nux-buildcare-p0-web-1 sha256sum /etc/nginx/snippets/domain-verification.conf`。一致则`nginx -t`成功后`nginx -s reload`；不一致则仅重建Web，必须保留两份Compose：
+
+```powershell
+docker compose --env-file .env -f infra/compose.p0.yml -f infra/compose.public.yml up -d --no-deps --force-recreate web
+docker exec nux-buildcare-p0-web-1 nginx -t
+```
+
+任一步失败即停止，不重建API/MySQL。再次核容器include和`/var/lib/buildcare-domain-verification/<原文件名>`的SHA256；无需再改Caddy路由。HTTPS具备后，以正常证书校验分别获取本地15173与`https://gczg.mmjai.cn/<原文件名>`的响应原字节，禁重定向、请求`Accept-Encoding: identity`，比较原件/两端响应的大小及SHA256全部一致，确认未导入路径、私密目录和manifest仍不可公开。然后才由用户在企微后台提交可信域名，成功后添加`47.109.102.198`为企业可信IP，最后授权微盘API；文件发布不等于平台校验成功。
+
+## 原授权与历史观察
+
 2026-12-07用户选定该三级域名，父域mmjai.cn已有管理权限。最新用户已将A记录配置为47.109.102.198，并授权本项目最小、可回滚的公网入口/固定出口变更，已登录Workbench要求自行操作；无需再次请求相同授权。重大共享服务变更、重启及可能影响其他业务的操作仍需确认。
 
 ## 最新观察与历史快照
