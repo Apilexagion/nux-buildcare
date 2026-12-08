@@ -1,7 +1,8 @@
-# 只有完成 ECS 检查、来源限制和固定出口实测后才启用。主 Compose 保持本地可运行。
+# 仅经已批准的反向SSH回源使用；不向EasyTier/LAN暴露入口。
+# ECS侧必须仅监听127.0.0.1:18300，并继续验证私密入口头。
 services:
   web:
     ports:
-      - "10.126.126.3:8300:8080"
+      - "127.0.0.1:8300:8080"
     volumes:
       - ../.private/ingress/nginx.conf:/etc/nginx/conf.d/buildcare-public.conf:ro
