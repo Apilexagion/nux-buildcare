@@ -45,7 +45,7 @@ P3起候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume�
 
 smoke固定访问本机15173，不使用系统代理、不跟随OAuth跳转、不携带真实会话。匿名status只检查capabilities，详细诊断要求匿名401；安全失败、源码/点文件404、缺失校验文件404、缓存和本轮日志哨兵检查完成后，新建`docs/testing/http-smoke-<日期>-public-boundary-<UTC时间>.json`，不覆盖早期证据。实际HTTP数量随HTML构建资源引用数记录，2026-12-07本轮为44项。
 
-`python -B tools/dev/prepare_ingress.py`只生成被忽略的独立配置并保留既有token，不自动启用端口或修改防火墙。2026-12-08用户确认后，已使用`compose.p0.yml`和`compose.public.yml`合并、`up -d --no-deps web`仅重建Web；public草案现仅绑定`127.0.0.1:8300`，经受限SSH到ECS回环18300，不绑定EasyTier/LAN。API/MySQL不变，已有dist未覆盖。真实边界及回退见[回源记录](testing/2026-12-08-loopback-ingress.md)；共享Caddy仍未生效，须明确维护窗口，不把回源通过当公网HTTPS验收。最小可回滚授权及重大共享服务边界见AGENTS.md。
+`python -B tools/dev/prepare_ingress.py`只生成被忽略的独立配置并保留既有token，不自动启用端口或修改防火墙。2026-12-08用户确认后，已使用`compose.p0.yml`和`compose.public.yml`合并、`up -d --no-deps web`仅重建Web；public草案现仅绑定`127.0.0.1:8300`，经受限SSH到ECS回环18300，不绑定EasyTier/LAN。API/MySQL不变，已有dist未覆盖。真实边界及回退见[回源记录](testing/2026-12-08-loopback-ingress.md)。17:28用户明确批准共享窗口后，Caddy候选已生效并仅重启MMJ-HTTPS一次；原站保持、gczg正常TLS/页面/边界通过，验证后禁用定时回退。17:33复用原工具发布用户提供的WW原件，宿主与容器include摘要一致，`nginx -t`通过后仅reload；本机/公网/原件16字节及SHA256相同，未重建容器或再次重启Caddy。见[公网及校验文件记录](testing/2026-12-08-public-https-real.md)。平台提交/可信域名/IP仍待用户结果，隧道不是无人值守验收；其他共享变更继续遵守AGENTS.md。
 
 ## 已验证本地子阶段与本轮更新
 
