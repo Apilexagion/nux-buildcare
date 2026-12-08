@@ -28,10 +28,12 @@ python tools/dev/prepare_env.py
 | 本机文件 | 用途及允许内容 |
 | --- | --- |
 | `.env` | 本机完整配置，含数据库 root 密码、API、验证工具、NAS 等分组；不直接传入 API 或 Maven 容器 |
-| `.private/api.env` | 明确 API 白名单：运行端口、业务数据库连接、环境/公共源/会话安全、企微与微信身份配置、微盘 space_id、出口代理；不含 root 密码、测试库凭证、微盘独立 Secret、NAS 路径或未知键 |
+| `.private/api.env` | 明确 API 白名单：运行端口、业务数据库连接、环境/公共源/会话安全、企微与微信身份配置、微盘连接与独立 Secret、文件/归档/通知设置、出口代理；不含 root 密码、测试库凭证、P0 验证工具的 NAS 路径或未知键；API 内归档 worker 与清理开关强制关闭 |
 | `.private/test.env` | 仅 `TEST_DB_URL`、`TEST_DB_USERNAME`、`TEST_DB_PASSWORD`；URL 固定为本项目独立 `nux_buildcare_test`，不包含 OAuth/微盘/NAS/root 凭证 |
 
 `api.env`供Compose env_file使用，引用与转义防止$插值并保留反斜杠/引号；test.env仅为历史兼容保留的原始单行格式，不要交换加载方式。当前maven.ps1 -Integration通过ci_api.py --local创建随机隔离空库、公开夹具凭证和临时源码副本，不再读取或生成test.env；普通构建也不加载配置或连接P0网络。
+
+`WECOM_WEDRIVE_SECRET` 已纳入 API 白名单，供正式文件持久化适配使用；为空时 API 和 P0 微盘工具均使用已配置的 `WECOM_SECRET`，是否具备微盘调用权限仍须真实验证。配置该 Secret 不会自动启用 `WEDRIVE_ENABLED`。NAS 历史读取设置可传入 API，实际归档写入仍由独立 worker 执行，不能将 P0 探测目录视为真实 NAS 已接通。
 
 P1的API_MYSQL_USERNAME/API_MYSQL_PASSWORD成对覆盖API私密连接，原MYSQL_PASSWORD继续用于MySQL初始化及受控备份，不能替换为runtime密码。production还须SPRING_FLYWAY_ENABLED=false。prepare_database_access.py --kind migration或runtime只准备独占ACL文件，不执行SQL、不改.env或服务；后续显式迁移/合并见[受控升级](../p1-database-upgrade.md)。
 
