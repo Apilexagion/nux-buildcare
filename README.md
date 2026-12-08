@@ -6,6 +6,8 @@ P1–P4已完成本地实现及阶段验证；P5归档、历史回读、通知�
 
 当前阶段：**P0技术接入可行性验证，真实外部接入尚未验收，禁止作为正式业务系统上线。** 演示HTML仅用于视觉及交互基线。
 
+2026-12-08已恢复当前内嵌Workbench控制，助手自行执行原Windows检查脚本并取得真实JSON：Windows Server2025、sshd停止/无配置、共享Caddy443未配gczg且admin关闭、EasyTier10.126.126.1在但业务8300未通，详见[真实ECS记录](docs/testing/2026-12-08-ecs-real.md)。SSH/HTTPS/固定出口仍待实施验收；不用再人工传脚本，旧远控失败描述仅保留历史。
+
 - `apps/web/`：正式H5验证应用，默认浅色MeiUI。
 - `services/api/`：Java17/Spring Boot/MySQL验证服务。
 - `tools/p0/`：网络、50MiB与NAS/微盘验证工具。
