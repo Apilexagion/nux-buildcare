@@ -26,6 +26,8 @@
 
 21:36补充推进NAS前置：当前最终主机已核实RTX 2080 Ti/Linux Docker Desktop/10.126.126.3，API到NAS445可达；内核具备模块但未挂载，Windows SMB会话查询权限拒绝，未读凭据。候选修复真实中文共享内部空格被拒绝的问题，53项归档定向通过，未部署、不改手机会话；下步需要独立NAS服务身份/项目子树权限及真实CIFS/NFS能力验收，不能用Windows会话探针充当worker已通。见[NAS前置证据](testing/2026-12-09-nas-runtime-prerequisites.md)。
 
+后续已在.private/nas-access-20261209/smb.credentials准备受限ACL三行空模板并请求本机填写专用账号（无密码输出/系统凭据读取）；不覆盖该文件、不重新要目录。归档数据库另有未完成前置：真实库仅V1–V2、独立archive账号不存在、自动服务证书无SAN，尚不满足VERIFY_IDENTITY；未改数据库。照片诊断/确认提示和NAS身份两个异步问题待用户答复。
+
 GC01完整本地记录、中断点及需求恢复见[接管恢复](progress/2026-12-07-takeover.md)，原始V2.1计划、V5.6权限矩阵、原HTML/MeiUI HTML和MeiUI规范/hash均保留。没有发现本项目遗留命令或Git锁，没有盲目唤醒旧任务，没有丢弃旧未提交代码。
 
 安全阶段已提交`fe527fa`，完整包`.runtime/releases/buildcare-p0-local-fe527fa7.zip`独立验包通过：162文件，SHA256 `e5365c7ca8a595f5edcbbd1475f49228137b17fe88dc5e4c569f1c46df1587a2`。P1提交`d0af8a7`，包`buildcare-p0-local-d0af8a78.zip`独立验包通过：199文件，SHA256 `ec71e27a63a52f01cfc8ca7d0181a87113e8938f8486c1b72218604ffcb406a9`。旧18f8607a包保留。后续阶段提交与包以最新Git/发布清单为准，不覆盖同提交旧包，不自动push或上线。

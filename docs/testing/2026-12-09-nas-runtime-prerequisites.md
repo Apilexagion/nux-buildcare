@@ -22,6 +22,10 @@
 
 ## 尚未通过的部署条件
 
+21:47后续只读检查：当前项目MySQL仅V1–V2迁移，buildcare_archive账号数量0；服务证书为MySQL自动生成CN，无subjectAltName，require_secure_transport=OFF。此为现状，不是批准修改；不能用该证书/DNS不匹配的连接宣称worker VERIFY_IDENTITY通过。后续受控迁移与独立账号/可信TLS证书准备必须纳入本项目升级窗口，不能改全局安全策略或为通过连接降低校验。
+
+已复用既有私密目录创建函数，在本机.private/nas-access-20261209/smb.credentials创建三行空模板（username/password/domain），当前用户与SYSTEM独占ACL，Git忽略；未从现有系统读取密码、未把凭据传入容器或发到聊天。已异步请求用户准备仅指定项目子树读写的NAS专用账号并在本机填写；若用户有已登录NAS管理会话，优先自行操作。该请求和照片诊断请求均保持待回复，不重复催同一已通过项目。
+
 需要本项目专用NAS服务身份、仅指定子目录权限，以及Docker引擎可见的真实CIFS/NFS挂载；不读取或复用当前Windows会话密码，不挂载整共享后允许本项目遍历其他目录。挂载方案须验证当前SMB是否支持worker需要的NOFOLLOW/SecureDirectoryStream、文件锁、落盘、同目录原子rename和断线恢复，不能靠强行放松配置绕过。
 
 来源含空格的修复仅在源码/本地定向测试通过，未部署；P0 API JAR仍为0cab0177…8708，手机会话保持。旧e648完整包仍固定旧源码，不覆盖、不冒称含本修复。P0仍BLOCKED，P1–P5后端/数据库未部署；服务号暂缓、自动清理关闭。Android相册显示及确认提示继续等待既有异步问题的真机反馈，不重复索取已通过返回键结果。
