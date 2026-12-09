@@ -4,18 +4,22 @@
 
 2026-12-09 21:25当前：Android企微相册一次选两张并加入候选区PASS，但相册缩略图仍FAIL；拍照/其缩略图正常，大图系统返回只关闭预览、关闭后正常返回上页均真机PASS。返回逻辑现为Vue Router的#photo-preview历史，不是离开守卫。新增移除/清空确认已实现并发布，取消保留；相册失败新增仅协议类别/页面策略信号诊断，未猜协议放宽CSP，根因与Android确认提示待用户反馈。39定向单元、类型/P0隔离构建、7组桌面交互、17公网逐字节通过；本增量API及所有容器/JAR不变，无需重新登录。当前入口088b6009…281a，证据见docs/testing/2026-12-09-media-fix.md。此前一次误发布P5前端中间构建已恢复为P0，P1–P5后端/数据库始终未部署；P0整体BLOCKED、服务号暂缓、自动清理关闭，原范围与e648完整包保留。下文旧时间记录仅历史。
 
-**维护当前P0时必须使用infra/compose.p0-real-auth.yml覆盖层**：固定本机P0修复镜像nux-buildcare-p0-api:p0-media-20261209、禁build并清空基础Compose新增的API文件卷。核验tag对应image ID 12a2179c…add、JAR 0cab0177…8708且配置无漂移后，才可执行下列仅本项目API重建。不能直接用文末历史的单基础Compose命令；本机tag禁止pull。原p0-c715ac09-oauth-20261208仅保留作显式回退，不是当前维护版；不能用主树P5构建或旧P4 target替代。
+## 当前联调版维护入口
+
+运行库已经迁移至 V12。当前维护必须合并基础 Compose、public 和已部署候选覆盖层；不得使用旧 compose.p0-real-auth.yml，它会切回旧 P0 镜像并移除文件卷。下列命令仅用于同一已验候选、无数据库或账号变化的必要维护，执行前核对当前镜像、私密配置和并行漂移；不要为核验状态而重建 API。
 
 ```powershell
-docker compose --env-file .env -f infra/compose.p0.yml -f infra/compose.public.yml -f infra/compose.p0-real-auth.yml up -d --no-deps --no-build --pull never api
-# 仅在API重建且健康恢复后，更新现有Nginx的API地址解析。
+docker compose --env-file .env -f infra/compose.p0.yml -f infra/compose.public.yml -f .runtime/p5-real-candidate-20261209/compose.candidate.yml up -d --no-deps --no-build --pull never api
+# 仅在确有 API 重建且健康恢复后重新解析 API 地址。
 docker exec nux-buildcare-p0-web-1 nginx -t
 docker exec nux-buildcare-p0-web-1 nginx -s reload
 ```
 
-本轮已备份DB到`backups/20261208T101024Z`，旧`.env/api.env`到受限`.private/p0-oauth-before-20261208`；回退前保存新现场、核对当前配置hash及并行漂移，再用原字节/同镜像覆盖层恢复，仅重建API及reload项目Nginx，不能还原或覆盖数据库。ECS出口最新精确下载主机为szfront.wxwork.qq.com，连接总期限300秒（其他限额不变），活动hash32b4f6dd…99f4；早期egress-management-config.json仅历史，不可覆盖当前配置。无共享服务重启、文件删除或自动清理授权变化。
+当前候选使用受限文件 .private/p5-real-candidate-20261209/api-candidate.env；.env 和旧 .private/api.env 不是该 API 的实际环境来源。不要运行 prepare_env.py 覆盖候选，亦不得从旧配置重新部署。配置调整须以实际候选为基线，保存受限副本、逐项复核后按既有授权实施；不输出 docker inspect/config 的完整环境。
 
-当前运行仍为已验P0，P1–P5尚未切换；不能视作生产包验收。原演示HTML服务8767不属于正式应用。开发构建不得覆盖运行dist，已有库不能套用首次安装流程。当前候选V1–V12/41表45触发器升级使用[受控迁移步骤](p1-database-upgrade.md)，P0真实门槛未通过前不执行正式业务切换。P5开发工作区target仍为旧P4；镜像构建只能取独立验包后新解压目录中的规范JAR，或另经核验的最终隔离CI JAR。
+本窗口停写备份为 backups/20261209T174808Z，旧配置和 Web 位于受限 .private/pilot-window-20261210。V3 以后 DDL 不承诺降级：失败时保留原库和文件卷，停止新写入并前向修复，不直接启动旧 P0 API、不用旧备份覆盖当前库。若需要恢复，应另建隔离目标核验后另行确认切换。完整执行收据及镜像/JAR 摘要见[联调部署证据](testing/2026-12-10-real-business-pilot.md)。
+
+ECS 出口精确下载主机为 szfront.wxwork.qq.com，连接总期限 300 秒；早期出口配置仅作历史，不覆盖现有配置。共享基础设施、文件删除与自动清理的授权范围保持。开发构建必须输出隔离目录，禁止覆盖运行中的 apps/web/dist；services/api/target 的旧 P4 JAR 不可用于当前镜像。e648 完整包保留，不因文档更新重新打包。
 
 要求：Docker Desktop处于Linux容器模式；Java17可选（使用Maven17容器构建）；Node24.14.1/npm11.11；Python3用于本机配置与备份。所有命令从仓库根目录执行。
 
@@ -46,7 +50,7 @@ Pop-Location
 
 备份：运行`python tools/dev/backup.py`，只备份本项目DB及本机配置到ignored backups。当前尚无正式照片和NAS原件；后续必须备份文件、审计及独立NAS原件并恢复演练，不能把本地SQL备份称作文件安全验收。
 
-P3起候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume，挂载`/var/lib/buildcare/files`，镜像中目录属非root `buildcare`用户；只读根文件系统保留。该卷不是NAS，也不含在现有SQL备份中。升级时先按当前迁移说明完成V1–V12和最小账号核验，核对空新卷/已有文件卷来源及可恢复备份，不把NTFS目录、本地tmpfs或其他项目卷当作正式原件卷。当前仅修改候选配置，未重建运行API或创建正式文件卷，不能据此宣称文件持久化已部署。
+P3起候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume，挂载`/var/lib/buildcare/files`，镜像中目录属非root `buildcare`用户；只读根文件系统保留。该卷不是NAS，也不含在现有SQL备份中。升级时先按当前迁移说明完成V1–V12和最小账号核验，核对空新卷/已有文件卷来源及可恢复备份，不把NTFS目录、本地tmpfs或其他项目卷当作正式原件卷。2026-12-10 联调切换已挂载该项目卷，UID999 与实际挂载已核验；H5 真实上传和业务持久化仍待验。
 
 文件上传使用2MiB分片，单图最多25片（50MiB）；Nginx只对准确的`/api/v1/file-uploads/<UUID>/parts/1..25`扩大到2MiB，其余API仍为16KB。提交后先处于本地暂存/微盘传输状态，只有远端回读大小和SHA256一致才可正式关联业务。WEDRIVE_ENABLED默认false；启用前须真实微盘权限、固定出口及下载host精确白名单验证，未配置返回明确503。状态不确定保留原件并阻止盲目重复远端创建，不能以重启或取消代替人工核实。详见[ADR0005](adr/0005-p3-file-persistence-and-transactional-events.md)。
 
@@ -60,7 +64,7 @@ P3起候选为API增加本项目`nux-buildcare-p0_file-data` Linux named volume�
 
 smoke固定访问本机15173，不使用系统代理、不跟随OAuth跳转、不携带真实会话。匿名status只检查capabilities，详细诊断要求匿名401；安全失败、源码/点文件404、缺失校验文件404、缓存和本轮日志哨兵检查完成后，新建`docs/testing/http-smoke-<日期>-public-boundary-<UTC时间>.json`，不覆盖早期证据。实际HTTP数量随HTML构建资源引用数记录，2026-12-07本轮为44项。
 
-`python -B tools/dev/prepare_ingress.py`只生成被忽略的独立配置并保留既有token，不自动启用端口或修改防火墙。2026-12-08用户确认后，已使用`compose.p0.yml`和`compose.public.yml`合并、`up -d --no-deps web`仅重建Web；public草案现仅绑定`127.0.0.1:8300`，经受限SSH到ECS回环18300，不绑定EasyTier/LAN。API/MySQL不变，已有dist未覆盖。真实边界及回退见[回源记录](testing/2026-12-08-loopback-ingress.md)。17:28用户明确批准共享窗口后，Caddy候选已生效并仅重启MMJ-HTTPS一次；原站保持、gczg正常TLS/页面/边界通过，验证后禁用定时回退。17:33复用原工具发布用户提供的WW原件，宿主与容器include摘要一致，`nginx -t`通过后仅reload；本机/公网/原件16字节及SHA256相同，未重建容器或再次重启Caddy。见[公网及校验文件记录](testing/2026-12-08-public-https-real.md)。平台提交/可信域名/IP仍待用户结果，隧道不是无人值守验收；其他共享变更继续遵守AGENTS.md。
+`python -B tools/dev/prepare_ingress.py`只生成被忽略的独立配置并保留既有token，不自动启用端口或修改防火墙。2026-12-08用户确认后，已使用`compose.p0.yml`和`compose.public.yml`合并、`up -d --no-deps web`仅重建Web；public草案现仅绑定`127.0.0.1:8300`，经受限SSH到ECS回环18300，不绑定EasyTier/LAN。API/MySQL不变，已有dist未覆盖。真实边界及回退见[回源记录](testing/2026-12-08-loopback-ingress.md)。17:28用户明确批准共享窗口后，Caddy候选已生效并仅重启MMJ-HTTPS一次；原站保持、gczg正常TLS/页面/边界通过，验证后禁用定时回退。17:33复用原工具发布用户提供的WW原件，宿主与容器include摘要一致，`nginx -t`通过后仅reload；本机/公网/原件16字节及SHA256相同，未重建容器或再次重启Caddy。见[公网及校验文件记录](testing/2026-12-08-public-https-real.md)。平台可信域名、可信 IP 与微盘应用授权已经保存且有真实 API 证据；隧道仍不是无人值守验收；其他共享变更继续遵守AGENTS.md。
 
 ## 已验证本地子阶段与本轮更新
 
@@ -70,7 +74,7 @@ smoke固定访问本机15173，不使用系统代理、不跟随OAuth跳转、�
 
 本次备份目录backups/20261207T072718Z及验证恢复库保留，只在本项目MySQL内操作；恢复脚本命令：`python tools/dev/verify_backup.py <备份UTC目录名>`。它检查SQL及配置hash，只新建唯一隔离库，绝不覆盖或删除原库；同实例验证不等于独立NAS备份。
 
-如在本机.env修改API配置，先运行`python tools/dev/prepare_env.py`同步.private/api.env，再仅重建本项目API：`docker compose --env-file .env -f infra/compose.p0.yml up -d --no-deps --force-recreate api`。切换真实HTTPS必须明确设置`P0_ENVIRONMENT=production`、有效的HTTPS公网`P0_PUBLIC_BASE_URL`、`SESSION_COOKIE_SECURE=true`和完整有效的`P0_EGRESS_PROXY_HOST/PORT`；任一错误都拒绝启动，不能清空代理配置恢复直连。本地HTTP开发Cookie为false，不能拿它代替真实手机HTTPS验收。匿名健康只UP/DOWN，详细诊断只允许真实启用且已绑定超管会话。
+当前运行配置更新遵循本文“当前联调版维护入口”。历史单基础 Compose 重建、prepare_env.py 同步旧 API 配置或旧 P0 覆盖层命令均已停用；不能用于 V12 联调环境。production 的 HTTPS、Secure Cookie 和固定代理失败关闭要求继续有效。
 
 完成阶段测试和提交后，先关联可信测试记录，再生成及独立验证部署包：
 
