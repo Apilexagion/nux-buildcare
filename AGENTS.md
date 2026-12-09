@@ -1,6 +1,6 @@
 # 项目开发约定
 
-2026-12-09 12:21最新：Android企微初始超管OAuth登录、身份绑定、会话及角色读回限定通过；匿名/伪造身份边界与实际运行P0 JAR认证守卫定向核验通过，普通/未绑定账号、iOS、详情页可见性与项目隔离尚未验。既有微盘50MiB对象→独立下载→指定NAS归档→SHA256回读通过一次，H5真实照片整改闭环、NAS部署身份/无人值守、断网及独立备份恢复未验。P0整体BLOCKED、P1–P5未部署、服务号暂缓、自动清理关闭。没有代码/运行配置/域名/数据库修改或容器重建。权威补充见docs/testing/2026-12-09-wecom-nas-real.md、docs/progress/2026-12-09-real-access.md、docs/p0/acceptance.md。下文较早状态均为历史。
+2026-12-09 14:10最新：Android企微初始超管OAuth登录、身份绑定、会话及角色读回限定通过；匿名/伪造身份边界与实际运行P0 JAR认证守卫定向核验通过，Android超管10项详细诊断可见性现已由手机读回确认；普通/未绑定账号、iOS及项目隔离尚未验。既有微盘50MiB对象→独立下载→指定NAS归档→SHA256回读通过一次，H5真实照片整改闭环、NAS部署身份/无人值守、断网及独立备份恢复未验。P0整体BLOCKED、P1–P5未部署、服务号暂缓、自动清理关闭。没有代码/运行配置/域名/数据库修改或容器重建。权威补充见docs/testing/2026-12-09-wecom-nas-real.md、docs/progress/2026-12-09-real-access.md、docs/p0/acceptance.md。下文较早状态均为历史。
 
 所有交流及项目说明使用简体中文，代码标识符、命令及协议字段保留原文。新对话首先读 README.md、docs/handoff.md、docs/plan/tasks.md 和最近进度/测试记录，再看 git status；不要重做已验证工作。
 

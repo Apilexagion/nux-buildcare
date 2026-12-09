@@ -29,6 +29,7 @@
 - [x] 准确初始超管UserID已在本机填入；仅原P0 API真实配置已生效，复用原镜像/不迁移/不新增文件卷，关闭自动worker及清理。公网授权HTTP200、正确参数及Secure/HttpOnly/SameSite=Lax通过；运行Java真实token0及故意无效身份code40029安全拒绝通过。
 - [x] 专用应用验证空间创建、空间/根读取及56字节真实上传/Cookie下载/SHA256通过，测试文件保留；IDs与精确下载主机自行取得，未增加成员授权。见[真实联调](../testing/2026-12-08-wecom-wedrive-real.md)。
 - [x] Android初始超管企业微信OAuth完成真实登录；运行库唯一ACTIVE SUPER_ADMIN和唯一企微绑定/BOOTSTRAP审计关联真实身份接口成功；线上身份页refresh经same-origin /api/v1/me回读bound/role，且公网JS与运行dist hash一致。真实普通/未绑定/停用账号隔离、iOS及其他角色授权待验；服务号AppSecret暂缺且真实接入按用户要求暂缓，任务保留。
+- [x] Android超管在同一企微真实会话读回/P0全部10项受保护详细诊断；结合匿名/伪造身份401证据，限定确认超管可访问，不代替第二真实非超管拒绝测试。页面预设配置提示不跟随工程验收收据变化；现有/p0/media仅内存照片预览，真机结果待反馈。
 - [x] 本轮权威/公共/本机DNS的A均为47.109.102.198，未返回AAAA；此前分歧本次未复现。只代表该次DNS快照。
 - [x] 本机经公网IP/SNI及默认DNS的正常TLS/实际入口已通过；Android手机企微OAuth登录/会话回读限定通过。 [!] 无人值守及多用户真实权限验收仍待。
 - [!] D1：ECS HTTPS、EasyTier双向网络、受控固定出口、真实IP和带宽证据。
