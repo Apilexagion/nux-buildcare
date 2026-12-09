@@ -21,9 +21,10 @@ public record ArchiveWorkerSettings(boolean enabled, Path root, Path mount, Stri
         Path root=path(values,"NAS_ARCHIVE_ROOT"),mount=path(values,"NAS_ARCHIVE_MOUNT");
         if(root.equals(mount)||!root.startsWith(mount)||mount.getNameCount()<2)throw invalid();
         String source=required(values,"NAS_ARCHIVE_SOURCE"),fs=required(values,"NAS_ARCHIVE_FS");
-        if(!Set.of("nfs","nfs4","cifs","smb3").contains(fs)||source.length()>1024||source.chars().anyMatch(c->c<33||c==127))throw invalid();
-        if((Set.of("nfs","nfs4").contains(fs)&&!source.matches("[^/:\\\\]+:/[^\\\\]+"))
-                ||(Set.of("cifs","smb3").contains(fs)&&!source.matches("//[^/\\\\]+/[^\\\\]+")))throw invalid();
+        // mountinfo会解码共享/导出目录中的空格；来源只做精确身份比较，不用于执行命令。
+        if(!Set.of("nfs","nfs4","cifs","smb3").contains(fs)||source.length()>1024||source.chars().anyMatch(c->c<32||c==127))throw invalid();
+        if((Set.of("nfs","nfs4").contains(fs)&&!source.matches("[^/:\\\\\\s]+:/[^\\\\]+"))
+                ||(Set.of("cifs","smb3").contains(fs)&&!source.matches("//[^/\\\\\\s]+/[^\\\\]+")))throw invalid();
         String id=required(values,"NAS_ARCHIVE_IDENTITY");
         if(!id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}"))throw invalid();
         int budget=number(values,"NAS_ARCHIVE_CYCLE_SECONDS",240,30,240),lease=number(values,"NAS_ARCHIVE_LEASE_SECONDS",900,300,1800);

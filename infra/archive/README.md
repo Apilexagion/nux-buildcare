@@ -2,6 +2,8 @@
 
 归档worker、API即时入队和API历史读取已实现，通知也有独立开关；本目录提供部署模板，**未安装、未启动、未部署，真实NAS验收为BLOCKED**。模板不挂载NAS、不创建目录/identity、不执行迁移、不启用清理，不接管其他项目。配置存在或容器运行都不能替代归档字节、真实身份、持久性与恢复验收。
 
+2026-12-09现场补证：最终RTX 2080 Ti主机为Linux Docker Desktop，API网络到NAS的445端口可达，但仅Windows会话完成过真实归档；Linux专用身份、网络挂载及worker语义尚未验。真实共享“10 工程部”的内部空格已在候选配置解析修复，NAS_ARCHIVE_SOURCE使用mountinfo解码后的原始来源（不要写八进制转义），仍与内核来源精确比较；53项定向测试通过但未部署。见[部署前置证据](../../docs/testing/2026-12-09-nas-runtime-prerequisites.md)。
+
 ## 独立开关
 
 | 配置 | 用途 | 默认 |

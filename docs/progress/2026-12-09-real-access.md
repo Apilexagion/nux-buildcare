@@ -4,6 +4,8 @@
 
 ## 当前状态
 
+21:36继续独立任务：核实最终RTX 2080 Ti/Linux Docker主机及API→NAS445可达，发现含空格中文共享名在候选配置入口被拒绝并修复；53项隔离归档定向测试通过，未部署。只读Get-SmbConnection因Windows错误5失败，未反复提权或读取凭据；真实Linux服务身份/挂载仍待，不改现有运行环境。见[NAS前置记录](../testing/2026-12-09-nas-runtime-prerequisites.md)。
+
 21:25增量已发布：候选移除/清空确认及只显示协议类别/策略信号的图片失败诊断；39定向、类型/隔离构建、7组桌面夹具和17公网逐字节通过。用户已确认Android两种返回行为正常，相册两张加入但缩略图仍失败。等待本轮剩余两项真机反馈，不重测通过项；API及所有容器/JAR未变。唯一发布产物web-dist-android-confirm-v3-20261209，21:25前中间目录错误和CSS输入错误构建均未发布；更早误发布P5前端已恢复P0并保存独立证据，详见照片专项记录。
 
 14:10（北京时间）最新：Android 企业微信内真实 OAuth 登录已返回业务页；用户刷新 /auth/result 身份状态后报告“已绑定／初始超级管理员／SUPER_ADMIN”。实际公网身份页和 API JS 与本机运行 P0 dist 字节一致；refresh 通过 same-origin credentials 重新读 /api/v1/me 并展示返回的 bound/role，结合运行容器身份映射/审计证据及实际 JAR 字节码，限定通过 Android 初始超管 OAuth、绑定、会话建立和身份角色回读。此前 redirect_uri 可信域名错误已通过设置该应用 redirect_domain=gczg.mmjai.cn 并 API 回读修复；未重复修改。用户现已读回 /p0 的全部10项检查，Android超管详细诊断可访问性限定通过。非超管/未绑定真实用户、停用/撤权手机会话及多角色项目隔离没有第二个真实身份，仍待验。
