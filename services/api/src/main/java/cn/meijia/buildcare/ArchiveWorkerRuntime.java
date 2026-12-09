@@ -33,15 +33,7 @@ final class ArchiveWorkerRuntime {
     static ArchiveWorkerLoop open(ArchiveWorkerSettings settings,Map<String,String> env)throws Exception {
         Clock clock=Clock.systemUTC();
         var store=NasArchiveRuntime.openStore(settings,clock).orElseThrow(ArchiveWorkerSettings::invalid);
-        String host=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_HOST");
-        if(!host.matches("[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?"))throw ArchiveWorkerSettings.invalid();
-        String port=env.getOrDefault("ARCHIVE_DB_PORT","3306");
-        if(!port.matches("[1-9][0-9]{0,4}")||Integer.parseInt(port)>65535)throw ArchiveWorkerSettings.invalid();
-        String user=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_USERNAME"),password=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_PASSWORD");
-        if(!"buildcare_archive".equals(user)||!"nux_buildcare".equals(env.getOrDefault("ARCHIVE_DB_DATABASE","nux_buildcare")))throw ArchiveWorkerSettings.invalid();
-        if(!"VERIFY_IDENTITY".equals(env.getOrDefault("ARCHIVE_DB_SSL_MODE","VERIFY_IDENTITY")))throw ArchiveWorkerSettings.invalid();
-        String jdbcUrl="jdbc:mysql://"+host+":"+port+"/nux_buildcare?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=10000&sslMode=VERIFY_IDENTITY&allowPublicKeyRetrieval=false";
-        var dataSource=new DriverManagerDataSource(jdbcUrl,user,password);var jdbc=new JdbcTemplate(dataSource);jdbc.setQueryTimeout(10);
+        var dataSource=databaseDataSource(env);var jdbc=new JdbcTemplate(dataSource);jdbc.setQueryTimeout(10);
         validateGrants(jdbc.queryForObject("SELECT DATABASE()",String.class),jdbc.queryForObject("SELECT CURRENT_ROLE()",String.class),jdbc.queryForList("SHOW GRANTS FOR CURRENT_USER()",String.class));
         if(jdbc.queryForObject("SELECT COUNT(*) FROM flyway_schema_history WHERE version='10' AND success=TRUE AND script='V10__archive_objects_leases_and_receipts.sql'",Integer.class)!=1)throw new IllegalStateException("ARCHIVE_SCHEMA_UNAVAILABLE");
         if(!"production".equals(env.get("P0_ENVIRONMENT")))throw ArchiveWorkerSettings.invalid();
@@ -56,6 +48,29 @@ final class ArchiveWorkerRuntime {
         if(!gateway.configured())throw ArchiveWorkerSettings.invalid();
         var coordinator=new FileArchiveCoordinator(jdbc,new TransactionTemplate(new DataSourceTransactionManager(dataSource)),new StoredFileArchiveSources(new FileStore(fileSettings),gateway),new NasFileArchiveTarget(store),settings.leaseSeconds());
         return new ArchiveWorkerLoop(ArchiveWorkerLoop.coordinator(coordinator),settings,clock);
+    }
+    /** 信任库仅交给Connector/J，不改JVM默认SSLContext或公网HTTPS信任。 */
+    static DriverManagerDataSource databaseDataSource(Map<String,String> env) {
+        String host=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_HOST");
+        if(!host.matches("[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?"))throw ArchiveWorkerSettings.invalid();
+        String port=env.getOrDefault("ARCHIVE_DB_PORT","3306");
+        if(!port.matches("[1-9][0-9]{0,4}")||Integer.parseInt(port)>65535)throw ArchiveWorkerSettings.invalid();
+        String user=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_USERNAME"),password=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_PASSWORD");
+        if(!"buildcare_archive".equals(user)||!"nux_buildcare".equals(env.getOrDefault("ARCHIVE_DB_DATABASE","nux_buildcare")))throw ArchiveWorkerSettings.invalid();
+        if(!"VERIFY_IDENTITY".equals(env.getOrDefault("ARCHIVE_DB_SSL_MODE","VERIFY_IDENTITY")))throw ArchiveWorkerSettings.invalid();
+        String jdbcUrl="jdbc:mysql://"+host+":"+port+"/nux_buildcare?connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=10000&sslMode=VERIFY_IDENTITY&allowPublicKeyRetrieval=false";
+        String truststore=ArchiveWorkerSettings.required(env,"ARCHIVE_DB_TRUSTSTORE_FILE");
+        if(!truststore.startsWith("/")||truststore.contains("\\")||truststore.chars().anyMatch(c->Character.isISOControl(c)))throw ArchiveWorkerSettings.invalid();
+        Path trustPath=Path.of(truststore);
+        if(!trustPath.isAbsolute()||!trustPath.equals(trustPath.normalize()))throw ArchiveWorkerSettings.invalid();
+        Properties properties=new Properties();
+        properties.setProperty("trustCertificateKeyStoreUrl",trustPath.toUri().toASCIIString());
+        properties.setProperty("trustCertificateKeyStoreType","PKCS12");
+        properties.setProperty("trustCertificateKeyStorePassword","changeit");
+        properties.setProperty("fallbackToSystemTrustStore","false");
+        var dataSource=new DriverManagerDataSource(jdbcUrl,user,password);
+        dataSource.setConnectionProperties(properties);
+        return dataSource;
     }
     static void validateGrants(String database,String roles,List<String> grants) {
         if(!"nux_buildcare".equals(database)||!"NONE".equals(roles)||grants==null||grants.isEmpty())throw unsafe();

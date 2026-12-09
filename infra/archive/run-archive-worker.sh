@@ -28,6 +28,18 @@ while :; do
 done
 read -r actual _ < <(sha256sum -- "$jar")
 [[ $actual == "$expected" ]] || die
+truststore=${ARCHIVE_DB_TRUSTSTORE_FILE:-}
+[[ $truststore == /* && $truststore != *$'\n'* && $truststore != *$'\r'* && -f $truststore && -r $truststore && ! -L $truststore ]] || die
+[[ $(readlink -e -- "$truststore") == "$truststore" ]] || die
+# 信任库与祖先均须root持有且不可由组/其他用户改写。
+cursor=$truststore
+while :; do
+  [[ ! -L $cursor && $(stat -c %u -- "$cursor") == 0 ]] || die
+  mode=$(stat -c %a -- "$cursor")
+  (( (8#$mode & 8#022) == 0 )) || die
+  [[ $cursor == / ]] && break
+  cursor=$(dirname -- "$cursor")
+done
 [[ -x /usr/bin/java ]] || die
 exec /usr/bin/java -Xms64m -Xmx512m -Dfile.encoding=UTF-8 \
   -Dloader.main=cn.meijia.buildcare.ArchiveWorkerMain -cp "$jar" \

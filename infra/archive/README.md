@@ -1,5 +1,7 @@
 # 独立NAS归档worker部署
 
+2026-12-10：JDBC 专用信任库及实际连接后的 HTTPS 信任隔离已在隔离夹具通过，[证据](../../docs/testing/2026-12-10-archive-jdbc-isolation.md)。信任库仅含数据库 CA 公证书，PKCS12 密码固定 changeit；通过 ARCHIVE_DB_TRUSTSTORE_FILE 传给 Connector/J，不设置 javax.net.ssl.trustStore 等 JVM 全局参数。Compose 插值文件填写宿主源路径，容器内固定 /etc/buildcare/db-truststore.p12，只读且禁止自动创建源路径；Linux 原生入口另校验 root 属主、规范路径及祖先写权限。须使用含本补丁的新 worker JAR/镜像，原已验 P5 候选和 e648 包均不含本补丁；运行库 TLS、归档账号和真实 NAS worker 仍未部署。
+
 归档worker、API即时入队和API历史读取已实现，通知也有独立开关；本目录提供部署模板，**未安装、未启动、未部署，真实NAS验收为BLOCKED**。模板不挂载NAS、不创建目录/identity、不执行迁移、不启用清理，不接管其他项目。配置存在或容器运行都不能替代归档字节、真实身份、持久性与恢复验收。
 
 2026-12-09现场补证：最终RTX 2080 Ti主机为Linux Docker Desktop，API网络到NAS的445端口可达，但仅Windows会话完成过真实归档；Linux专用身份、网络挂载及worker语义尚未验。真实共享“10 工程部”的内部空格已在候选配置解析修复，NAS_ARCHIVE_SOURCE使用mountinfo解码后的原始来源（不要写八进制转义），仍与内核来源精确比较；53项定向测试通过但未部署。见[部署前置证据](../../docs/testing/2026-12-09-nas-runtime-prerequisites.md)。

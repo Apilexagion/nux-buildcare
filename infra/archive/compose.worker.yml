@@ -5,6 +5,7 @@ services:
     profiles: [archive-worker]
     image: ${ARCHIVE_API_IMAGE:?请指定已核对最终JAR的本项目不可变API镜像}
     pull_policy: never
+    # JDBC单独使用数据库CA，保留微盘HTTPS的系统信任库；须含该能力的新worker JAR。
     entrypoint: [java, -Xms64m, -Xmx512m, -Dfile.encoding=UTF-8, -Dloader.main=cn.meijia.buildcare.ArchiveWorkerMain, -cp, /app/api.jar, org.springframework.boot.loader.launch.PropertiesLauncher]
     command: [--daemon]
     env_file:
@@ -12,6 +13,7 @@ services:
         required: true
         format: raw
     environment:
+      ARCHIVE_DB_TRUSTSTORE_FILE: /etc/buildcare/db-truststore.p12
       NAS_HISTORY_ENABLED: "false"
       ARCHIVE_ENQUEUE_ENABLED: "false"
       NAS_CLEANUP_ENABLED: "false"
@@ -31,6 +33,12 @@ services:
       LOADER_HOME: ""
       LOADER_CONFIG_LOCATION: ""
     volumes:
+      - type: bind
+        source: ${ARCHIVE_DB_TRUSTSTORE_FILE:?请指定仅含本项目数据库CA公证书的PKCS12信任库绝对路径}
+        target: /etc/buildcare/db-truststore.p12
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ${BUILDCARE_NAS_BIND_SOURCE:?请指定Docker引擎可见且已受控挂载的专用NAS挂载点}
         target: /mnt/buildcare-nas
