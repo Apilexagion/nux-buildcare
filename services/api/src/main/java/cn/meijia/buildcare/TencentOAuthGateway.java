@@ -25,6 +25,7 @@ public class TencentOAuthGateway implements OAuthGateway {
     private final HttpClient http;
     private final OAuthDiagnostics diagnostics;
     private CachedToken wecomToken;
+    private CachedToken wecomJsTicket;
     private record CachedToken(String value, Instant expiresAt) {
         @Override public String toString() { return "CachedToken[redacted]"; }
     }
@@ -69,6 +70,19 @@ public class TencentOAuthGateway implements OAuthGateway {
         String openId = string(result, "openid");
         if (!validIdentifier(openId)) throw upstream();
         return new ExternalIdentity(provider, settings.wechat().appId(), openId);
+    }
+    synchronized String wecomJsTicket(String requestId) {
+        if (wecomJsTicket != null && wecomJsTicket.expiresAt().isAfter(clock.instant())) return wecomJsTicket.value();
+        if (!settings.configured(Provider.WECOM)) throw new ApiException(503, "PROVIDER_NOT_CONFIGURED", "企业微信尚未完成配置");
+        JsonObject result = get("https://qyapi.weixin.qq.com/cgi-bin/get_jsapi_ticket?access_token="
+                + encode(wecomAccessToken(requestId)), Provider.WECOM, "JS_TICKET", requestId);
+        try {
+            String value = string(result, "ticket");
+            int expires = result.get("expires_in").getAsInt();
+            if (value == null || value.isBlank() || value.length() > 512 || expires <= 0) throw upstream();
+            wecomJsTicket = new CachedToken(value, clock.instant().plusSeconds(Math.max(1, Math.min(7200, expires) - 120)));
+            return value;
+        } catch (IllegalArgumentException | IllegalStateException | NullPointerException | UnsupportedOperationException ex) { throw upstream(); }
     }
     private synchronized String wecomAccessToken(String requestId) {
         if (wecomToken != null && wecomToken.expiresAt().isAfter(clock.instant())) return wecomToken.value();

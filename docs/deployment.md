@@ -1,8 +1,8 @@
 # 本地构建、受控升级与恢复
 
-2026-12-08当前P0真实登录配置已启用：原P0镜像/原V1–V2库，production/HTTPS/Secure/固定代理及已填企微/初始UserID生效；没有P1–P5迁移。当前API容器e8ee772f4f72，Web0417d7f52433/MySQL9555d6b2b694保持；完整实证和未通过范围见[本轮真实联调](testing/2026-12-08-wecom-wedrive-real.md)。
+2026-12-09 21:25当前：Android企微相册一次选两张并加入候选区PASS，但相册缩略图仍FAIL；拍照/其缩略图正常，大图系统返回只关闭预览、关闭后正常返回上页均真机PASS。返回逻辑现为Vue Router的#photo-preview历史，不是离开守卫。新增移除/清空确认已实现并发布，取消保留；相册失败新增仅协议类别/页面策略信号诊断，未猜协议放宽CSP，根因与Android确认提示待用户反馈。39定向单元、类型/P0隔离构建、7组桌面交互、17公网逐字节通过；本增量API及所有容器/JAR不变，无需重新登录。当前入口088b6009…281a，证据见docs/testing/2026-12-09-media-fix.md。此前一次误发布P5前端中间构建已恢复为P0，P1–P5后端/数据库始终未部署；P0整体BLOCKED、服务号暂缓、自动清理关闭，原范围与e648完整包保留。下文旧时间记录仅历史。
 
-**维护当前P0时必须使用`infra/compose.p0-real-auth.yml`覆盖层**：固定本机原P0镜像标签、禁build并清空当前源码基础Compose新增的API文件卷。只有核验该tag仍对应image ID`7bc3e25a…a55e`、JAR`c715ac09…b829`及配置无漂移后，才可执行下列本项目API重建；不能直接使用文末历史的单基础Compose命令。该tag不在远端镜像仓库，禁止pull或用旧P4 target替代。
+**维护当前P0时必须使用infra/compose.p0-real-auth.yml覆盖层**：固定本机P0修复镜像nux-buildcare-p0-api:p0-media-20261209、禁build并清空基础Compose新增的API文件卷。核验tag对应image ID 12a2179c…add、JAR 0cab0177…8708且配置无漂移后，才可执行下列仅本项目API重建。不能直接用文末历史的单基础Compose命令；本机tag禁止pull。原p0-c715ac09-oauth-20261208仅保留作显式回退，不是当前维护版；不能用主树P5构建或旧P4 target替代。
 
 ```powershell
 docker compose --env-file .env -f infra/compose.p0.yml -f infra/compose.public.yml -f infra/compose.p0-real-auth.yml up -d --no-deps --no-build --pull never api

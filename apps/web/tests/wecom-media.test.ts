@@ -37,12 +37,29 @@ describe('企微相册', () => {
     const pending = expect(chooseAlbum(wx)).rejects.toThrow('相册'); await vi.advanceTimersByTimeAsync(180_000); await pending
   })
   it.each([
-    [],
-    '[',
-    '["https://example.invalid/photo.jpg"]',
-    ['data:image/jpeg;base64,AQID'],
-  ])('拒绝空、非法 JSON 或危险/远程 localId：%s', value => {
+    { value: [] },
+    { value: '' },
+    { value: '[' },
+    { value: '{"localIds":[]}' },
+    { value: '["https://example.invalid/photo.jpg"]' },
+    { value: ['data:image/jpeg;base64,AQID'] },
+    { value: ['javascript:alert(1)'] },
+    { value: ['//example.invalid/photo.jpg'] },
+    { value: ['local\nvalue'] },
+    { value: [null] },
+    { value: ['a'.repeat(4097)] },
+    { value: Array(10).fill('local-id') },
+  ])('拒绝空、非法 JSON、超限或危险/远程 localId：$value', ({ value }) => {
     expect(normalizeLocalIds(value)).toBeNull()
+  })
+  it('保留本地不透明ID、content协议和单斜线weixin格式', () => {
+    expect(normalizeLocalIds(['local-id-a', 'content://media/external/images/media/1', 'weixin:/resourceid/one']))
+      .toEqual(['local-id-a', 'content://media/external/images/media/1', 'weixin:/resourceid/one'])
+  })
+  it('格式错误不会误报为照片权限不足', async () => {
+    const wx = sdk()
+    vi.mocked(wx.chooseImage).mockImplementation(options => options.success({ localIds: null }))
+    await expect(chooseAlbum(wx)).rejects.toThrow('数据格式无法识别')
   })
   it('iOS原始base64和非标准jgp均转成受控blob', async () => {
     for (const value of ['AQID', 'data:image/jgp;base64,AQID', 'data:image/jpg;base64,AQID', 'data:image/jpeg;base64,AQID\n']) {

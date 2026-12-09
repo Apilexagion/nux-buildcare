@@ -54,10 +54,11 @@ export function normalizeLocalIds(value: unknown): string[] | null {
   let candidate: unknown = value
   if (typeof candidate === 'string') {
     const text = candidate.trim()
-    if (!text) return null
+    if (!text || text.length > 40_000) return null
     if (text.startsWith('[')) {
       try { candidate = JSON.parse(text) } catch { return null }
     } else {
+      if (/^[{"']/.test(text)) return null
       candidate = [text]
     }
   }
@@ -70,16 +71,16 @@ export function normalizeLocalIds(value: unknown): string[] | null {
 export function chooseAlbum(sdk: WecomImageSdk): Promise<string[]> {
   return new Promise((resolve, reject) => {
     let settled = false
-    const finish = (ids?: string[]) => {
+    const finish = (ids?: string[], message = '相册选择失败，请检查企业微信的照片权限后重试。') => {
       if (settled) return
       settled = true; clearTimeout(timer)
-      if (ids) resolve(ids); else reject(new Error('未能读取相册，请检查企业微信的照片权限后重试。'))
+      if (ids) resolve(ids); else reject(new Error(message))
     }
-    const timer = setTimeout(() => finish(), 180_000)
+    const timer = setTimeout(() => finish(undefined, '相册选择超时，请重新选择。'), 180_000)
     sdk.chooseImage({ count: 9, sizeType: ['original'], sourceType: ['album'],
       success: ({ localIds }) => {
         const ids = normalizeLocalIds(localIds)
-        if (!ids) finish()
+        if (!ids) finish(undefined, '企业微信返回的相册数据格式无法识别，请重新选择。')
         else finish(ids)
       }, fail: () => finish(), cancel: () => finish([]),
     })

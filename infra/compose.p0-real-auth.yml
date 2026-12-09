@@ -1,9 +1,10 @@
-# 仅当前P0真实身份接入验收；保留已验P0镜像，不构建P1–P5、不新增文件卷。
-# 本机镜像标签绑定原image ID 7bc3e25a…a55e，JAR SHA256 c715ac09…b829。
+# 当前P0真实接入及相册修复；不构建P1–P5、不新增文件卷。
+# 2026-12-09镜像ID 12a2179c…add，JAR SHA256 0cab0177…8708。
+# 原p0-c715ac09-oauth-20261208标签保留供显式回退；详见docs/testing/2026-12-09-media-fix.md。
 # 与compose.p0.yml、compose.public.yml合并，仅up --no-deps --no-build api。
 services:
   api:
-    image: nux-buildcare-p0-api:p0-c715ac09-oauth-20261208
+    image: nux-buildcare-p0-api:p0-media-20261209
     build: !reset null
     pull_policy: never
     volumes: !reset []

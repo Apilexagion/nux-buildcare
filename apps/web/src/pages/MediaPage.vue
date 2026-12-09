@@ -1,21 +1,28 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { Button as VanButton, ImagePreview as VanImagePreview } from 'vant'
-import { onBeforeRouteLeave } from 'vue-router'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { Button as VanButton, ImagePreview as VanImagePreview, showConfirmDialog, closeDialog } from 'vant'
+import { useRoute, useRouter } from 'vue-router'
 import { ACCEPTED_IMAGES, formatBytes, validateImage } from '../lib/media'
 import { chooseAlbum, connectWecomAlbum, inWecom, localImageData } from '../lib/wecom-media'
 import type { WecomImageSdk } from '../lib/wecom-media'
 
-interface Preview { id: number; name: string; size: number | null; url: string; failed: boolean; owned: boolean }
+interface Preview { id: number; name: string; size: number | null; url: string; failed: boolean; owned: boolean; policyBlocked?: boolean }
 const cameraInput = ref<HTMLInputElement | null>(null)
 const fileInput = ref<HTMLInputElement | null>(null)
 const previews = ref<Preview[]>([])
 const errors = ref<string[]>([])
-const showPreview = ref(false), previewIndex = ref(0)
+const route = useRoute(), router = useRouter()
+const PREVIEW_HASH = '#photo-preview'
+const previewActive = ref(false), previewIndex = ref(0)
+const showPreview = computed({
+  get: () => previewActive.value && route.hash === PREVIEW_HASH,
+  set: (visible: boolean) => { if (!visible) closePreview() },
+})
 const previewable = computed(() => previews.value.filter(item => !item.failed))
 const previewUrls = computed(() => previewable.value.map(item => item.url))
 const wecom = inWecom(navigator.userAgent), ios = /iPhone|iPad|iPod/i.test(navigator.userAgent)
 const connecting = ref(false), choosing = ref(false), albumReady = ref(false), albumError = ref('')
+const confirming = ref(false)
 let sdk: WecomImageSdk | undefined, disposed = false
 let sequence = 0
 async function connectAlbum() {
@@ -44,9 +51,22 @@ async function selectAlbum() {
   } catch (error) { if (!disposed) errors.value.push(error instanceof Error ? error.message : '相册选择失败，请重试。') }
   finally { if (!disposed) choosing.value = false }
 }
-function openPreview(id: number) {
+async function openPreview(id: number) {
   const index = previewable.value.findIndex(item => item.id === id)
-  if (index >= 0) { previewIndex.value = index; showPreview.value = true }
+  if (index < 0 || route.hash === PREVIEW_HASH || previewActive.value) return
+  previewIndex.value = index
+  previewActive.value = true
+  try {
+    const failure = await router.push({ hash: PREVIEW_HASH })
+    if (failure) previewActive.value = false
+  } catch {
+    previewActive.value = false
+  }
+}
+function closePreview() {
+  const wasActive = previewActive.value
+  previewActive.value = false
+  if (!disposed && wasActive && route.hash === PREVIEW_HASH) router.back()
 }
 function selectFiles(event: Event) {
   const input = event.target as HTMLInputElement
@@ -59,26 +79,61 @@ function selectFiles(event: Event) {
   }
   input.value = ''
 }
-function remove(id: number) {
+// 诊断只显示协议类型，不显示、记录或发送本地资源ID、路径及照片内容。
+function resourceType(url: string) {
+  const scheme = /^([a-z][a-z0-9+.-]{0,31}):/i.exec(url)?.[1]?.toLowerCase()
+  return scheme ?? (url.startsWith('/') ? '相对路径' : '不透明本地ID')
+}
+function imagePolicyViolation(event: SecurityPolicyViolationEvent) {
+  if (event.disposition !== 'enforce' || !event.effectiveDirective.startsWith('img-src')) return
+  for (const preview of previews.value) {
+    if (!preview.owned && (event.blockedURI === preview.url || event.blockedURI === resourceType(preview.url) || event.blockedURI === resourceType(preview.url) + ':')) {
+      preview.policyBlocked = true
+    }
+  }
+}
+async function confirmRemoval(title: string, message: string, confirmButtonText: string) {
+  if (confirming.value || disposed) return false
+  confirming.value = true
+  try {
+    await showConfirmDialog({ title, message, confirmButtonText, cancelButtonText: '取消', closeOnPopstate: true })
+    return !disposed
+  } catch { return false }
+  finally { confirming.value = false }
+}
+async function remove(id: number) {
+  const selected = previews.value.find(item => item.id === id)
+  if (!selected || !await confirmRemoval('移除这张照片？', '将从本页候选区移除“' + selected.name + '”，设备相册中的原图保留。', '确认移除')) return
   showPreview.value = false
   const preview = previews.value.find((item) => item.id === id)
   if (preview?.owned) URL.revokeObjectURL(preview.url)
   previews.value = previews.value.filter((item) => item.id !== id)
 }
-function clear() {
+function releasePhotos() {
   showPreview.value = false
   for (const preview of previews.value) if (preview.owned) URL.revokeObjectURL(preview.url)
   previews.value = []
   errors.value = []
 }
-onMounted(connectAlbum)
-onBeforeRouteLeave(() => {
-  if (showPreview.value) {
-    showPreview.value = false
-    return false
-  }
+async function clear() {
+  if (!previews.value.length || !await confirmRemoval('清空所选照片？', '将从本页候选区移除全部 ' + previews.value.length + ' 张照片，设备相册中的原图保留。', '确认清空')) return
+  releasePhotos()
+}
+watch(() => route.hash, (hash) => {
+  if (hash !== PREVIEW_HASH) previewActive.value = false
 })
-onBeforeUnmount(() => { disposed = true; clear() })
+onMounted(() => {
+  document.addEventListener('securitypolicyviolation', imagePolicyViolation)
+  connectAlbum()
+  // 刷新或复制预览URL时没有本地照片，移除失效的预览标记。
+  if (route.hash === PREVIEW_HASH) void router.replace({ hash: '' })
+})
+onBeforeUnmount(() => {
+  disposed = true
+  document.removeEventListener('securitypolicyviolation', imagePolicyViolation)
+  if (confirming.value) closeDialog()
+  releasePhotos()
+})
 </script>
 
 <template>
@@ -95,7 +150,7 @@ onBeforeUnmount(() => { disposed = true; clear() })
   <section v-if="errors.length" class="notice notice--error" role="alert"><strong>部分文件未添加</strong><ul class="error-list"><li v-for="(issue, index) in errors" :key="index">{{ issue }}</li></ul></section>
   <section class="panel"><div class="panel-heading"><h2>本地照片 <span class="muted">{{ previews.length }} 张</span></h2><van-button v-if="previews.length" size="small" plain @click="clear">清空</van-button></div>
     <p v-if="!previews.length" class="empty-state">尚未选择照片。请选择图片或使用设备拍照。</p>
-    <ul v-else class="preview-list"><li v-for="preview in previews" :key="preview.id" class="preview-card"><button v-if="!preview.failed" type="button" class="preview-image preview-open" :aria-label="'放大查看 ' + preview.name" @click="openPreview(preview.id)"><img :src="preview.url" :alt="preview.name" @error="preview.failed = true" /></button><div v-else class="preview-image preview-unavailable"><strong>此设备无法预览</strong><span>文件已选中，尚未上传</span></div><div class="preview-info"><strong>{{ preview.name }}</strong><span>{{ preview.size === null ? '本地相册' : formatBytes(preview.size) }} · 未上传</span><van-button size="small" plain :aria-label="'移除 ' + preview.name" @click="remove(preview.id)">移除</van-button></div></li></ul>
+    <ul v-else class="preview-list"><li v-for="preview in previews" :key="preview.id" class="preview-card"><button v-if="!preview.failed" type="button" class="preview-image preview-open" :aria-label="'放大查看 ' + preview.name" @click="openPreview(preview.id)"><img :src="preview.url" :alt="preview.name" @error="preview.failed = true" /></button><div v-else class="preview-image preview-unavailable"><strong>此设备无法预览</strong><span>文件已选中，尚未上传</span><span v-if="!preview.owned" class="album-preview-diagnostic">资源类型：{{ resourceType(preview.url) }}；{{ preview.policyBlocked ? '页面图片策略已拦截' : '未检测到页面策略拦截' }}</span></div><div class="preview-info"><strong>{{ preview.name }}</strong><span>{{ preview.size === null ? '本地相册' : formatBytes(preview.size) }} · 未上传</span><van-button size="small" plain :disabled="confirming" :aria-label="'移除 ' + preview.name" @click="remove(preview.id)">移除</van-button></div></li></ul>
   </section>
   <van-image-preview v-model:show="showPreview" :images="previewUrls" :start-position="previewIndex" :loop="false" :close-on-popstate="false" closeable close-icon-position="top-right" />
 </template>

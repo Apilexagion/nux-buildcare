@@ -15,6 +15,46 @@ import org.junit.jupiter.api.Test;
 
 class TencentOAuthGatewayTest {
     @SuppressWarnings({"unchecked", "rawtypes"})
+    @Test void jsTicketUsesFixedProxyClientCachesAndRefreshesBeforeExpiry() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        OAuthDiagnostics diagnostics = mock(OAuthDiagnostics.class);
+        Clock clock = mock(Clock.class);
+        var now = java.time.Instant.parse("2026-12-09T00:00:00Z");
+        when(clock.instant()).thenReturn(now);
+        List<HttpRequest> requests = new ArrayList<>();
+        when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenAnswer(invocation -> {
+            HttpRequest request = invocation.getArgument(0); requests.add(request);
+            HttpResponse response = mock(HttpResponse.class); when(response.statusCode()).thenReturn(200);
+            when(response.body()).thenReturn(request.uri().getPath().endsWith("/gettoken")
+                    ? "{\"errcode\":0,\"access_token\":\"private-test-token\",\"expires_in\":7200}"
+                    : "{\"errcode\":0,\"ticket\":\"private-test-ticket\",\"expires_in\":7200}");
+            return response;
+        });
+        var gateway = new TencentOAuthGateway(OAuthStateStoreTest.settings(), clock, diagnostics, http);
+        assertEquals("private-test-ticket", gateway.wecomJsTicket(null));
+        assertEquals("private-test-ticket", gateway.wecomJsTicket(null));
+        assertEquals(2, requests.size());
+        assertEquals("/cgi-bin/get_jsapi_ticket", requests.get(1).uri().getPath());
+        assertEquals("qyapi.weixin.qq.com", requests.get(1).uri().getHost());
+        assertEquals(java.time.Duration.ofSeconds(10), requests.get(1).timeout().orElseThrow());
+        when(clock.instant()).thenReturn(now.plusSeconds(7081));
+        gateway.wecomJsTicket(null); assertEquals(4, requests.size());
+    }
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    @Test void jsTicketErrorsFailClosedAndDoNotReturnPlatformText() throws Exception {
+        HttpClient http = mock(HttpClient.class);
+        HttpResponse token = mock(HttpResponse.class), ticket = mock(HttpResponse.class);
+        when(token.statusCode()).thenReturn(200); when(ticket.statusCode()).thenReturn(200);
+        when(token.body()).thenReturn("{\"errcode\":0,\"access_token\":\"private-test-token\"}");
+        when(http.send(any(HttpRequest.class), any(HttpResponse.BodyHandler.class))).thenReturn(token, ticket, ticket, ticket);
+        var gateway = new TencentOAuthGateway(OAuthStateStoreTest.settings(), Clock.systemUTC(), mock(OAuthDiagnostics.class), http);
+        for (String body : new String[]{"{\"errcode\":60020,\"errmsg\":\"private-upstream-message\"}", "{\"ticket\":\"\",\"expires_in\":7200}", "{\"ticket\":\"private-test-ticket\"}"}) {
+            when(ticket.body()).thenReturn(body);
+            ApiException error = assertThrows(ApiException.class, () -> gateway.wecomJsTicket(null));
+            assertEquals(502, error.status()); assertFalse(error.getMessage().contains("private")); assertNull(error.getCause());
+        }
+    }
+    @SuppressWarnings({"unchecked", "rawtypes"})
     @Test void tokenAndIdentityRequestsUseOnlyFixedHttpsHostsPathsAndBoundedTimeouts() throws Exception {
         HttpClient http = mock(HttpClient.class);
         OAuthDiagnostics diagnostics = mock(OAuthDiagnostics.class);
