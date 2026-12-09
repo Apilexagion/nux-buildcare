@@ -6,7 +6,7 @@ import { PHOTO_LIMIT,PhotoUpload,associable,clearUploadReferences,getUpload,inte
 import type { FileView,UploadTransport,UploadView } from '../src/lib/fileUploads'
 const actor:ProjectSession={authenticated:true,bound:true,provider:'wecom',role:'SUPER_ADMIN',userId:'fixture-user',csrfToken:'fixture-csrf'}
 const file=new File([new Uint8Array([1,2,3,4,5,6,7,8])],'fixture.jpg',{type:'image/jpeg'})
-const baseFile:FileView={id:'file-id',fileName:'fixture.jpg',mediaType:'image/jpeg',bytes:8,sha256:'a'.repeat(64),state:'WEDRIVE_READY',originalUrl:'/api/v1/files/file-id/original',thumbnailUrl:'/api/v1/files/file-id/thumbnail',previewUrl:'/api/v1/files/file-id/preview'}
+const baseFile:FileView={id:'file-id',fileName:'fixture.jpg',mediaType:'image/jpeg',bytes:8,sha256:'a'.repeat(64),state:'WEDRIVE_READY',originalUrl:'/api/v1/files/file-id/content?variant=original',thumbnailUrl:'/api/v1/files/file-id/content?variant=thumbnail',previewUrl:'/api/v1/files/file-id/content?variant=preview'}
 const base:UploadView={id:'upload-id',projectId:'project-id',fileId:'file-id',purpose:'RECTIFICATION_BEFORE',fileName:'fixture.jpg',mediaType:'image/jpeg',bytes:8,sha256:'a'.repeat(64),state:'RECEIVING',partBytes:2,partCount:4,uploadedParts:[],expiresAt:'2026-12-08T00:00:00Z'}
 const response=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}})
 afterEach(()=>vi.unstubAllGlobals())
@@ -41,6 +41,46 @@ describe('可恢复分片与两段状态',()=>{
   })
   it('远端写入结果未知不盲目retry或complete',async()=>{const view={...base,state:'RECOVERY_REQUIRED'},transport:UploadTransport={get:vi.fn().mockResolvedValue(view),create:vi.fn(),part:vi.fn(),action:vi.fn()};const upload=new PhotoUpload('project-id','RECTIFICATION_BEFORE',()=>{},transport,view);await upload.run(undefined,actor);expect(upload.snapshot.error?.code).toBe('UPLOAD_RECOVERY_REQUIRED');expect(transport.action).not.toHaveBeenCalled();expect(transport.part).not.toHaveBeenCalled()})
   it('暂停后迟到READY不能恢复成功状态',async()=>{let finish:(value:UploadView)=>void=()=>{};const waiting=new Promise<UploadView>(resolve=>{finish=resolve}),transport:UploadTransport={get:vi.fn().mockReturnValue(waiting),create:vi.fn(),part:vi.fn(),action:vi.fn()};const upload=new PhotoUpload('project-id','RECTIFICATION_BEFORE',()=>{},transport,base),running=upload.run(undefined,actor);upload.pause();finish({...base,state:'WEDRIVE_READY',file:baseFile});await running;expect(upload.snapshot.phase).toBe('PAUSED');expect(upload.snapshot.view?.file).toBeUndefined()})
+})
+describe('已部署文件内容接口契约',()=>{
+  it('允许没有衍生图的TEMP_READY与READY，原图仍经本站鉴权',()=>{
+    const original={...baseFile,thumbnailUrl:null,previewUrl:null}
+    expect(parseFile(original)).toEqual(original)
+    const {thumbnailUrl: _thumbnail, previewUrl: _preview, ...omitted} = original
+    expect(parseFile(omitted)).toEqual(original)
+    expect(parseFile({...omitted,thumbnailUrl:undefined,previewUrl:undefined})).toEqual(original)
+    for(const state of ['TEMP_READY','WEDRIVE_READY']){
+      const view={...base,state,partBytes:2097152,partCount:1,uploadedParts:[1],file:{...original,state}}
+      expect(parseUpload(view).file?.thumbnailUrl).toBeNull()
+    }
+  })
+  it.each([
+    {originalUrl:'/api/v1/files/other/content?variant=original'},
+    {originalUrl:'/api/v1/files/file-id/content?variant=preview'},
+    {thumbnailUrl:'/api/v1/files/file-id/content?variant=original'},
+    {previewUrl:'/api/v1/files/file-id/content?variant=preview&redirect=evil'},
+    {previewUrl:'/api/v1/files/file-id/content?variant=preview#fragment'},
+    {previewUrl:'/api/v1/files/file-id/preview'},
+    {originalUrl:null},
+    {thumbnailUrl:''},
+    {id:'../other'},
+  ])('拒绝串文件、串变体和额外参数 %#',change=>{
+    expect(()=>parseFile({...baseFile,...change})).toThrow()
+  })
+  it('真实HTTP结构从TEMP_READY到微盘READY完整解析，不把暂存当成功',async()=>{
+    const {thumbnailUrl: _thumbnail, previewUrl: _preview, ...originalPayload} = baseFile
+    const tempPayload={...base,state:'TEMP_READY',partBytes:2097152,partCount:1,uploadedParts:[1],file:{...originalPayload,state:'TEMP_READY'}}
+    const uploadingPayload={...tempPayload,state:'UPLOADING'}
+    const readyPayload={...tempPayload,state:'WEDRIVE_READY',file:originalPayload}
+    const temp=parseUpload(tempPayload)
+    const fetch=vi.fn().mockResolvedValueOnce(response(tempPayload)).mockResolvedValueOnce(response(uploadingPayload)).mockResolvedValueOnce(response(readyPayload))
+    vi.stubGlobal('fetch',fetch)
+    const upload=new PhotoUpload('project-id','RECTIFICATION_BEFORE',()=>{},undefined,temp,1)
+    await upload.run(undefined,actor)
+    expect(upload.snapshot.phase).toBe('READY')
+    expect(upload.snapshot.view?.file?.originalUrl).toBe('/api/v1/files/file-id/content?variant=original')
+    expect(fetch.mock.calls.map(call=>call[0])).toEqual(['/api/v1/file-uploads/upload-id','/api/v1/file-uploads/upload-id/complete','/api/v1/file-uploads/upload-id'])
+  })
 })
 describe('真实上传HTTP边界',()=>{
   it('分片为二进制、带每片hash与CSRF，不暴露upstream URL',async()=>{const view={...base,partBytes:2097152,partCount:1};const fetch=vi.fn().mockResolvedValue(response(view));vi.stubGlobal('fetch',fetch);await uploadTransport.part(view,1,file,'b'.repeat(64),actor,new AbortController().signal);const [url,options]=fetch.mock.calls[0]!;expect(url).toBe('/api/v1/file-uploads/upload-id/parts/1');expect(options.headers['Content-Type']).toBe('application/octet-stream');expect(options.headers['X-Part-SHA256']).toBe('b'.repeat(64));expect(options.headers['X-CSRF-Token']).toBe(actor.csrfToken);expect(options.credentials).toBe('same-origin');expect(options.cache).toBe('no-store');expect(options.body).toBe(file)})

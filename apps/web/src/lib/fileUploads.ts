@@ -3,17 +3,24 @@ import type { ProjectSession } from './projects'
 export const PHOTO_LIMIT = 52_428_800
 export const PHOTO_ACCEPT = '.jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp'
 export type UploadPurpose = 'RECTIFICATION_BEFORE' | 'RECTIFICATION_AFTER' | 'HIDDEN' | 'AFTERSALE_BEFORE' | 'AFTERSALE_AFTER'
-export interface FileView { id: string; fileName: string; mediaType: string; bytes: number; sha256: string; state: string; originalUrl: string; thumbnailUrl: string; previewUrl: string }
+export interface FileView { id: string; fileName: string; mediaType: string; bytes: number; sha256: string; state: string; originalUrl: string; thumbnailUrl: string | null; previewUrl: string | null }
 export interface UploadView { id: string; projectId: string; fileId: string; purpose: UploadPurpose; fileName: string; mediaType: string; bytes: number; sha256: string; state: string; partBytes: number; partCount: number; uploadedParts: number[]; expiresAt: string; file?: FileView; lastError?: string }
 export interface UploadSnapshot { phase: 'IDLE'|'HASHING'|'SENDING'|'WAITING'|'READY'|'PAUSED'|'ERROR'; view?: UploadView; percent: number; error?: ApiError }
 const object = (value: unknown): value is Record<string, unknown> => !!value && typeof value === 'object' && !Array.isArray(value)
 const text = (v: unknown): v is string => typeof v === 'string'
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
 function invalid(): never { throw new ApiError('INVALID_RESPONSE', '照片服务返回格式不正确，请重新获取。') }
-export function internalFileUrl(value: unknown): string { if (!text(value) || !/^\/api\/v1\/files\/[A-Za-z0-9_-]{1,100}\/(?:original|thumbnail|preview)$/.test(value)) invalid(); return value }
+export function internalFileUrl(value: unknown): string { if (!text(value) || !/^\/api\/v1\/files\/[A-Za-z0-9_-]{1,100}\/content\?variant=(?:original|thumbnail|preview)$/.test(value)) invalid(); return value }
 export function parseFile(value: unknown): FileView {
-  if (!object(value) || !text(value.id) || !text(value.fileName) || !text(value.mediaType) || !integer(value.bytes) || value.bytes < 1 || !text(value.sha256) || !/^[a-f0-9]{64}$/.test(value.sha256) || !text(value.state)) invalid()
-  return { id:value.id,fileName:value.fileName,mediaType:value.mediaType,bytes:value.bytes,sha256:value.sha256,state:value.state,originalUrl:internalFileUrl(value.originalUrl),thumbnailUrl:internalFileUrl(value.thumbnailUrl),previewUrl:internalFileUrl(value.previewUrl) }
+  if (!object(value) || !text(value.id) || !/^[A-Za-z0-9_-]{1,100}$/.test(value.id) || !text(value.fileName) || !text(value.mediaType) || !integer(value.bytes) || value.bytes < 1 || !text(value.sha256) || !/^[a-f0-9]{64}$/.test(value.sha256) || !text(value.state)) invalid()
+  const base = '/api/v1/files/' + value.id + '/content?variant='
+  const url = (variant: 'original' | 'thumbnail' | 'preview', optional = false): string | null => {
+    const candidate = value[variant + 'Url']
+    if (optional && candidate == null) return null
+    if (internalFileUrl(candidate) !== base + variant) invalid()
+    return candidate as string
+  }
+  return { id:value.id,fileName:value.fileName,mediaType:value.mediaType,bytes:value.bytes,sha256:value.sha256,state:value.state,originalUrl:url('original')!,thumbnailUrl:url('thumbnail',true),previewUrl:url('preview',true) }
 }
 export const associable = (file: FileView) => ['WEDRIVE_READY','ARCHIVING','NAS_VERIFIED','CLEAN_ELIGIBLE','WEDRIVE_REMOVED'].includes(file.state)
 export function parseUpload(value: unknown): UploadView {
