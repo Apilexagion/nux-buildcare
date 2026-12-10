@@ -1,8 +1,8 @@
 # 开发任务与退出条件
 
-2026-12-10 当前：已按批准窗口完成数据库 V2→V12（41 表、45 触发器）、最小运行账号与 API/Web 联调切换；随后完成业务照片前端增量发布，55 文件/58 项公网字节 SHA256 核验通过，Web 入口 SHA256 952417397edba4bb7d384c879fbf5e9da531ff467e6caf1727228af836c15e22，API JAR SHA256 04235e860543e28b1eb9ff3516bc80617028aff442504b2b40a1b8f154032dd3。照片增量未改变 Web/API/MySQL 容器身份与生命周期。仅微盘上传 worker 开启；NAS、历史读取、通知和清理关闭。P1–P5 已部署供受控联调，P0 整体仍 BLOCKED，不代表真实业务验收或正式上线。真实经理绑定、项目、照片微盘持久化及整改闭环待真实员工；Android 企微相册本地缩略图仍失败。归档 JDBC 补丁仅源码/隔离实连验证通过；运行 MySQL TLS、归档账号、NAS Linux 身份/挂载、独立恢复和无人值守仍未完成。TLS 变更方案见 docs/p0/database-tls-window.md，需新增批准。e648 完整包保留、不重打包；已完成步骤不得重跑。详见 docs/testing/2026-12-10-business-photo-publish.md。
+2026-12-10 当前：已按批准窗口完成数据库 V2→V12（41 表、45 触发器）、最小运行账号与 API/Web 联调切换；随后完成业务照片前端增量发布，55 文件/58 项公网字节 SHA256 核验通过，Web 入口 SHA256 952417397edba4bb7d384c879fbf5e9da531ff467e6caf1727228af836c15e22，API JAR SHA256 04235e860543e28b1eb9ff3516bc80617028aff442504b2b40a1b8f154032dd3。照片增量未改变 Web/API/MySQL 容器身份与生命周期。仅微盘上传 worker 开启；NAS、历史读取、通知和清理关闭。P1–P5 已部署供受控联调，P0 整体仍 BLOCKED，不代表真实业务验收或正式上线。真实经理绑定、项目、照片微盘持久化及整改闭环待真实员工；Android 企微相册本地缩略图仍失败。归档 JDBC 专用信任库补丁仍未打包/部署；运行 MySQL TLS 已按批准窗口完成持久路径设置、热重载及 VERIFY_IDENTITY 新连接验证（API 健康 200，MySQL 容器未重启，require_secure_transport=OFF），执行证据见 docs/testing/2026-12-10-mysql-tls-real.md；归档账号、worker、NAS Linux 身份/挂载、独立恢复和无人值守仍未完成。e648 完整包保留、不重打包；已完成步骤不得重跑。详见 docs/testing/2026-12-10-business-photo-publish.md。
 
-2026-12-10 增量：归档 worker JDBC 专用信任库实现及实际 TLS 连接后的默认 HTTPS 信任隔离通过；18 项定向单元证据沿用，7 项配置/脚本检查通过。[证据](../testing/2026-12-10-archive-jdbc-isolation.md)。仅源码/隔离验证完成，未打包、部署或安装运行库 TLS；真实业务窗口、NAS 专用身份/挂载、相册缩略图及其余真实验收仍待，P0 整体 BLOCKED。
+2026-12-10 增量：归档 worker JDBC 专用信任库实现及实际 TLS 连接后的默认 HTTPS 信任隔离通过；18 项定向单元证据沿用，7 项配置/脚本检查通过。[证据](../testing/2026-12-10-archive-jdbc-isolation.md)。源码/隔离验证完成；运行库 TLS 随后于 2026-12-10 经单独批准窗口完成热重载；真实业务窗口、NAS 专用身份/挂载、相册缩略图及其余真实验收仍待，P0 整体 BLOCKED。
 
 2026-12-09候选准备已归档：212单元/208隔离集成、17项最小账号检查、真实P0备份隔离V2→V12演练通过；候选镜像/Web/配置未部署，运行仍P0/V1–V2。P0整体BLOCKED，真实照片业务链和NAS前置继续处理。见[候选证据](../testing/2026-12-09-real-candidate.md)。
 
@@ -56,6 +56,7 @@
 - [!] D2：通讯录可见范围与通知真实返回待验；初始Android超管身份已限定核验，不代表通讯录/消息权限通过。
 - [x] D3微盘工具实测：52,428,800字节/25片上传、真实Cookie完整下载及SHA256一致，321.695秒；出口180秒断开修为既定300秒上限，失败记录和测试文件保留，无删除。
 - [x] 既有NAS工具对指定专用UNC完成50MiB fixture写入及落盘/原子改名/回读SHA256一致；又复用已有微盘对象验证真实50MiB下载→NAS归档→SHA256回读一致，文件保留。两者均非H5业务图片闭环；见[12月9日测试](../testing/2026-12-09-wecom-nas-real.md)。
+- [x] 运行 MySQL TLS-only 变更：在本项目 named volume 安装现有证书材料，SET PERSIST 并 ALTER INSTANCE RELOAD TLS；VERIFY_IDENTITY 新 TCP 连接、API health 200、容器未重启均有实测。require_secure_transport 保持 OFF；未建归档账号/worker。见 docs/testing/2026-12-10-mysql-tls-real.md。
 - [!] D3：真实H5相机图片上传/显示/业务关联、部署服务身份无人值守归档、断网恢复/旧业务图回读仍未验。
 - [!] D3：独立备份恢复、清理候选/回收站/配额释放验证；自动清理关闭。
 - [!] D3：主机无人登录冷启动与恢复，需用户维护窗口。
