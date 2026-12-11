@@ -18,7 +18,7 @@
 
 ## 技术与工程
 
-单仓库：apps/web 为 Vue3/TypeScript/Vant H5，services/api 为 Java17/Spring Boot/MySQL，infra 为独立 Compose，tools/p0 为真实探测工具，docs 保存计划、决策、测试和交接。版本精确锁定，数据库用 Flyway 前向迁移。MySQL 数据用 Linux named volume，不绑定 NTFS。依赖升级说明原因并重新验证。架构变动记 docs/adr。
+单仓库：apps/web 为 Vue3/TypeScript/Vant H5，services/api 为 Java17/Spring Boot/MySQL，infra 为独立 Compose，tools/p0 为真实探测工具，docs 保存计划、决策、测试和交接。版本精确锁定，数据库用 Flyway 前向迁移。MySQL 数据用 Linux named volume，不绑定 NTFS。依赖升级说明原因并重新验证。架构变动记 docs/adr。工具链口径：apps/web 允许 Node 22/24/26；tools/p0 与 CI 必须使用 Node.js 24.14.1，低版本缺少内置代理能力会产生出口代理测试假失败，运行探测前先核对 node --version。
 
 ## 业务硬约束
 
