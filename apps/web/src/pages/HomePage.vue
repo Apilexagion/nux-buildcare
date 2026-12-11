@@ -1,11 +1,22 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { getSession } from '../lib/api'
 import type { Session } from '../lib/api'
+import { cachedSession, rememberSession } from '../lib/sessionCache'
 import { navigationCapabilities } from '../lib/navigation'
 
-const session = ref<Session | null>(null)
-onMounted(() => { void getSession().then((value) => { session.value = value }).catch(() => { /* 页面本身不负责错误提示。 */ }) })
+const HOME_SCROLL_KEY = 'buildcare-home-scroll'
+const session = ref<Session | null>(cachedSession())
+onMounted(() => {
+  // 会话来自缓存时首帧即完整；待 DOM 稳定后再补一次滚动恢复，避免异步渲染截断位置。
+  void nextTick(() => {
+    try {
+      const saved = Number(sessionStorage.getItem(HOME_SCROLL_KEY) || '0')
+      if (Number.isFinite(saved) && saved > 0 && window.scrollY < saved) window.scrollTo({ top: saved })
+    } catch { /* 存储不可用时忽略。 */ }
+  })
+  void getSession().then((value) => { session.value = value; rememberSession(value) }).catch(() => { /* 页面本身不负责错误提示。 */ })
+})
 
 const capabilities = computed(() => navigationCapabilities(session.value))
 const isAdmin = computed(() => capabilities.value.isAdmin)

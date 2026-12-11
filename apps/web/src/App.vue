@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ConfigProvider as VanConfigProvider } from 'vant'
 import { consumeAuthReturn, getSession } from './lib/api'
 import type { Session } from './lib/api'
+import { cachedSession, rememberSession } from './lib/sessionCache'
 import { sidebarNavigationGroups } from './lib/navigation'
 import IdentityGate from './components/IdentityGate.vue'
 
@@ -12,7 +13,7 @@ const collapsed = ref(false)
 const drawerOpen = ref(false)
 const route = useRoute()
 const router = useRouter()
-const navigationSession = ref<Session | null>(null)
+const navigationSession = ref<Session | null>(cachedSession())
 let navigationGeneration = 0
 
 const identityReady = computed(() => {
@@ -24,12 +25,13 @@ async function refreshNavigation() {
   const current = ++navigationGeneration
   try {
     const value = await getSession()
-    if (current === navigationGeneration) navigationSession.value = value
+    if (current === navigationGeneration) { navigationSession.value = value; rememberSession(value) }
   } catch { /* 验证卡片与业务页各自显示可重试错误。 */ }
 }
 const identityRoutes = ['/p0', '/auth/result', '/bind']
 function onSession(value: Session) {
   navigationSession.value = value
+  rememberSession(value)
   consumeAuthReturn()
   // 绑定完成那一刻进入工作台；已验证用户主动访问身份页时保留当前位置。
   if (value.authenticated && value.bound) void router.replace('/home')

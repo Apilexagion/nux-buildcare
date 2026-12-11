@@ -1,5 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 
+const HOME_SCROLL_KEY = 'buildcare-home-scroll'
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -40,7 +42,23 @@ export const router = createRouter({
     { path: '/todos', component: () => import('./pages/TodoPage.vue'), meta: {title:'我的待办'} },
     { path: '/:pathMatch(.*)*', component: () => import('./pages/NotFoundPage.vue'), meta: { title: '页面不存在' } },
   ],
-  scrollBehavior: (_to, _from, savedPosition) => savedPosition || { top: 0 },
+  scrollBehavior: (to, _from, savedPosition) => {
+    // 优先用浏览器保存的位置；返回工作台时用离开前持久化的位置兜底，避免高度未就绪导致位置丢失。
+    if (savedPosition && savedPosition.top !== 0) return savedPosition
+    if (to.path === '/home') {
+      try {
+        const saved = Number(sessionStorage.getItem(HOME_SCROLL_KEY) || '0')
+        if (Number.isFinite(saved) && saved > 0) return { top: saved }
+      } catch { /* 存储不可用时退回默认行为。 */ }
+    }
+    return savedPosition || { top: 0 }
+  },
 })
 
-router.afterEach((to) => { document.title = `${String(to.meta.title || '接入验证')} · 工程整改与售后` })
+router.afterEach((to, from) => {
+  document.title = `${String(to.meta.title || '接入验证')} · 工程整改与售后`
+  // 离开工作台时记住滚动位置，供返回时恢复。
+  if (from.path === '/home' && to.path !== '/home') {
+    try { sessionStorage.setItem(HOME_SCROLL_KEY, String(window.scrollY)) } catch { /* 存储不可用时忽略。 */ }
+  }
+})

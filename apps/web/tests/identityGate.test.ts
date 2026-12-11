@@ -72,7 +72,23 @@ describe('工作台四列紧凑布局', () => {
 
   it('返回时恢复原滚动位置，不强制回到顶部', () => {
     const router = source('router.ts')
-    expect(router).toContain('scrollBehavior: (_to, _from, savedPosition) => savedPosition || { top: 0 }')
+    expect(router).toContain('if (savedPosition && savedPosition.top !== 0) return savedPosition')
+    expect(router).toContain("const saved = Number(sessionStorage.getItem(HOME_SCROLL_KEY) || '0')")
+    expect(router).toContain("if (from.path === '/home' && to.path !== '/home')")
+    expect(router).toContain("sessionStorage.setItem(HOME_SCROLL_KEY, String(window.scrollY))")
+  })
+
+  it('会话在导航间复用，返回工作台首帧即为完整内容', () => {
+    const cache = source('lib/sessionCache.ts')
+    expect(cache).toContain('export function cachedSession()')
+    expect(cache).toContain('export function rememberSession(')
+    const app = source('App.vue')
+    expect(app).toContain('const navigationSession = ref<Session | null>(cachedSession())')
+    expect(app).toContain('rememberSession(value)')
+    const home = source('pages/HomePage.vue')
+    expect(home).toContain('const session = ref<Session | null>(cachedSession())')
+    expect(home).toContain('void nextTick(() => {')
+    expect(home).toContain('window.scrollTo({ top: saved })')
   })
 
   it('已验证用户主动访问身份页不被弹回工作台', () => {
