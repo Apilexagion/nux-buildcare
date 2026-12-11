@@ -40,7 +40,7 @@ export const router = createRouter({
     { path: '/todos', component: () => import('./pages/TodoPage.vue'), meta: {title:'我的待办'} },
     { path: '/:pathMatch(.*)*', component: () => import('./pages/NotFoundPage.vue'), meta: { title: '页面不存在' } },
   ],
-  scrollBehavior: () => ({ top: 0 }),
+  scrollBehavior: (_to, _from, savedPosition) => savedPosition || { top: 0 },
 })
 
 router.afterEach((to) => { document.title = `${String(to.meta.title || '接入验证')} · 工程整改与售后` })

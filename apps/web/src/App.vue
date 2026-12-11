@@ -28,20 +28,20 @@ async function refreshNavigation() {
   } catch { /* 验证卡片与业务页各自显示可重试错误。 */ }
 }
 const identityRoutes = ['/p0', '/auth/result', '/bind']
-function enterWorkbench(path: string) {
-  if (identityReady.value && identityRoutes.includes(path)) void router.replace('/home')
-}
 function onSession(value: Session) {
   navigationSession.value = value
+  // 只在绑定完成那一刻进入工作台；已验证用户主动访问身份页时保留当前位置。
   if (value.authenticated && value.bound) void router.replace('/home')
 }
 onMounted(() => {
   try { dark.value = localStorage.getItem('buildcare-theme') === 'dark' } catch { /* 浏览器禁用存储时仍可切换主题。 */ }
   void refreshNavigation()
-  enterWorkbench(route.path)
 })
-watch(() => route.path, (path) => { drawerOpen.value = false; void refreshNavigation(); enterWorkbench(path) })
-watch(identityReady, (ready) => { if (ready) enterWorkbench(route.path) })
+watch(() => route.path, () => { drawerOpen.value = false; void refreshNavigation() })
+watch(identityReady, (ready) => {
+  // 身份首次就绪且仍在身份页时进入工作台；后续 navigate 不再强制跳转。
+  if (ready && identityRoutes.includes(route.path)) void router.replace('/home')
+})
 watch(dark, (value) => {
   document.documentElement.dataset.theme = value ? 'dark' : 'light'
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#111418' : '#F8F9FA')

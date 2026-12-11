@@ -69,4 +69,16 @@ describe('工作台四列紧凑布局', () => {
     expect(css).toContain('min-width:0; flex:1; }')
     expect(css).toContain('.home-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; }')
   })
+
+  it('返回时恢复原滚动位置，不强制回到顶部', () => {
+    const router = source('router.ts')
+    expect(router).toContain('scrollBehavior: (_to, _from, savedPosition) => savedPosition || { top: 0 }')
+  })
+
+  it('已验证用户主动访问身份页不被弹回工作台', () => {
+    const app = source('App.vue')
+    expect(app).not.toContain('enterWorkbench(')
+    expect(app).toContain("watch(() => route.path, () => { drawerOpen.value = false; void refreshNavigation() })")
+    expect(app).toContain('if (ready && identityRoutes.includes(route.path)) void router.replace(\'/home\')')
+  })
 })
