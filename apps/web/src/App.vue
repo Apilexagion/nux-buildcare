@@ -1,28 +1,47 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { ConfigProvider as VanConfigProvider } from 'vant'
 import { getSession } from './lib/api'
 import type { Session } from './lib/api'
 import { sidebarNavigationGroups } from './lib/navigation'
+import IdentityGate from './components/IdentityGate.vue'
 
 const dark = ref(false)
 const collapsed = ref(false)
 const drawerOpen = ref(false)
 const route = useRoute()
+const router = useRouter()
 const navigationSession = ref<Session | null>(null)
 let navigationGeneration = 0
 
+const identityReady = computed(() => {
+  const session = navigationSession.value
+  return !!session && session.authenticated && session.bound
+})
+
 async function refreshNavigation() {
   const current = ++navigationGeneration
-  navigationSession.value = null
-  try { const value = await getSession(); if (current === navigationGeneration) navigationSession.value = value } catch { /* 页面本身显示可重试错误。 */ }
+  try {
+    const value = await getSession()
+    if (current === navigationGeneration) navigationSession.value = value
+  } catch { /* 验证卡片与业务页各自显示可重试错误。 */ }
+}
+const identityRoutes = ['/p0', '/auth/result', '/bind']
+function enterWorkbench(path: string) {
+  if (identityReady.value && identityRoutes.includes(path)) void router.replace('/home')
+}
+function onSession(value: Session) {
+  navigationSession.value = value
+  if (value.authenticated && value.bound) void router.replace('/home')
 }
 onMounted(() => {
   try { dark.value = localStorage.getItem('buildcare-theme') === 'dark' } catch { /* 浏览器禁用存储时仍可切换主题。 */ }
   void refreshNavigation()
+  enterWorkbench(route.path)
 })
-watch(() => route.path, () => { drawerOpen.value = false; void refreshNavigation() })
+watch(() => route.path, (path) => { drawerOpen.value = false; void refreshNavigation(); enterWorkbench(path) })
+watch(identityReady, (ready) => { if (ready) enterWorkbench(route.path) })
 watch(dark, (value) => {
   document.documentElement.dataset.theme = value ? 'dark' : 'light'
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', value ? '#111418' : '#F8F9FA')
@@ -51,6 +70,8 @@ const navigationGroups = computed(() => sidebarNavigationGroups(navigationSessio
 
 <template>
   <van-config-provider :theme="dark ? 'dark' : 'light'">
+    <IdentityGate v-if="!identityReady" :session="navigationSession" @session="onSession" @refresh="refreshNavigation" />
+    <template v-else>
     <a class="skip-link" href="#main">跳转到正文</a>
     <header class="app-header">
       <div class="header-inner">
@@ -88,5 +109,6 @@ const navigationGroups = computed(() => sidebarNavigationGroups(navigationSessio
         <footer class="app-footer">{{ route.path.startsWith('/admin/') || route.path.startsWith('/projects') || route.path.startsWith('/rectifications') || route.path.startsWith('/aftersales') || route.path.startsWith('/aftersale-review-center') || route.path.startsWith('/hidden-records') || route.path === '/rectification-review-center' || route.path === '/todos' || route.path === '/home' ? '工程整改与售后' : 'P0 接入验证 · 状态以服务实际返回为准' }}</footer>
       </div>
     </div>
+    </template>
   </van-config-provider>
 </template>

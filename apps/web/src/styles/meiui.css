@@ -251,7 +251,7 @@ p { color:var(--secondary); margin-top:8px; overflow-wrap:anywhere; }
 .app-sidebar.collapsed .sidebar-head { padding:0 12px; }
 .app-sidebar.collapsed .side-group { padding:12px 8px; }
 .app-content { flex:1; min-width:0; }
-.page-shell--wide { width:min(100%,1120px); }
+.page-shell--wide { width:min(100%,1440px); padding:24px 16px; }
 .nav-backdrop { display:none; }
 @media(max-width:768px) {
   .drawer-button { display:grid; }
@@ -263,21 +263,35 @@ p { color:var(--secondary); margin-top:8px; overflow-wrap:anywhere; }
   .page-shell { padding:20px 16px; }
   .home-page { padding:20px 16px; }
 }
-.home-page { max-width:1120px; margin:auto; padding:32px 24px; }
-.home-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; }
+.home-page { max-width:none; margin:auto; padding:8px 4px 24px; }
+.home-hero { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; margin-bottom:4px; }
+.home-hero h1 { font-size:20px; }
+.home-hero p { font-size:12px; margin-top:4px; }
 .home-pill { white-space:nowrap; font-size:12px; line-height:24px; padding:0 10px; border-radius:999px; background:var(--error-bg); color:var(--brand-text); }
-.home-section { margin-top:28px; }
-.home-section-title { font-size:16px; font-weight:600; margin:0 0 12px; padding-left:10px; border-left:3px solid var(--brand); }
-.home-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
-.home-tile { border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:16px; box-shadow:0 1px 3px rgba(0,0,0,.04); display:flex; flex-direction:column; gap:12px; min-width:0; }
+.home-section { margin-top:20px; }
+.home-section-title { font-size:14px; font-weight:600; margin:0 0 10px; padding-left:9px; border-left:3px solid var(--brand); }
+.home-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.home-tile { border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:12px; box-shadow:0 1px 3px rgba(0,0,0,.04); display:flex; flex-direction:column; gap:8px; min-width:0; }
 .home-tile:hover { border-color:var(--brand); }
-.home-tile-main { display:flex; flex-direction:column; gap:8px; color:var(--ink); text-decoration:none; min-width:0; }
-.home-icon { width:40px; height:40px; display:grid; place-items:center; border-radius:8px; background:var(--subtle); }
-.home-icon svg { width:22px; height:22px; fill:none; stroke:var(--brand-text); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-.home-tile-main strong { font-size:14px; font-weight:600; }
-.home-desc { color:var(--muted); font-size:12px; line-height:1.6; }
-.home-links { display:flex; flex-wrap:wrap; gap:6px; }
-.home-link { font-size:12px; color:var(--secondary); border:1px solid var(--line); border-radius:999px; padding:2px 8px; text-decoration:none; }
+.home-tile-main { display:flex; flex-direction:column; gap:6px; color:var(--ink); text-decoration:none; min-width:0; }
+.home-icon { width:32px; height:32px; display:grid; place-items:center; border-radius:6px; background:var(--subtle); }
+.home-icon svg { width:18px; height:18px; fill:none; stroke:var(--brand-text); stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.home-tile-main strong { font-size:13px; font-weight:600; }
+.home-desc { color:var(--muted); font-size:11px; line-height:1.5; }
+.home-links { display:flex; flex-wrap:wrap; gap:5px; }
+.home-link { font-size:11px; color:var(--secondary); border:1px solid var(--line); border-radius:999px; padding:1px 7px; text-decoration:none; }
 .home-link--accent { color:var(--brand-text); border-color:var(--brand); }
+@media(max-width:1180px) { .home-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:860px) { .home-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px) { .home-grid { grid-template-columns:1fr; } .home-hero { align-items:flex-start; flex-direction:column; } }
+
+/* 身份验证：未完成登录与人员绑定时只保留一张卡片。 */
+.identity-gate { min-height:100dvh; display:grid; place-items:center; padding:32px 16px calc(32px + env(safe-area-inset-bottom)); }
+.identity-card { width:min(100%,380px); border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:28px 24px; box-shadow:0 4px 16px rgba(0,0,0,.06); display:flex; flex-direction:column; gap:12px; }
+.identity-mark { width:40px; height:40px; display:grid; place-items:center; border-radius:8px; background:var(--brand); color:#fff; font-size:20px; font-weight:600; }
+.identity-title { font-size:20px; text-align:center; }
+.identity-hint { text-align:center; font-size:12px; color:var(--muted); margin-top:-8px; }
+.identity-card .stack-actions { margin-top:4px; }
+.identity-form { margin-top:4px; }
+.identity-refresh { margin-top:4px; border:0; background:transparent; color:var(--muted); font-size:12px; cursor:pointer; padding:4px; }
+.identity-refresh:hover { color:var(--brand-text); }

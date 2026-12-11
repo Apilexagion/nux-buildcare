@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import type { Session } from '../src/lib/api'
+import { navigationCapabilities } from '../src/lib/navigation'
+
+const source = (path: string) => readFileSync(new URL('../src/' + path, import.meta.url), 'utf8')
+
+describe('未验证身份只显示验证卡片', () => {
+  it('身份就绪要求已登录且已完成人员绑定', () => {
+    expect(navigationCapabilities(null).authenticated).toBe(false)
+    expect(navigationCapabilities({ authenticated: false }).authenticated).toBe(false)
+    expect(navigationCapabilities({ authenticated: true, bound: false, provider: 'wecom' }).bound).toBe(false)
+    const ready: Session = { authenticated: true, bound: true, provider: 'wecom', role: 'SUPER_ADMIN', userId: 'u', csrfToken: 'c' }
+    expect(navigationCapabilities(ready).authenticated && navigationCapabilities(ready).bound).toBe(true)
+  })
+
+  it('未验证时外层只渲染验证卡片，导航与页脚在工作台分支内', () => {
+    const app = source('App.vue')
+    expect(app).toContain('<IdentityGate v-if="!identityReady"')
+    expect(app).toContain('<template v-else>')
+    expect(app.indexOf('IdentityGate')).toBeLessThan(app.indexOf('<a class="skip-link"'))
+    expect(app.indexOf('IdentityGate')).toBeLessThan(app.indexOf('class="app-sidebar"'))
+    expect(app.indexOf('IdentityGate')).toBeLessThan(app.indexOf('class="app-footer"'))
+  })
+
+  it('验证卡片本身不渲染任何应用导航，登录与绑定在同一张卡片内', () => {
+    const gate = source('components/IdentityGate.vue')
+    for (const word of ['app-sidebar', 'app-footer', 'side-link', 'RouterLink']) expect(gate).not.toContain(word)
+    for (const word of ["authorize('wecom')", "authorize('wechat')", 'consumeInvite(', "emit('session'"]) expect(gate).toContain(word)
+  })
+
+  it('验证完成后回到工作台，且仅身份路由触发该跳转', () => {
+    const app = source('App.vue')
+    expect(app).toContain("const identityRoutes = ['/p0', '/auth/result', '/bind']")
+    expect(app).toContain("void router.replace('/home')")
+    const router = source('router.ts')
+    expect(router).toContain("{ path: '/', redirect: '/home' }")
+    expect(router).toContain("path: '/home'")
+  })
+})
+
+describe('工作台四列紧凑布局', () => {
+  it('卡片默认四列且留白与尺寸收紧', () => {
+    const css = source('styles/meiui.css')
+    expect(css).toContain('.home-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }')
+    expect(css).toContain('.home-page { max-width:none;')
+    expect(css).toContain('padding:8px 4px 24px;')
+    expect(css).toContain('.home-icon { width:32px; height:32px;')
+    expect(css).toContain('.home-tile { border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:12px;')
+  })
+})
