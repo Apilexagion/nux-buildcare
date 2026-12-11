@@ -5,6 +5,7 @@ import { parseStatistics,useBusinessResource } from '../src/lib/business'
 import { parseUpload } from '../src/lib/fileUploads'
 import type { FileView } from '../src/lib/fileUploads'
 import * as api from '../src/lib/aftersales'
+import { navigationPaths } from '../src/lib/navigation'
 const roles=['SUPER_ADMIN','ADMIN','PROJECT_MANAGER','DESIGNER','WORKER','CUSTOMER','AFTERSALES_REVIEWER'] as const
 const actor:ProjectSession={authenticated:true,bound:true,provider:'wecom',role:'SUPER_ADMIN',userId:'fixture-user',csrfToken:'fixture-csrf'}
 const photo:FileView={id:'file-id',fileName:'fixture.png',mediaType:'image/png',bytes:8,sha256:'a'.repeat(64),state:'WEDRIVE_READY',originalUrl:'/api/v1/files/file-id/content?variant=original',thumbnailUrl:'/api/v1/files/file-id/content?variant=thumbnail',previewUrl:'/api/v1/files/file-id/content?variant=preview'}
@@ -15,7 +16,7 @@ function response(v:unknown,status=200){return new Response(JSON.stringify(v),{s
 function sequence(...values:Array<unknown|Response>){const fetch=vi.fn();values.forEach(v=>fetch.mockResolvedValueOnce(v instanceof Response?v:response(v)));vi.stubGlobal('fetch',fetch);return fetch}
 afterEach(()=>vi.unstubAllGlobals())
 describe('售后角色与独立最小投影',()=>{
- it('专职审核员导航不提供项目、人员、数据管理或P0照片归档验证入口',()=>{const app=readFileSync(new URL('../src/App.vue',import.meta.url),'utf8');expect(app).toContain("role==='AFTERSALES_REVIEWER'?[]:[");expect(app).toContain('aftersaleReviewAllowed(navigationSession.value)');const todo=readFileSync(new URL('../src/pages/TodoPage.vue',import.meta.url),'utf8');expect(todo).toContain("session.role==='AFTERSALES_REVIEWER'?'/aftersale-review-center':'/projects'")})
+ it('专职审核员导航不提供项目、人员、数据管理或P0照片归档验证入口',()=>{const paths=navigationPaths({...actor,role:'AFTERSALES_REVIEWER'});for(const denied of ['/admin/users','/admin/users/new','/projects','/projects/new','/admin/data','/admin/deleted-records','/admin/storage','/admin/notifications','/p0/media','/p0/storage'])expect(paths).not.toContain(denied);expect(paths).toContain('/aftersale-review-center');expect(paths).toContain('/todos');const todo=readFileSync(new URL('../src/pages/TodoPage.vue',import.meta.url),'utf8');expect(todo).toContain("session.role==='AFTERSALES_REVIEWER'?'/aftersale-review-center':'/projects'")})
 
  it.each(roles)('七角色售后审核入口严格区分 %s',async role=>{const session={...actor,role};sequence(session);const allowed=['SUPER_ADMIN','AFTERSALES_REVIEWER'].includes(role);expect(api.aftersaleReviewAllowed(session)).toBe(allowed);if(allowed)expect((await api.requireBusinessSession('review')).role).toBe(role);else await expect(api.requireBusinessSession('review')).rejects.toMatchObject({status:403})})
  it.each(roles)('真实绑定七角色可进入按服务端裁剪的待办 %s',async role=>{sequence({...actor,role});expect((await api.requireBusinessSession('todo')).role).toBe(role)})

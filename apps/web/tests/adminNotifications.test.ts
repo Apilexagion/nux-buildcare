@@ -5,6 +5,7 @@ import { requireBusinessSession } from '../src/lib/aftersales'
 import { ApiError } from '../src/lib/api'
 import { useBusinessResource } from '../src/lib/business'
 import * as api from '../src/lib/adminNotifications'
+import { navigationPaths } from '../src/lib/navigation'
 
 const id='11111111-1111-4111-8111-111111111111',event='22222222-2222-4222-8222-222222222222'
 const actor:ProjectSession={authenticated:true,bound:true,provider:'wecom',role:'SUPER_ADMIN',userId:'fixture-user',csrfToken:'fixture-csrf'}
@@ -28,7 +29,7 @@ describe('通知管理契约和最小数据',()=>{
 describe('超管门禁与历史清理',()=>{
  it.each(['ADMIN','PROJECT_MANAGER','DESIGNER','WORKER','CUSTOMER','AFTERSALES_REVIEWER'] as const)('非超管%s的session guard在业务请求前拒绝',async role=>{const fetch=sequence({...actor,role}),loader=vi.fn(),model=useBusinessResource(loader,()=>requireBusinessSession('super'));await model.load();expect(model.error.value?.status).toBe(403);expect(model.data.value).toBeNull();expect(loader).not.toHaveBeenCalled();expect(fetch).toHaveBeenCalledTimes(1)})
  it.each([401,403,409])('服务端返回%d后useBusinessResource会清理敏感旧状态',async status=>{const session=vi.fn().mockResolvedValue(actor),model=useBusinessResource(async()=>({sentinel:'sensitive'}),session);await model.load();expect(model.data.value).toEqual({sentinel:'sensitive'});await model.mutate(async()=>{throw new ApiError('CHANGED','状态已变化',undefined,status)});expect(model.data.value).toBeNull();expect(model.session.value).toBeNull();expect(model.error.value?.status).toBe(status)})
- it('导航和路由仅向SUPER增加通知入口，页面再次执行super guard',()=>{const app=readFileSync(new URL('../src/App.vue',import.meta.url),'utf8'),router=readFileSync(new URL('../src/router.ts',import.meta.url),'utf8'),pageSource=readFileSync(new URL('../src/pages/AdminNotificationsPage.vue',import.meta.url),'utf8');expect(app).toContain("navigationSession.value.role==='SUPER_ADMIN'");expect(app).toContain("{to:'/admin/notifications',label:'通知队列'}");expect(router).toContain("path: '/admin/notifications'");expect(pageSource).toContain("requireBusinessSession('super')")})
+ it('导航和路由仅向SUPER增加通知入口，页面再次执行super guard',()=>{const router=readFileSync(new URL('../src/router.ts',import.meta.url),'utf8'),pageSource=readFileSync(new URL('../src/pages/AdminNotificationsPage.vue',import.meta.url),'utf8');expect(navigationPaths(actor)).toContain('/admin/notifications');for(const role of ['ADMIN','PROJECT_MANAGER','DESIGNER','WORKER','CUSTOMER','AFTERSALES_REVIEWER'])expect(navigationPaths({...actor,role})).not.toContain('/admin/notifications');expect(router).toContain("path: '/admin/notifications'");expect(pageSource).toContain("requireBusinessSession('super')")})
 })
 
 describe('确定失败记录的受控人工重排',()=>{

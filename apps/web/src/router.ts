@@ -3,7 +3,8 @@ import { createRouter, createWebHistory } from 'vue-router'
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
-    { path: '/', redirect: '/p0' },
+    { path: '/', redirect: '/home' },
+    { path: '/home', component: () => import('./pages/HomePage.vue'), meta: { title: '工作台' } },
     { path: '/p0', component: () => import('./pages/StatusPage.vue'), meta: { title: '登录' } },
     { path: '/auth/result', component: () => import('./pages/IdentityPage.vue'), meta: { title: '身份验证' } },
     { path: '/bind', component: () => import('./pages/BindPage.vue'), meta: { title: '邀请绑定' } },
