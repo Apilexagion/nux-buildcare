@@ -48,4 +48,12 @@ describe('工作台四列紧凑布局', () => {
     expect(css).toContain('.home-icon { width:32px; height:32px;')
     expect(css).toContain('.home-tile { border:1px solid var(--line); background:var(--surface); border-radius:8px; padding:12px;')
   })
+
+  it('手机端保持两列且入口按钮做大做方', () => {
+    const css = source('styles/meiui.css')
+    expect(css).toContain('@media(max-width:520px) { .home-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }')
+    expect(css).not.toContain('@media(max-width:520px) { .home-grid { grid-template-columns:1fr;')
+    expect(css).toContain('.home-link { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 12px; font-size:13px;')
+    expect(css).toContain('border-radius:6px; background:var(--surface); text-decoration:none; }')
+  })
 })
