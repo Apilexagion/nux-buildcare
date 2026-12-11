@@ -63,4 +63,10 @@ describe('工作台四列紧凑布局', () => {
     expect(page).not.toContain('accent')
     expect(page).toContain('class="home-link"')
   })
+
+  it('同一行卡片的入口按钮贴底对齐', () => {
+    const css = source('styles/meiui.css')
+    expect(css).toContain('min-width:0; flex:1; }')
+    expect(css).toContain('.home-links { display:flex; flex-wrap:wrap; gap:8px; margin-top:auto; }')
+  })
 })
