@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>工程整改与售后 · 导航方案原型</title>
+<style>
+:root{
+  --bg:#F8F9FA; --surface:#FFFFFF; --surface-2:#F1F3F5; --text:#212529; --muted:#868E96; --border:#DEE2E6;
+  --brand:#C4181F; --brand-hover:#A3141A; --brand-soft:#FDE8E8; --success:#2D9B4E; --warn:#D68A1C;
+  --shadow:0 1px 3px rgba(0,0,0,.08); --radius-card:8px; --radius-control:6px; --radius-modal:12px;
+}
+html[data-theme="dark"]{
+  --bg:#111418; --surface:#212529; --surface-2:#343A40; --text:#F8F9FA; --muted:#ADB5BD; --border:#495057;
+  --brand:#C4181F; --brand-hover:#A3141A; --brand-soft:#3B2022; --shadow:0 1px 3px rgba(0,0,0,.35);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 "MiSans","Microsoft YaHei","Segoe UI",sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}
+a{color:inherit;text-decoration:none}
+.app-header{height:56px;background:var(--surface);border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 24px;position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:16px}
+.brand-mark{width:28px;height:28px;border-radius:6px;background:var(--brand);color:#fff;display:grid;place-items:center;font-weight:700}
+.header-spacer{flex:1}
+.icon-button{width:36px;height:36px;border:1px solid var(--border);border-radius:var(--radius-control);background:var(--surface);display:grid;place-items:center}
+.icon-button svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8}
+.segmented{display:flex;gap:4px;background:var(--surface-2);padding:4px;border-radius:var(--radius-control)}
+.segmented button{border:0;background:transparent;padding:6px 12px;border-radius:4px;color:var(--muted)}
+.segmented button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+.wrap{max-width:1120px;margin:0 auto;padding:24px}
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin-bottom:20px}
+.hero h1{font-size:24px;margin:0 0 4px}
+.hero p{margin:0;color:var(--muted);font-size:12px}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--brand-soft);color:var(--brand);border-radius:999px;padding:4px 10px;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+@media(max-width:860px){.grid{grid-template-columns:repeat(2,1fr)}.wrap{padding:16px}.hero h1{font-size:20px}.segmented{display:none}}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+.tile{position:relative;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:18px;box-shadow:var(--shadow);min-height:132px;display:flex;flex-direction:column;gap:10px}
+.tile:hover{border-color:var(--brand)}
+.tile .ico{width:40px;height:40px;border-radius:8px;background:var(--surface-2);display:grid;place-items:center}
+.tile .ico svg{width:22px;height:22px;fill:none;stroke:var(--brand);stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.tile h3{margin:0;font-size:15px}
+.tile p{margin:0;color:var(--muted);font-size:12px;flex:1}
+.tile .sub{display:flex;flex-wrap:wrap;gap:6px}
+.tile .sub span{font-size:12px;color:var(--muted);border:1px solid var(--border);border-radius:999px;padding:2px 8px}
+.tile .new{color:var(--brand);border-color:var(--brand)}
+.dot{position:absolute;right:14px;top:14px;width:8px;height:8px;border-radius:50%;background:var(--brand)}
+.section-title{font-size:16px;font-weight:600;margin:28px 0 12px;display:flex;align-items:center;gap:8px}
+.section-title::before{content:"";width:3px;height:16px;background:var(--brand);border-radius:2px}
+.shell{display:flex;min-height:calc(100vh - 56px)}
+aside{width:240px;flex:0 0 240px;background:var(--surface);border-right:1px solid var(--border);transition:width .18s,flex-basis .18s;overflow:hidden}
+aside.collapsed{width:60px;flex-basis:60px}
+.side-head{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 16px;border-bottom:1px solid var(--border)}
+.side-head strong{white-space:nowrap;transition:opacity .12s}
+aside.collapsed .side-head strong{opacity:0}
+.side-group{padding:12px 8px}
+.side-group h4{font-size:12px;color:var(--muted);margin:8px 8px;white-space:nowrap}
+aside.collapsed .side-group h4{opacity:0}
+.side-item{display:flex;align-items:center;gap:12px;padding:9px 10px;border-radius:var(--radius-control);white-space:nowrap}
+.side-item:hover{background:var(--surface-2)}
+.side-item svg{width:18px;height:18px;flex:0 0 18px;fill:none;stroke:var(--brand);stroke-width:1.7}
+aside.collapsed .side-item span{opacity:0}
+.side-main{flex:1;padding:24px;min-width:0}
+.placeholder{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-card);padding:24px;box-shadow:var(--shadow)}
+.placeholder h2{margin:0 0 8px;font-size:18px}
+.placeholder p{color:var(--muted);margin:0}
+.note{max-width:1120px;margin:0 auto 32px;padding:12px 16px;background:var(--surface);border:1px dashed var(--border);border-radius:var(--radius-card);color:var(--muted);font-size:12px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--text);color:var(--bg);padding:10px 16px;border-radius:var(--radius-control);opacity:0;pointer-events:none;transition:.2s;z-index:50}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+.hidden{display:none}
+</style>
+</head>
+<body>
+<svg style="display:none" aria-hidden="true">
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><path d="M9 4h6v4H9zM6 6H4v14h16V6h-2"/><path d="M9 14h6m-6 3h4"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><path d="M3 4h18v4H3zM5 8v12h14V8M9 12h6"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 18 5-5 4 4 3-3 4 4"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9H3Z"/><path d="M9 20v-6h6v6"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20.5 14.5A9 9 0 0 1 9.5 3.5a9 9 0 1 0 11 11Z"/></symbol>
+</svg>
+
+<header class="app-header">
+  <div class="brand"><span class="brand-mark">工</span><span>工程整改与售后</span></div>
+  <div class="header-spacer"></div>
+  <div class="segmented" role="group" aria-label="方案切换">
+    <button id="tab-grid" aria-pressed="true">宫格主页</button>
+    <button id="tab-side" aria-pressed="false">侧边栏</button>
+  </div>
+  <button class="icon-button" id="theme" aria-label="切换深色主题"><svg><use href="#i-moon"/></svg></button>
+</header>
+
+<main id="view-grid" class="wrap">
+  <div class="hero">
+    <div><h1>工作台</h1><p>按当前身份显示可用应用；点击卡片可用入口，人员管理已补齐</p></div>
+    <span class="pill">原型预览 · 未部署</span>
+  </div>
+
+  <div class="section-title">常用</div>
+  <div class="grid">
+    <article class="tile" data-route="/admin/users"><span class="dot" title="顶部栏当前缺失此入口"></span><div class="ico"><svg><use href="#i-users"/></svg></div><h3>人员管理</h3><p>超级管理员 / 管理员：员工档案、角色与邀请</p><div class="sub"><span data-route="/admin/users">人员列表</span><span class="new" data-route="/admin/users/new">新增人员</span></div></article>
+    <article class="tile" data-route="/projects"><div class="ico"><svg><use href="#i-folder"/></svg></div><h3>项目目录</h3><p>授权项目、经理与成员、项目交接</p><div class="sub"><span data-route="/projects">项目列表</span><span data-route="/projects/new">新增项目</span></div></article>
+    <article class="tile" data-route="/todos"><div class="ico"><svg><use href="#i-check"/></svg></div><h3>我的待办</h3><p>整改、售后与待处理事项</p><div class="sub"><span data-route="/todos">打开待办</span></div></article>
+  </div>
+
+  <div class="section-title">业务审核</div>
+  <div class="grid">
+    <article class="tile" data-route="/rectification-review-center"><div class="ico"><svg><use href="#i-clipboard"/></svg></div><h3>整改审核</h3><p>整改完成照片、人工审核与核销</p><div class="sub"><span data-route="/rectification-review-center">审核中心</span></div></article>
+    <article class="tile" data-route="/aftersale-review-center"><div class="ico"><svg><use href="#i-shield"/></svg></div><h3>售后审核</h3><p>独立售后审核，与整改审核分离</p><div class="sub"><span data-route="/aftersale-review-center">审核中心</span></div></article>
+    <article class="tile" data-route="/admin/data"><div class="ico"><svg><use href="#i-db"/></svg></div><h3>数据管理</h3><p>超级管理员：只读快照与 typed 修订</p><div class="sub"><span data-route="/admin/data">数据修订</span><span data-route="/admin/deleted-records">删除留档</span></div></article>
+  </div>
+
+  <div class="section-title">运维与验证</div>
+  <div class="grid">
+    <article class="tile" data-route="/admin/storage"><div class="ico"><svg><use href="#i-archive"/></svg></div><h3>存储管理</h3><p>文件状态、归档与存储管理入口</p><div class="sub"><span data-route="/admin/storage">存储管理</span></div></article>
+    <article class="tile" data-route="/admin/notifications"><div class="ico"><svg><use href="#i-bell"/></svg></div><h3>通知队列</h3><p>受控通知分发与人工重试</p><div class="sub"><span data-route="/admin/notifications">通知队列</span></div></article>
+    <article class="tile" data-route="/bind"><div class="ico"><svg><use href="#i-link"/></svg></div><h3>邀请绑定</h3><p>一次性邀请与真实身份绑定</p><div class="sub"><span data-route="/bind">邀请绑定</span><span data-route="/auth/result">身份验证</span></div></article>
+  </div>
+
+  <div class="grid" style="margin-top:12px">
+    <article class="tile" data-route="/p0/media"><div class="ico"><svg><use href="#i-image"/></svg></div><h3>照片验证</h3><p>移动端拍照、相册与预览验证</p><div class="sub"><span data-route="/p0/media">照片验证</span></div></article>
+    <article class="tile" data-route="/p0/storage"><div class="ico"><svg><use href="#i-archive"/></svg></div><h3>归档验证</h3><p>归档对象与回读状态验证</p><div class="sub"><span data-route="/p0/storage">归档验证</span></div></article>
+    <article class="tile" data-route="/p0"><div class="ico"><svg><use href="#i-home"/></svg></div><h3>登录与身份</h3><p>入口状态、登录与企业微信身份回读</p><div class="sub"><span data-route="/p0">入口状态</span><span data-route="/auth/result">身份结果</span></div></article>
+  </div>
+</main>
+
+<main id="view-side" class="shell hidden">
+  <aside id="sidebar">
+    <div class="side-head"><strong>工程整改与售后</strong><button class="icon-button" id="collapse" aria-label="收起侧边栏"><svg><use href="#i-menu"/></svg></button></div>
+    <div class="side-group"><h4>工作台</h4>
+      <a class="side-item" data-route="/p0"><svg><use href="#i-home"/></svg><span>入口状态</span></a>
+      <a class="side-item" data-route="/projects"><svg><use href="#i-folder"/></svg><span>项目目录</span></a>
+      <a class="side-item" data-route="/todos"><svg><use href="#i-check"/></svg><span>我的待办</span></a>
+    </div>
+    <div class="side-group"><h4>人员与项目</h4>
+      <a class="side-item" data-route="/admin/users"><svg><use href="#i-users"/></svg><span>人员管理</span></a>
+      <a class="side-item" data-route="/admin/users/new"><svg><use href="#i-users"/></svg><span>新增人员</span></a>
+      <a class="side-item" data-route="/projects/new"><svg><use href="#i-folder"/></svg><span>新增项目</span></a>
+    </div>
+    <div class="side-group"><h4>业务审核</h4>
+      <a class="side-item" data-route="/rectification-review-center"><svg><use href="#i-clipboard"/></svg><span>整改审核</span></a>
+      <a class="side-item" data-route="/aftersale-review-center"><svg><use href="#i-shield"/></svg><span>售后审核</span></a>
+    </div>
+    <div class="side-group"><h4>超管与运维</h4>
+      <a class="side-item" data-route="/admin/data"><svg><use href="#i-db"/></svg><span>数据管理</span></a>
+      <a class="side-item" data-route="/admin/deleted-records"><svg><use href="#i-db"/></svg><span>删除留档</span></a>
+      <a class="side-item" data-route="/admin/storage"><svg><use href="#i-archive"/></svg><span>存储管理</span></a>
+      <a class="side-item" data-route="/admin/notifications"><svg><use href="#i-bell"/></svg><span>通知队列</span></a>
+    </div>
+    <div class="side-group"><h4>接入验证</h4>
+      <a class="side-item" data-route="/bind"><svg><use href="#i-link"/></svg><span>邀请绑定</span></a>
+      <a class="side-item" data-route="/p0/media"><svg><use href="#i-image"/></svg><span>照片验证</span></a>
+      <a class="side-item" data-route="/p0/storage"><svg><use href="#i-archive"/></svg><span>归档验证</span></a>
+    </div>
+  </aside>
+  <section class="side-main">
+    <div class="placeholder"><h2>页面内容区</h2><p>点击左侧条目切换。侧边栏可收起为图标；实际实现仍需按角色隐藏无权限入口，不能只靠隐藏按钮鉴权。</p></div>
+  </section>
+</main>
+
+<div class="note">方案原型：宫格主页更接近企微应用选择器，入口分类清晰；侧边栏节省横向空间但层级更深。两者都补齐了顶部栏缺失的「人员管理 / 新增人员」入口。原型不修改运行 Web，也不代表已部署。</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const grid = $('#view-grid'), side = $('#view-side'), tabGrid = $('#tab-grid'), tabSide = $('#tab-side'), toast = $('#toast');
+function showToast(text){toast.textContent=text;toast.classList.add('show');clearTimeout(showToast.t);showToast.t=setTimeout(()=>toast.classList.remove('show'),1400)}
+tabGrid.onclick=()=>{grid.classList.remove('hidden');side.classList.add('hidden');tabGrid.setAttribute('aria-pressed','true');tabSide.setAttribute('aria-pressed','false')};
+tabSide.onclick=()=>{grid.classList.add('hidden');side.classList.remove('hidden');tabGrid.setAttribute('aria-pressed','false');tabSide.setAttribute('aria-pressed','true')};
+$('#collapse').onclick=()=>{const a=$('#sidebar');a.classList.toggle('collapsed');$('#collapse').setAttribute('aria-label',a.classList.contains('collapsed')?'展开侧边栏':'收起侧边栏')};
+$('#theme').onclick=()=>{const d=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=d};
+document.addEventListener('click',(e)=>{const t=e.target.closest('[data-route]');if(t){e.preventDefault();showToast('原型入口：'+t.dataset.route)}});
+</script>
+</body>
+</html>
