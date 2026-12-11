@@ -2,7 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ConfigProvider as VanConfigProvider } from 'vant'
-import { getSession } from './lib/api'
+import { consumeAuthReturn, getSession } from './lib/api'
 import type { Session } from './lib/api'
 import { sidebarNavigationGroups } from './lib/navigation'
 import IdentityGate from './components/IdentityGate.vue'
@@ -30,7 +30,8 @@ async function refreshNavigation() {
 const identityRoutes = ['/p0', '/auth/result', '/bind']
 function onSession(value: Session) {
   navigationSession.value = value
-  // 只在绑定完成那一刻进入工作台；已验证用户主动访问身份页时保留当前位置。
+  consumeAuthReturn()
+  // 绑定完成那一刻进入工作台；已验证用户主动访问身份页时保留当前位置。
   if (value.authenticated && value.bound) void router.replace('/home')
 }
 onMounted(() => {
@@ -39,8 +40,8 @@ onMounted(() => {
 })
 watch(() => route.path, () => { drawerOpen.value = false; void refreshNavigation() })
 watch(identityReady, (ready) => {
-  // 身份首次就绪且仍在身份页时进入工作台；后续 navigate 不再强制跳转。
-  if (ready && identityRoutes.includes(route.path)) void router.replace('/home')
+  // 授权回调整页重载后带标记且落在身份页才进入工作台；主动浏览身份页不跳转。
+  if (ready && identityRoutes.includes(route.path) && consumeAuthReturn()) void router.replace('/home')
 })
 watch(dark, (value) => {
   document.documentElement.dataset.theme = value ? 'dark' : 'light'

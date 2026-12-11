@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button as VanButton, Field as VanField, Form as VanForm, Loading as VanLoading } from 'vant'
 import ErrorNotice from '../components/ErrorNotice.vue'
-import { ApiError, asApiError, consumeInvite, getSession } from '../lib/api'
+import { ApiError, asApiError, consumeAuthReturn, consumeInvite, getSession } from '../lib/api'
 import type { Session } from '../lib/api'
 
 const route = useRoute()
@@ -31,7 +31,10 @@ async function submit() {
     token.value = ''
     verificationCode.value = ''
     completed.value = true
-    session.value = await getSession()
+    const verified = await getSession()
+    session.value = verified
+    // 绑定完成即进入工作台，不停在邀请页等待手动跳转。
+    if (verified.authenticated && verified.bound) { consumeAuthReturn(); void router.replace('/home') }
   } catch (failure) { error.value = asApiError(failure) }
   finally { submitting.value = false }
 }

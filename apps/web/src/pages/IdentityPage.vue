@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
 import { Button as VanButton, Loading as VanLoading } from 'vant'
 import ErrorNotice from '../components/ErrorNotice.vue'
-import { ApiError, asApiError, getSession } from '../lib/api'
+import { ApiError, asApiError, consumeAuthReturn, getSession } from '../lib/api'
 import type { Session } from '../lib/api'
 import { directoryAllowed } from '../lib/projects'
 import { aftersaleReviewAllowed } from '../lib/aftersales'
 
+const router = useRouter()
 const session = ref<Session | null>(null)
 const loading = ref(false)
 const error = ref<ApiError | null>(null)
@@ -16,7 +18,12 @@ async function load() {
   loading.value = true
   error.value = null
   session.value = null
-  try { session.value = await getSession() } catch (failure) { error.value = asApiError(failure) }
+  try {
+    const value = await getSession()
+    session.value = value
+    // 授权回调落地此页：验证完成即进工作台；主动浏览身份结果页则停留。
+    if (value.authenticated && value.bound && consumeAuthReturn()) void router.replace('/home')
+  } catch (failure) { error.value = asApiError(failure) }
   finally { loading.value = false }
 }
 onMounted(load)

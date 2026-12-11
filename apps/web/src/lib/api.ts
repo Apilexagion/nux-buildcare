@@ -27,6 +27,19 @@ export type Session = { authenticated: false } | {
 }
 export type Provider = 'wecom' | 'wechat'
 
+const AUTH_RETURN_KEY = 'buildcare-auth-return'
+// 发起授权时打标记：回调整页重载后据此直接进入工作台，与主动浏览身份页区分。
+export function markAuthReturn(): void {
+  try { if (typeof sessionStorage !== 'undefined') sessionStorage.setItem(AUTH_RETURN_KEY, '1') } catch { /* 存储不可用时只影响自动跳转。 */ }
+}
+export function consumeAuthReturn(): boolean {
+  try {
+    if (typeof sessionStorage === 'undefined' || sessionStorage.getItem(AUTH_RETURN_KEY) !== '1') return false
+    sessionStorage.removeItem(AUTH_RETURN_KEY)
+    return true
+  } catch { return false }
+}
+
 function object(value: unknown): value is Record<string, unknown> { return value !== null && typeof value === 'object' && !Array.isArray(value) }
 function invalid(): never { throw new ApiError('INVALID_RESPONSE', '服务返回的数据格式不正确，请稍后重试。') }
 
@@ -89,6 +102,7 @@ export async function getAuthorizationUrl(provider: Provider): Promise<string> {
   let url: URL
   try { url = new URL(data.authorizationUrl) } catch { return invalid() }
   if (url.protocol !== 'https:' || !['open.weixin.qq.com', 'open.work.weixin.qq.com'].includes(url.hostname) || url.username || url.password) invalid()
+  markAuthReturn()
   return url.href
 }
 
