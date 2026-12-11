@@ -280,7 +280,6 @@ p { color:var(--secondary); margin-top:8px; overflow-wrap:anywhere; }
 .home-desc { color:var(--muted); font-size:11px; line-height:1.5; }
 .home-links { display:flex; flex-wrap:wrap; gap:8px; }
 .home-link { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 12px; font-size:13px; color:var(--secondary); border:1px solid var(--line); border-radius:6px; background:var(--surface); text-decoration:none; }
-.home-link--accent { color:var(--brand-text); border-color:var(--brand); background:var(--error-bg); }
 @media(max-width:1180px) { .home-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media(max-width:860px) { .home-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:520px) { .home-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; } .home-hero { align-items:flex-start; flex-direction:column; } .home-page { padding:8px 8px 24px; } .home-tile { padding:10px; } .home-tile-main strong { font-size:14px; } .home-desc { font-size:12px; } .home-link { flex:1 1 auto; min-height:40px; padding:8px 10px; } }

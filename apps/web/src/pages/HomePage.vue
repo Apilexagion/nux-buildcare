@@ -29,14 +29,14 @@ const icons: Record<string, string> = {
   home: 'm3 11 9-8 9 8v9H3Zm6 9v-6h6v6',
 }
 
-type Tile = { to: string; label: string; description: string; icon: string; links?: { to: string; label: string; accent?: boolean }[] }
+type Tile = { to: string; label: string; description: string; icon: string; links?: { to: string; label: string }[] }
 type Group = { title: string; tiles: Tile[] }
 
 const groups = computed<Group[]>(() => [
   {
     title: '常用',
     tiles: [
-      ...(isAdmin.value ? [{ to: '/admin/users', label: '人员管理', description: '员工档案、角色与一次性邀请', icon: 'users', links: [{ to: '/admin/users', label: '人员列表' }, { to: '/admin/users/new', label: '新增人员', accent: true }] }] : []),
+      ...(isAdmin.value ? [{ to: '/admin/users', label: '人员管理', description: '员工档案、角色与一次性邀请', icon: 'users', links: [{ to: '/admin/users', label: '人员列表' }, { to: '/admin/users/new', label: '新增人员' }] }] : []),
       ...(canDirectory.value ? [{ to: '/projects', label: '项目目录', description: '授权项目、经理与成员、项目交接', icon: 'folder', links: [{ to: '/projects', label: '项目列表' }, { to: '/projects/new', label: '新增项目' }] }] : []),
       ...(canTodos.value ? [{ to: '/todos', label: '我的待办', description: '整改、售后与待处理事项', icon: 'check', links: [{ to: '/todos', label: '打开待办' }] }] : []),
     ],
@@ -76,7 +76,7 @@ const groups = computed<Group[]>(() => [
             <span class="home-desc">{{ tile.description }}</span>
           </RouterLink>
           <div v-if="tile.links?.length" class="home-links">
-            <RouterLink v-for="link in tile.links" :key="link.to" :to="link.to" :class="link.accent ? 'home-link home-link--accent' : 'home-link'">{{ link.label }}</RouterLink>
+            <RouterLink v-for="link in tile.links" :key="link.to" :to="link.to" class="home-link">{{ link.label }}</RouterLink>
           </div>
         </article>
       </div>

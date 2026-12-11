@@ -55,5 +55,12 @@ describe('工作台四列紧凑布局', () => {
     expect(css).not.toContain('@media(max-width:520px) { .home-grid { grid-template-columns:1fr;')
     expect(css).toContain('.home-link { display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 12px; font-size:13px;')
     expect(css).toContain('border-radius:6px; background:var(--surface); text-decoration:none; }')
+    expect(css).not.toContain('home-link--accent')
+  })
+
+  it('工作台入口按钮样式统一，无单独强调色', () => {
+    const page = source('pages/HomePage.vue')
+    expect(page).not.toContain('accent')
+    expect(page).toContain('class="home-link"')
   })
 })
