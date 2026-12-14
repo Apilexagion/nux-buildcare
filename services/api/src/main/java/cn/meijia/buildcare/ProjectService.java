@@ -74,7 +74,7 @@ public class ProjectService {
         List<Object> args = new ArrayList<>();
         String where = " WHERE p.deleted_at IS NULL";
         if (!management(actor)) {
-            if ("PROJECT_MANAGER".equals(actor.role())) where += " AND p.manager_id=?";
+            if (PersonnelRole.isProjectManager(actor.role())) where += " AND p.manager_id=?";
             else if (MEMBER_ROLES.contains(actor.role())) where += " AND EXISTS (SELECT 1 FROM project_members m WHERE m.project_id=p.id AND m.user_id=?)";
             else throw forbidden();
             args.add(actor.id());
@@ -179,7 +179,7 @@ public class ProjectService {
 
     public PersonnelService.Page<Candidate> managerCandidates(AuthService.AuthContext context, String q, int page, int pageSize) {
         IdentityStore.User actor = bound(context); requireManagement(actor);
-        return candidates("u.role='PROJECT_MANAGER' AND EXISTS (SELECT 1 FROM p0_user_identities i WHERE i.user_id=u.id)", new ArrayList<>(), q, page, pageSize);
+        return candidates("u.role IN ('PROJECT_MANAGER','ENGINEERING_LEAD') AND EXISTS (SELECT 1 FROM p0_user_identities i WHERE i.user_id=u.id)", new ArrayList<>(), q, page, pageSize);
     }
 
     public PersonnelService.Page<Candidate> memberCandidates(AuthService.AuthContext context, String id, String q, int page, int pageSize) {
@@ -306,7 +306,7 @@ public class ProjectService {
         String where = " WHERE u.deleted_at IS NULL AND u.status='ACTIVE' AND " + condition;
         if (q != null && !q.isBlank()) {
             String query = search(q);
-            where += " AND (u.display_name LIKE ? ESCAPE '!' OR u.phone LIKE ? ESCAPE '!' OR u.role LIKE ? ESCAPE '!' OR CASE u.role WHEN 'PROJECT_MANAGER' THEN '项目经理' WHEN 'DESIGNER' THEN '设计师' WHEN 'WORKER' THEN '工人' WHEN 'CUSTOMER' THEN '客户' END LIKE ? ESCAPE '!')";
+            where += " AND (u.display_name LIKE ? ESCAPE '!' OR u.phone LIKE ? ESCAPE '!' OR u.role LIKE ? ESCAPE '!' OR CASE u.role WHEN 'PROJECT_MANAGER' THEN '项目经理' WHEN 'ENGINEERING_LEAD' THEN '工程部负责人' WHEN 'DESIGNER' THEN '设计师' WHEN 'WORKER' THEN '工人' WHEN 'CUSTOMER' THEN '客户' END LIKE ? ESCAPE '!')";
             args.add(query); args.add(query); args.add(query); args.add(query);
         }
         long total = jdbc.queryForObject("SELECT COUNT(*) FROM p0_users u" + where, Long.class, args.toArray());
@@ -333,7 +333,7 @@ public class ProjectService {
     private void touch(String id) { jdbc.update("UPDATE projects SET version=version WHERE id=?", id); }
     private void validManager(String id) {
         Member person = person(id, "", true);
-        if (!"PROJECT_MANAGER".equals(person.role()) || !"ACTIVE".equals(person.status()) || !person.bound()) throw conflict("PROJECT_MANAGER_NOT_ELIGIBLE", "项目经理须为已启用且真实绑定的项目经理人员");
+        if (!PersonnelRole.isProjectManager(person.role()) || !"ACTIVE".equals(person.status()) || !person.bound()) throw conflict("PROJECT_MANAGER_NOT_ELIGIBLE", "项目经理或工程部负责人须为已启用且真实绑定的人员");
     }
 
     private Base base(ProjectInput input, String code, RegionCatalog.RegionSnapshot existing) {
@@ -391,7 +391,7 @@ public class ProjectService {
         jdbc.update("INSERT INTO project_audit_events(project_id,actor_user_id,action,request_id,before_snapshot,after_snapshot) VALUES (?,?,?,?,?,?)", projectId, actor, action, requestId, before == null ? null : JSON.toJson(before), after == null ? null : JSON.toJson(after));
     }
     private static void optional(Map<String, Object> map, String key, Object value) { if (value != null) map.put(key, value); }
-    private void access(IdentityStore.User actor, Row project) { if (!management(actor) && !("PROJECT_MANAGER".equals(actor.role()) && project.managerId().equals(actor.id())) && !(MEMBER_ROLES.contains(actor.role()) && isMember(project.id(), actor.id()))) throw forbidden(); }
+    private void access(IdentityStore.User actor, Row project) { if (!management(actor) && !(PersonnelRole.isProjectManager(actor.role()) && project.managerId().equals(actor.id())) && !(MEMBER_ROLES.contains(actor.role()) && isMember(project.id(), actor.id()))) throw forbidden(); }
     private void requireMemberManagement(IdentityStore.User actor, Row project) { access(actor, project); if (!management(actor) && !project.managerId().equals(actor.id())) throw forbidden(); }
     private static boolean management(IdentityStore.User actor) { return "SUPER_ADMIN".equals(actor.role()) || "ADMIN".equals(actor.role()); }
     private static void requireManagement(IdentityStore.User actor) { if (!management(actor)) throw forbidden(); }

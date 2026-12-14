@@ -5,7 +5,7 @@ import { Button as VanButton, Loading as VanLoading } from 'vant'
 import ErrorNotice from '../components/ErrorNotice.vue'
 import PersonnelFields from '../components/PersonnelFields.vue'
 import { ApiError, asApiError } from '../lib/api'
-import { createUser, regularRoles, requireManagementSession } from '../lib/personnel'
+import { createUser, newUserRoles, requireManagementSession } from '../lib/personnel'
 import type { ManagementSession, UserInput } from '../lib/personnel'
 
 const router = useRouter()
@@ -41,5 +41,5 @@ onMounted(load)
   <div v-if="loading" class="loading-state" role="status"><van-loading>正在确认权限</van-loading></div>
   <ErrorNotice v-if="error" :error="error" :retry="!loading && !saving ? load : undefined" />
   <RouterLink v-if="error?.status === 401" class="text-link" to="/p0">前往登录</RouterLink>
-  <form v-if="session" class="panel" @submit.prevent="save"><h2>人员资料</h2><PersonnelFields v-model="form" :roles="regularRoles" :disabled="saving" new-user /><div class="personnel-actions"><van-button type="primary" native-type="submit" :loading="saving" :disabled="saving">创建档案</van-button><van-button plain to="/admin/users" :disabled="saving">取消</van-button></div></form>
+  <form v-if="session" class="panel" @submit.prevent="save"><h2>人员资料</h2><PersonnelFields v-model="form" :roles="newUserRoles(session)" :disabled="saving" new-user /><div class="personnel-actions"><van-button type="primary" native-type="submit" :loading="saving" :disabled="saving">创建档案</van-button><van-button plain to="/admin/users" :disabled="saving">取消</van-button></div></form>
 </template>

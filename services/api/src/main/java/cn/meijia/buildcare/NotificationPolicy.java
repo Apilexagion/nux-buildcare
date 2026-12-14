@@ -29,7 +29,7 @@ final class NotificationPolicy {
         Map<String,Object> event=events.get(0);String projectId=text(event,"project_id"),type=text(event,"resource_type"),resource=text(event,"resource_id"),eventType=text(event,"event_type");
         List<Map<String,Object>> projects=jdbc.queryForList("SELECT id,manager_id,version FROM projects WHERE id=? AND deleted_at IS NULL FOR UPDATE",projectId);
         if(projects.size()!=1)return Decision.deny("PARENT_PROJECT_NOT_LIVE");
-        Map<String,Object> project=projects.get(0);boolean manager="PROJECT_MANAGER".equals(role)&&claim.userId().equals(project.get("manager_id"));
+        Map<String,Object> project=projects.get(0);boolean manager=PersonnelRole.isProjectManager(role)&&claim.userId().equals(project.get("manager_id"));
         if("PROJECT".equals(type)) {
             if(!"MANAGER_TRANSFERRED".equals(eventType)||!projectId.equals(resource)||!manager||!sameVersion(claim,project))return Decision.deny("MANAGER_RELATION_CHANGED");
             return Decision.allow(external,"您有新的项目交接事项，请登录查看。","/projects/"+projectId);
@@ -67,7 +67,7 @@ final class NotificationPolicy {
         return Decision.deny("EVENT_TYPE_UNSUPPORTED");
     }
     private Decision daily(NotificationDispatcher.Claim claim,String role,String external) {
-        if(!"PROJECT_MANAGER".equals(role))return Decision.deny("DAILY_ROLE_CHANGED");
+        if(!PersonnelRole.isProjectManager(role))return Decision.deny("DAILY_ROLE_CHANGED");
         List<java.sql.Date> dates=jdbc.queryForList("SELECT day_bucket FROM notification_daily_buckets WHERE id=? AND recipient_user_id=?",java.sql.Date.class,claim.eventId(),claim.userId());
         if(dates.size()!=1||!dates.get(0).toLocalDate().equals(clock.instant().atZone(NotificationSettings.zone()).toLocalDate()))return Decision.deny("DAILY_BUCKET_EXPIRED");
         long rectification=dailyCount(claim,"RECTIFICATION","rectifications"),aftersale=dailyCount(claim,"AFTERSALE","aftersales");

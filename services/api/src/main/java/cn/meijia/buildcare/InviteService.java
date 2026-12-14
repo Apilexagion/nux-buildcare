@@ -98,7 +98,7 @@ public class InviteService {
         List<IdentityStore.User> issuers = jdbc.query("SELECT id,display_name,role,status FROM p0_users WHERE id=? AND deleted_at IS NULL FOR UPDATE", (rs, row) -> new IdentityStore.User(rs.getString("id"), rs.getString("display_name"), rs.getString("role"), rs.getString("status")), invite.issuerUserId());
         if (issuers.isEmpty()) return failure(403, "PROJECT_INVITE_ISSUER_UNAVAILABLE", "邀请签发人的授权已变更，请重新申请邀请");
         IdentityStore.User issuer = issuers.get(0);
-        boolean manager = "PROJECT_MANAGER".equals(issuer.role()) && managers.get(0).equals(issuer.id());
+        boolean manager = PersonnelRole.isProjectManager(issuer.role()) && managers.get(0).equals(issuer.id());
         if (!"ACTIVE".equals(issuer.status()) || !("ADMIN".equals(issuer.role()) || "SUPER_ADMIN".equals(issuer.role()) || manager)
                 || jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities WHERE user_id=?", Integer.class, issuer.id()) == 0)
             return failure(403, "PROJECT_INVITE_ISSUER_UNAVAILABLE", "邀请签发人的授权已变更，请重新申请邀请");

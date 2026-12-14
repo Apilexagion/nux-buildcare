@@ -27,7 +27,7 @@ export function projectInviteProviders(person: ProjectMember): Provider[] {
 const obj = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
 const text = (v: unknown): v is string => typeof v === 'string'
 const integer = (v: unknown): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0
-const roles = ['SUPER_ADMIN','ADMIN','PROJECT_MANAGER','DESIGNER','WORKER','CUSTOMER','AFTERSALES_REVIEWER']
+const roles = ['SUPER_ADMIN','ADMIN','PROJECT_MANAGER','ENGINEERING_LEAD','DESIGNER','WORKER','CUSTOMER','AFTERSALES_REVIEWER']
 function invalid(): never { throw new ApiError('INVALID_RESPONSE', '项目服务返回的数据格式不正确，请重新获取。') }
 function optional(v: unknown): string | undefined { if (v == null) return undefined; if (!text(v)) invalid(); return v }
 export function parseRegion(v: unknown): Region {
@@ -86,7 +86,7 @@ export async function createProject(input: ProjectInput & { status: ProjectStatu
 export async function updateProject(id: string, input: Omit<ProjectInput, 'region'> & { region?: Region }, version: number, actor: ProjectSession) { return detail(await requestJson(projectPath(id), { method: 'PATCH', headers: headers(actor), body: JSON.stringify({ ...input, expectedVersion: version }) })) }
 export async function setProjectStatus(project: ProjectDetail, status: ProjectStatus, actor: ProjectSession) { return detail(await requestJson(projectPath(project.id) + '/status', { method: 'PATCH', headers: headers(actor), body: JSON.stringify({ status, expectedVersion: project.version }) })) }
 export async function transferProject(project: ProjectDetail, managerId: string, reason: string, actor: ProjectSession) { return detail(await requestJson(projectPath(project.id) + '/transfer', { method: 'POST', headers: headers(actor), body: JSON.stringify({ managerId, reason, expectedVersion: project.version }) })) }
-export async function getManagerCandidates(q = '', currentPage = 1) { return page(await requestJson('/api/v1/project-manager-candidates?' + query(q, currentPage)), value => { const person = candidate(value); if (person.role !== 'PROJECT_MANAGER' || !person.bound) invalid(); return person }) }
+export async function getManagerCandidates(q = '', currentPage = 1) { return page(await requestJson('/api/v1/project-manager-candidates?' + query(q, currentPage)), value => { const person = candidate(value); if (!['PROJECT_MANAGER', 'ENGINEERING_LEAD'].includes(person.role) || !person.bound) invalid(); return person }) }
 export async function getMemberCandidates(id: string, q = '', currentPage = 1) { return page(await requestJson(projectPath(id) + '/member-candidates?' + query(q, currentPage)), value => { const person = candidate(value); if (!['DESIGNER','WORKER','CUSTOMER'].includes(person.role)) invalid(); return person }) }
 export async function getProjectMembers(id: string) { return memberSet(await requestJson(projectPath(id) + '/members')) }
 export async function addProjectMembers(id: string, userIds: string[], version: number, actor: ProjectSession) {

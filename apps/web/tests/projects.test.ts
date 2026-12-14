@@ -104,7 +104,12 @@ describe('项目范围成员、候选和邀请',()=>{
     expect(String(fetch.mock.calls[1]?.[0])).toContain('/api/v1/projects/id%2F%26/member-candidates?')
     expect(fetch.mock.calls.some(call=>String(call[0]).includes('/admin/users'))).toBe(false)
   })
-  it.each([{role:'ADMIN',bound:true},{role:'PROJECT_MANAGER',bound:false}])('经理池拒绝非合格角色或未绑定人员',async bad=>{
+  it('工程部负责人可作为合格经理候选',async()=>{
+    const fetch=sequence(paged([{id:'lead',displayName:'工程部负责人',role:'ENGINEERING_LEAD',bound:true}]))
+    const list=await api.getManagerCandidates()
+    expect(list.items[0]?.role).toBe('ENGINEERING_LEAD');expect(fetch).toHaveBeenCalledTimes(1)
+  })
+  it.each([{role:'ADMIN',bound:true},{role:'PROJECT_MANAGER',bound:false},{role:'ENGINEERING_LEAD',bound:false}])('经理池拒绝非合格角色或未绑定人员',async bad=>{
     sequence(paged([{id:'bad',displayName:'错误候选',...bad}]));await expect(api.getManagerCandidates()).rejects.toMatchObject({code:'INVALID_RESPONSE'})
   })
   it('成员池可接受未绑定业务人员，但拒绝管理角色',async()=>{

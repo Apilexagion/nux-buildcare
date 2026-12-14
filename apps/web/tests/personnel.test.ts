@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { changeUserStatus, createUser, deleteUser, getUser, getUserInvites, getUsers, issueUserInvite, requireManagementSession, roleChoices, statusChangeBlocked, updateUser } from '../src/lib/personnel'
+import { changeUserStatus, createUser, deleteUser, getUser, getUserInvites, getUsers, issueUserInvite, newUserRoles, requireManagementSession, roleChoices, roleLabels, statusChangeBlocked, updateUser } from '../src/lib/personnel'
 import type { ManagementSession, PersonnelUser, UserRole } from '../src/lib/personnel'
 import { usePersonnelList, usePersonnelProfile } from '../src/lib/usePersonnel'
 
@@ -76,6 +76,19 @@ describe('人员管理 API 与安全边界', () => {
     await expect(createUser({ displayName: '测试', role: 'SUPER_ADMIN', preferredProvider: 'wecom' }, actor)).rejects.toMatchObject({ code: 'INVALID_USER_INPUT' })
     await expect(createUser({ displayName: '测试', role: 'WORKER' }, actor)).rejects.toMatchObject({ code: 'INVALID_USER_INPUT' })
     expect(fetch).not.toHaveBeenCalled()
+  })
+  it('新增角色含工程部负责人，管理员仅超管可选', () => {
+    expect(roleLabels.ENGINEERING_LEAD).toBe('工程部负责人')
+    expect(newUserRoles(actor)).toContain('ENGINEERING_LEAD')
+    expect(newUserRoles(actor)).toContain('ADMIN')
+    expect(newUserRoles({ ...actor, role: 'ADMIN' })).toContain('ENGINEERING_LEAD')
+    expect(newUserRoles({ ...actor, role: 'ADMIN' })).not.toContain('ADMIN')
+  })
+  it('超管可新建管理员，普通管理员构造请求仍被前端拒绝', async () => {
+    const fetch = sequence(target)
+    await createUser({ displayName: '新管理员', role: 'ADMIN', preferredProvider: 'wecom' }, actor)
+    await expect(createUser({ displayName: '新管理员', role: 'ADMIN', preferredProvider: 'wecom' }, { ...actor, role: 'ADMIN' })).rejects.toMatchObject({ code: 'INVALID_USER_INPUT' })
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
   it('新增单角色档案带当前 CSRF，同源无缓存', async () => {
     const fetch = sequence(target)

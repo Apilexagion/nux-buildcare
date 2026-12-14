@@ -25,8 +25,8 @@ public final class TodoService {
             where += " AND (t.kind='WORK' OR t.kind='REVIEW' AND t.resource_type='RECTIFICATION')";
         } else if ("AFTERSALES_REVIEWER".equals(actor.role())) {
             where += " AND t.kind='REVIEW' AND t.resource_type='AFTERSALE' AND EXISTS (SELECT 1 FROM aftersale_submissions s WHERE s.aftersale_id=t.resource_id)";
-        } else if ("PROJECT_MANAGER".equals(actor.role())) {
-            where += " AND t.kind='WORK' AND p.manager_id=? AND EXISTS (SELECT 1 FROM p0_users m WHERE m.id=p.manager_id AND m.role='PROJECT_MANAGER' AND m.status='ACTIVE' AND m.deleted_at IS NULL)";
+        } else if (PersonnelRole.isProjectManager(actor.role())) {
+            where += " AND t.kind='WORK' AND p.manager_id=? AND EXISTS (SELECT 1 FROM p0_users m WHERE m.id=p.manager_id AND m.role IN ('PROJECT_MANAGER','ENGINEERING_LEAD') AND m.status='ACTIVE' AND m.deleted_at IS NULL)";
             arguments.add(actor.id());
         } else if (!"SUPER_ADMIN".equals(actor.role())) where += " AND 1=0";
         String from = " FROM work_todos t JOIN projects p ON p.id=t.project_id JOIN (SELECT id,project_id,title,deleted_at,'RECTIFICATION' AS resource_type FROM rectifications UNION ALL SELECT id,project_id,title,deleted_at,'AFTERSALE' AS resource_type FROM aftersales) r ON r.id=t.resource_id AND r.project_id=t.project_id AND r.resource_type=t.resource_type";

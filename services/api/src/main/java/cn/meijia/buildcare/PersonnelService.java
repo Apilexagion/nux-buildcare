@@ -76,7 +76,11 @@ public class PersonnelService {
         if (input == null) throw invalid("请求内容不能为空");
         return mutate(context, actor -> {
             PersonnelRole role = PersonnelRole.parse(input.role());
-            if (role.privileged()) throw new ApiException(403, "PRIVILEGED_CREATION_FORBIDDEN", "请先创建普通业务人员并完成真实身份绑定，再单独确认授予管理权限");
+            boolean actorSuper = "SUPER_ADMIN".equals(actor.role());
+            if (role == PersonnelRole.SUPER_ADMIN || (role.privileged() && !actorSuper))
+                throw new ApiException(403, "PRIVILEGED_CREATION_FORBIDDEN", role == PersonnelRole.SUPER_ADMIN
+                    ? "超级管理员不能通过新增人员创建"
+                    : "仅超级管理员可在新增人员时直接创建管理员");
             String name = name(input.displayName()), phone = phone(input.phone());
             String provider = provider(input.preferredProvider(), false);
             String id = UUID.randomUUID().toString();

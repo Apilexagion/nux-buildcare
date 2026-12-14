@@ -2,12 +2,16 @@ import { ApiError, getSession, requestJson } from './api'
 import type { Provider, Session } from './api'
 
 export const roleLabels = {
-  SUPER_ADMIN: '超级管理员', ADMIN: '管理员', PROJECT_MANAGER: '项目经理', DESIGNER: '设计师',
+  SUPER_ADMIN: '超级管理员', ADMIN: '管理员', PROJECT_MANAGER: '项目经理', ENGINEERING_LEAD: '工程部负责人', DESIGNER: '设计师',
   WORKER: '工程队 / 工人', CUSTOMER: '客户', AFTERSALES_REVIEWER: '售后审核员',
 } as const
 export type UserRole = keyof typeof roleLabels
 export type UserStatus = 'ACTIVE' | 'DISABLED'
-export const regularRoles: UserRole[] = ['PROJECT_MANAGER', 'DESIGNER', 'WORKER', 'CUSTOMER', 'AFTERSALES_REVIEWER']
+export const regularRoles: UserRole[] = ['PROJECT_MANAGER', 'ENGINEERING_LEAD', 'DESIGNER', 'WORKER', 'CUSTOMER', 'AFTERSALES_REVIEWER']
+/** 新增人员时仅超管可额外选择管理员；超级管理员不能通过新增创建。 */
+export function newUserRoles(session: ManagementSession): UserRole[] {
+  return session.role === 'SUPER_ADMIN' ? ['ADMIN', ...regularRoles] : regularRoles
+}
 export const providerLabels: Record<Provider, string> = { wecom: '企业微信', wechat: '微信' }
 export interface PersonnelUser {
   id: string; displayName: string; phone?: string; role: UserRole; status: UserStatus; preferredProvider?: Provider;
@@ -82,7 +86,8 @@ export async function getUsers(filters: UserFilters): Promise<UserPage> {
 }
 export async function getUser(id: string): Promise<PersonnelUser> { return user(await requestJson(targetPath(id))) }
 export async function createUser(input: UserInput, session: ManagementSession): Promise<PersonnelUser> {
-  if (!regularRoles.includes(input.role) || !provider(input.preferredProvider)) throw new ApiError('INVALID_USER_INPUT', '请选择业务角色和身份来源。')
+  const allowed = session.role === 'SUPER_ADMIN' ? [...regularRoles, 'ADMIN' as UserRole] : regularRoles
+  if (!allowed.includes(input.role) || !provider(input.preferredProvider)) throw new ApiError('INVALID_USER_INPUT', '请选择业务角色和身份来源。')
   return user(await requestJson('/api/v1/admin/users', { method: 'POST', headers: headers(session), body: JSON.stringify(input) }))
 }
 export async function updateUser(id: string, input: UserInput, expectedVersion: number, confirmHighPrivilege: boolean, session: ManagementSession): Promise<PersonnelUser> {
