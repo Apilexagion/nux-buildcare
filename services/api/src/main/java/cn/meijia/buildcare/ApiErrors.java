@@ -13,6 +13,7 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 
 @RestControllerAdvice
 public class ApiErrors {
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(ApiErrors.class);
     public record ErrorBody(String code, String message, String requestId) {}
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<ErrorBody> api(ApiException ex, HttpServletRequest request) {
@@ -23,8 +24,11 @@ public class ApiErrors {
         return ResponseEntity.badRequest().body(new ErrorBody("INVALID_REQUEST", "请求参数不完整或格式错误", id(request)));
     }
     @ExceptionHandler(DataAccessException.class)
-    public ResponseEntity<ErrorBody> database(DataAccessException ignored, HttpServletRequest request) {
-        return ResponseEntity.status(503).body(new ErrorBody("DATABASE_UNAVAILABLE", "数据库暂时不可用，请稍后重试", id(request)));
+    public ResponseEntity<ErrorBody> database(DataAccessException ex, HttpServletRequest request) {
+        String requestId = id(request);
+        log.warn("database unavailable requestId={} method={} path={} type={}",
+            requestId, request.getMethod(), request.getRequestURI(), ex.getClass().getSimpleName());
+        return ResponseEntity.status(503).body(new ErrorBody("DATABASE_UNAVAILABLE", "数据库暂时不可用，请稍后重试", requestId));
     }
     @ExceptionHandler(NoResourceFoundException.class)
     public ResponseEntity<ErrorBody> notFound(NoResourceFoundException ignored, HttpServletRequest request) {
