@@ -23,7 +23,7 @@ class RuntimeDatabaseGuardTest {
                 "GRANT DELETE ON `nux_buildcare`.`p0_auth_audit` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`personnel_audit_events` TO `u`@`%`",
                 "GRANT DELETE ON `nux_buildcare`.`project_audit_events` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`project_audit_events` TO `u`@`%`",
                 "GRANT DELETE ON `nux_buildcare`.`projects` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`project_members` TO `u`@`%`",
-                "GRANT DELETE ON `nux_buildcare`.`files` TO `u`@`%`", "GRANT UPDATE ON `nux_buildcare`.`file_links` TO `u`@`%`",
+                "GRANT DELETE ON `nux_buildcare`.`files` TO `u`@`%`", "GRANT DELETE ON `nux_buildcare`.`file_links` TO `u`@`%`",
                 "GRANT INSERT ON `nux_buildcare`.`file_capacity` TO `u`@`%`", "GRANT DELETE ON `nux_buildcare`.`business_events` TO `u`@`%`",
                 "GRANT UPDATE ON `nux_buildcare`.`rectification_submissions` TO `u`@`%`", "GRANT DELETE ON `nux_buildcare`.`notification_outbox` TO `u`@`%`",
                 "GRANT SELECT ON *.* TO `u`@`%`", "GRANT `power_role`@`%` TO `u`@`%`", "GRANT SELECT ON `another_project`.`p0_users` TO `u`@`%`",
@@ -48,6 +48,18 @@ class RuntimeDatabaseGuardTest {
                 List<String> extra = grants(); extra.add("GRANT " + privilege + " ON `nux_buildcare`.`" + table + "` TO `u`@`%`");
                 assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("nux_buildcare", "NONE", extra), table + ":" + privilege);
             }
+        }
+    }
+    @Test void rowLockTablesRequireUpdatePrivilegeForSelectForUpdate() {
+        // 绑定与文件关联在生产用 SELECT ... FOR UPDATE 修并发；MySQL 要求该表同时有 UPDATE 权限。
+        assertEquals(java.util.Set.of("SELECT", "INSERT", "UPDATE"), RuntimeDatabaseGuard.REQUIRED.get("p0_user_identities"));
+        assertEquals(java.util.Set.of("SELECT", "INSERT", "UPDATE"), RuntimeDatabaseGuard.REQUIRED.get("file_links"));
+        for (String table : List.of("p0_user_identities", "file_links")) {
+            List<String> lackingUpdate = grants();
+            lackingUpdate.removeIf(g -> g.contains(".`" + table + "`"));
+            lackingUpdate.add("GRANT SELECT, INSERT ON `nux_buildcare`.`" + table + "` TO `buildcare_runtime`@`%`");
+            assertThrows(IllegalStateException.class, () -> RuntimeDatabaseGuard.validate("nux_buildcare", "NONE", lackingUpdate), table);
+            assertDoesNotThrow(() -> RuntimeDatabaseGuard.validate("nux_buildcare", "NONE", grants()), table);
         }
     }
     @Test void developmentDoesNotReadDatabaseOrChangeExistingAccounts() {

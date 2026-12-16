@@ -78,10 +78,19 @@ if ($Once) {
     exit 0
 }
 
-# 单实例锁：锁文件存在且写入时间在 10 分钟内则退出，防止 Startup 与手动/计划任务重复拉起。
+# 单实例锁：锁文件存在时先校验记录的 PID 是否仍是本守护进程。
+# 旧实现只看写入时间，守护被会话回收后锁残留 10 分钟，期间任何拉起都被误判为"已有守护"而退出，
+# 隧道就此无人自愈反复 502。现在以 PID 存活为准，只有确认进程还在才让位。
 if (Test-Path -LiteralPath $lockFile) {
-    $age = (Get-Date) - (Get-Item -LiteralPath $lockFile).LastWriteTime
-    if ($age.TotalMinutes -lt 10) { Write-Log ('another guard running, age={0:N1}m, exit' -f $age.TotalMinutes); exit 0 }
+    $lockPid = (Get-Content -LiteralPath $lockFile -Raw).Trim() -as [int]
+    if ($null -ne $lockPid -and $lockPid -gt 0) {
+        $alive = Get-CimInstance Win32_Process -Filter "ProcessId=$lockPid" -ErrorAction SilentlyContinue |
+            Where-Object { $_.CommandLine -like '*keep-loopback-tunnel.ps1*' }
+        if ($alive) { Write-Log ('another guard alive pid={0}, exit' -f $lockPid); exit 0 }
+        Write-Log ('stale lock pid={0} not running, taking over' -f $lockPid)
+    } else {
+        Write-Log 'unreadable lock, taking over'
+    }
     Remove-Item -LiteralPath $lockFile -Force -ErrorAction SilentlyContinue
 }
 Set-Content -LiteralPath $lockFile -Value $PID -Encoding ascii

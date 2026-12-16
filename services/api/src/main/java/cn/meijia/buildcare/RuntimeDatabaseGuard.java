@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 final class RuntimeDatabaseGuard {
     static final Map<String, Set<String>> REQUIRED = Map.ofEntries(
             Map.entry("p0_users", Set.of("SELECT", "INSERT", "UPDATE")),
-            Map.entry("p0_user_identities", Set.of("SELECT", "INSERT")),
+            Map.entry("p0_user_identities", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("p0_identity_invites", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("p0_auth_audit", Set.of("SELECT", "INSERT")),
             Map.entry("p0_oauth_diagnostics", Set.of("SELECT", "INSERT")),
@@ -31,7 +31,7 @@ final class RuntimeDatabaseGuard {
             Map.entry("file_uploads", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("file_upload_parts", Set.of("SELECT", "INSERT")),
             Map.entry("file_transfer_jobs", Set.of("SELECT", "INSERT", "UPDATE")),
-            Map.entry("file_links", Set.of("SELECT", "INSERT")),
+            Map.entry("file_links", Set.of("SELECT", "INSERT", "UPDATE")),
             Map.entry("file_capacity", Set.of("SELECT", "UPDATE")),
             Map.entry("file_events", Set.of("SELECT", "INSERT")),
             Map.entry("rectifications", Set.of("SELECT", "INSERT", "UPDATE")),
