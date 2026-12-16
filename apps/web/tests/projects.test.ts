@@ -210,6 +210,6 @@ describe('正式项目页面接入与可访问状态',()=>{
     const page=readFileSync(new URL('../src/pages/ProjectMembersPage.vue',import.meta.url),'utf8')
     expect(page).toContain('project.capabilities.manageMembers');expect(page).toContain('type="checkbox"');expect(page).not.toContain('/admin/users');expect(page).not.toMatch(/localStorage|sessionStorage|query:\s*\{\s*token/)
     const credentials=readFileSync(new URL('../src/components/ProjectInviteCredentials.vue',import.meta.url),'utf8')
-    expect(credentials).toContain('六位邀请码');expect(credentials).toContain('复制邀请码');expect(credentials).not.toContain('只复制链接');expect(credentials).not.toContain('token=')
+    expect(credentials).toContain('六位验证码');expect(credentials).toContain('一键复制邀请链接+验证码');expect(credentials).not.toContain('只复制链接');expect(credentials).not.toContain('token=')
   })
 })

@@ -131,12 +131,24 @@ describe('绑定只使用六位邀请码', () => {
     }
   })
 
-  it('签发展示不再生成邀请链接与独立核验码', () => {
+  it('签发展示邀请链接与验证码，并可一键复制组合文本', () => {
     for (const path of ['pages/PersonnelProfilePage.vue', 'components/ProjectInviteCredentials.vue']) {
       const page = source(path)
       expect(page).not.toContain('bind?token=')
       expect(page).not.toContain('只复制链接')
-      expect(page).toContain('六位邀请码')
+      expect(page).toContain('六位验证码')
+      expect(page).toContain('inviteUrl(')
+      expect(page).toContain('inviteDeliveryText(')
+      expect(page).toContain('一键复制邀请链接+验证码')
     }
+  })
+
+  it('邀请链接打开后自动预填验证码，绑定成功即清除', () => {
+    for (const path of ['pages/BindPage.vue', 'components/IdentityGate.vue']) {
+      const page = source(path)
+      expect(page).toContain('readInviteCode(route.query.code)')
+      expect(page).toContain('forgetInviteCode()')
+    }
+    expect(source('pages/BindPage.vue')).toContain("query: inviteCode ? { code: inviteCode } : {}")
   })
 })

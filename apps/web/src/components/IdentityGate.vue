@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { Button as VanButton, Field as VanField, Form as VanForm, Loading as VanLoading } from 'vant'
 import ErrorNotice from './ErrorNotice.vue'
 import { ApiError, asApiError, consumeInvite, getAuthorizationUrl, getLoginCapabilities, getSession } from '../lib/api'
 import type { LoginCapabilities, Provider, Session } from '../lib/api'
+import { forgetInviteCode, readInviteCode } from '../lib/invite'
 
+const route = useRoute()
 const props = defineProps<{ session?: Session | null }>()
 const emit = defineEmits<{ (event: 'session', session: Session): void; (event: 'refresh'): void }>()
 
 const checking = computed(() => !props.session)
 const active = computed(() => props.session?.authenticated ? props.session : null)
 const login = ref<LoginCapabilities | null>(null)
-const inviteCode = ref('')
+const inviteCode = ref(readInviteCode(route.query.code))
 const error = ref<ApiError | null>(null)
 const authorizing = ref<Provider | null>(null)
 const submitting = ref(false)
@@ -38,6 +41,7 @@ async function bind() {
   try {
     await consumeInvite(inviteCode.value.trim(), current.csrfToken)
     inviteCode.value = ''
+    forgetInviteCode()
     emit('session', await getSession())
   } catch (failure) { error.value = asApiError(failure) }
   finally { submitting.value = false }
