@@ -11,7 +11,7 @@ const detail:ProjectDetail={id:'project-id',name:'夹具项目',code:'FIXTURE',s
   region,detailAddress:'夹具地址',projectDate:'2026-12-07',contactName:'夹具联系人',contactPhone:'000',areaSquareMeters:'123.40',
   capabilities:{editBase:false,changeStatus:false,transferManager:false,manageMembers:true,viewContacts:true},transferCoverage:{businessItemsIntegrated:false,pendingModules:['rectifications','aftersales','todos']}}
 const member:ProjectMember={id:'member-id',displayName:'夹具成员',role:'CUSTOMER',bound:false,status:'ACTIVE',boundProviders:[],preferredProvider:'wechat',currentManager:false}
-const invitation={id:'invite-id',provider:'wechat',token:'t'.repeat(43),verificationCode:'12345678',expiresAt:'2026-12-07T12:00:00Z',deliveryInstruction:'分别交付'}
+const invitation={id:'invite-id',provider:'wechat',verificationCode:'123456',expiresAt:'2026-12-07T12:00:00Z',deliveryInstruction:'单独交付'}
 const input:ProjectInput={name:'修改名称',region:{...region,dataVersion:'historical-version'},detailAddress:'夹具地址',projectDate:'2026-12-07',contactName:'夹具联系人'}
 function response(value:unknown,status=200){return new Response(status===204?null:JSON.stringify(value),{status,headers:{'Content-Type':'application/json'}})}
 function sequence(...values:Array<unknown|Response>){const fetch=vi.fn();values.forEach(value=>fetch.mockResolvedValueOnce(value instanceof Response?value:response(value)));vi.stubGlobal('fetch',fetch);return fetch}
@@ -124,7 +124,7 @@ describe('项目范围成员、候选和邀请',()=>{
     expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({userIds:['one','two'],expectedVersion:3})
     expect(fetch.mock.calls[1]?.[0]).toBe('/api/v1/projects/project-id/members/user%2F%26?expectedVersion=4&confirm=true')
     expect(JSON.parse(fetch.mock.calls[2]?.[1].body)).toMatchObject({role:'CUSTOMER',expectedVersion:5,preferredProvider:'wechat'})
-    expect(result.invitation.verificationCode).toBe('12345678');expect(result.member).not.toHaveProperty('phone')
+    expect(result.invitation.verificationCode).toBe('123456');expect(result.member).not.toHaveProperty('phone')
     expect(fetch.mock.calls.every(call=>new Headers(call[1].headers).get('X-CSRF-Token')===actor.csrfToken)).toBe(true)
   })
   it('项目邀请明文仅内存，历史摘要剥离附加凭证，撤销用独立scope',async()=>{
@@ -135,7 +135,7 @@ describe('项目范围成员、候选和邀请',()=>{
     expect(records[0]).not.toHaveProperty('token');expect(records[0]).not.toHaveProperty('verificationCode');expect(storage.setItem).not.toHaveBeenCalled()
     expect(fetch.mock.calls[0]?.[0]).toBe('/api/v1/projects/project-id/members/member-id/invites');expect(fetch.mock.calls[2]?.[0]).toBe('/api/v1/projects/project-id/invites/invite-id/revoke')
     expect(JSON.parse(fetch.mock.calls[0]?.[1].body)).toEqual({provider:'wechat',expiresInMinutes:60,expectedVersion:3})
-    expect(fetch.mock.calls.every(call=>!String(call[0]).includes(invitation.token))).toBe(true)
+    expect(fetch.mock.calls.every(call=>!String(call[0]).includes(invitation.verificationCode))).toBe(true)
   })
 })
 
@@ -210,6 +210,6 @@ describe('正式项目页面接入与可访问状态',()=>{
     const page=readFileSync(new URL('../src/pages/ProjectMembersPage.vue',import.meta.url),'utf8')
     expect(page).toContain('project.capabilities.manageMembers');expect(page).toContain('type="checkbox"');expect(page).not.toContain('/admin/users');expect(page).not.toMatch(/localStorage|sessionStorage|query:\s*\{\s*token/)
     const credentials=readFileSync(new URL('../src/components/ProjectInviteCredentials.vue',import.meta.url),'utf8')
-    expect(credentials).toContain('另一渠道');expect(credentials).toContain('只复制链接');expect(credentials).toContain('只复制核验码')
+    expect(credentials).toContain('六位邀请码');expect(credentials).toContain('复制邀请码');expect(credentials).not.toContain('只复制链接');expect(credentials).not.toContain('token=')
   })
 })

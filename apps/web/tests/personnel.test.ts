@@ -7,7 +7,7 @@ import { usePersonnelList, usePersonnelProfile } from '../src/lib/usePersonnel'
 const actor: ManagementSession = { authenticated: true, bound: true, userId: 'actor-id', provider: 'wecom', role: 'SUPER_ADMIN', csrfToken: 'test-csrf' }
 const target: PersonnelUser = { id: 'person-id', displayName: '测试人员', phone: '000', role: 'DESIGNER', status: 'ACTIVE', preferredProvider: 'wecom', bound: true,
   boundProviders: ['wecom'], version: 4, managedProjectCount: 0, memberProjectCount: 0, createdAt: '2026-12-07T08:00:00Z', updatedAt: '2026-12-07T08:00:00Z' }
-const invitation = { id: 'invite-id', provider: 'wechat' as const, token: 't'.repeat(43), verificationCode: '12345678', expiresAt: '2026-12-07T09:00:00Z', deliveryInstruction: '分别传递' }
+const invitation = { id: 'invite-id', provider: 'wechat' as const, verificationCode: '123456', expiresAt: '2026-12-07T09:00:00Z', deliveryInstruction: '单独交付' }
 function response(body: unknown, status = 200) { return new Response(status === 204 ? null : JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } }) }
 function sequence(...results: Array<unknown | Response>) {
   const mock = vi.fn()
@@ -179,8 +179,8 @@ describe('邀请明文生命周期', () => {
     const storage = { setItem: vi.fn(), getItem: vi.fn(), removeItem: vi.fn() }; vi.stubGlobal('localStorage', storage); vi.stubGlobal('sessionStorage', storage)
     const fetch = sequence(actor, target, { items: [] }, actor, invitation, { items: [{ id: invitation.id, provider: 'wechat', status: 'PENDING', expiresAt: invitation.expiresAt, createdAt: target.createdAt }] })
     const model = usePersonnelProfile(target.id); await model.load(); expect(await model.issue('wechat', 60)).toBe(true)
-    expect(model.issuedInvite.value?.verificationCode).toBe('12345678')
-    expect(fetch.mock.calls.map(call => String(call[0])).some(url => url.includes(invitation.token) || url.includes(invitation.verificationCode))).toBe(false)
+    expect(model.issuedInvite.value?.verificationCode).toBe('123456')
+    expect(fetch.mock.calls.map(call => String(call[0])).some(url => url.includes(invitation.verificationCode))).toBe(false)
     expect(storage.setItem).not.toHaveBeenCalled()
     const body = JSON.parse(String(fetch.mock.calls[4]?.[1].body)); expect(body).toEqual({ provider: 'wechat', expiresInMinutes: 60 })
     expect(fetch).toHaveBeenCalledTimes(6)

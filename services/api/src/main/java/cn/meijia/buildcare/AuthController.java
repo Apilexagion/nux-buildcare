@@ -47,12 +47,12 @@ public class AuthController {
         auth.login(request, gateway.exchange(source, code, AuthService.requestId(request)));
         return ResponseEntity.status(HttpStatus.FOUND).location(URI.create("/auth/result")).build();
     }
-    public record ConsumeRequest(String token, String verificationCode) {}
+    public record ConsumeRequest(String code) {}
     @PostMapping("/invites/consume")
     public AuthService.Me consume(@RequestBody ConsumeRequest body, HttpServletRequest request) {
         auth.requireCsrf(request);
         AuthService.AuthContext context = auth.resolve(request, true);
-        String userId = invites.consume(context, body.token(), body.verificationCode(), AuthService.requestId(request));
+        String userId = invites.consume(context, body.code(), AuthService.requestId(request));
         auth.markBound(request, userId);
         return auth.me(request);
     }

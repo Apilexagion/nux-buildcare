@@ -66,8 +66,8 @@ function member(v: unknown): ProjectMember {
 }
 function memberSet(v: unknown): MemberSet { if (!obj(v) || !Array.isArray(v.items) || !integer(v.version) || v.version < 1) invalid(); return { items: v.items.map(member), version: v.version } }
 function invitation(v: unknown): IssuedInvite {
-  if (!obj(v) || !text(v.id) || (v.provider !== 'wecom' && v.provider !== 'wechat') || !text(v.token) || !/^[A-Za-z0-9_-]{43}$/.test(v.token) || !text(v.verificationCode) || !/^\d{8}$/.test(v.verificationCode) || !text(v.expiresAt) || !text(v.deliveryInstruction)) invalid()
-  return { id: v.id, provider: v.provider, token: v.token, verificationCode: v.verificationCode, expiresAt: v.expiresAt, deliveryInstruction: v.deliveryInstruction }
+  if (!obj(v) || !text(v.id) || (v.provider !== 'wecom' && v.provider !== 'wechat') || !text(v.verificationCode) || !/^\d{6}$/.test(v.verificationCode) || !text(v.expiresAt) || !text(v.deliveryInstruction)) invalid()
+  return { id: v.id, provider: v.provider, verificationCode: v.verificationCode, expiresAt: v.expiresAt, deliveryInstruction: v.deliveryInstruction }
 }
 export function directoryAllowed(session: Session | null): boolean { return !!session?.authenticated && session.bound && roles.includes(session.role || '') && session.role !== 'AFTERSALES_REVIEWER' }
 export async function requireProjectSession(): Promise<ProjectSession> {

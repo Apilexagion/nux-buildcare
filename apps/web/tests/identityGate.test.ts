@@ -111,3 +111,32 @@ describe('工作台四列紧凑布局', () => {
     expect(bind).toContain("if (verified.authenticated && verified.bound) { consumeAuthReturn(); void router.replace('/home') }")
   })
 })
+
+describe('绑定只使用六位邀请码', () => {
+  it('消费接口只提交 code，不再提交邀请凭证', () => {
+    const api = source('lib/api.ts')
+    expect(api).toContain('export async function consumeInvite(code: string, csrfToken?: string)')
+    expect(api).toContain("JSON.stringify({ code })")
+    expect(api).not.toContain('verificationCode')
+  })
+
+  it('身份门禁与绑定页只有单个六位邀请码输入', () => {
+    for (const path of ['components/IdentityGate.vue', 'pages/BindPage.vue']) {
+      const page = source(path)
+      expect(page).toContain('name="code"')
+      expect(page).toContain('maxlength="6"')
+      expect(page).not.toContain('name="token"')
+      expect(page).not.toContain('邀请凭证')
+      expect(page).not.toContain('独立验证码')
+    }
+  })
+
+  it('签发展示不再生成邀请链接与独立核验码', () => {
+    for (const path of ['pages/PersonnelProfilePage.vue', 'components/ProjectInviteCredentials.vue']) {
+      const page = source(path)
+      expect(page).not.toContain('bind?token=')
+      expect(page).not.toContain('只复制链接')
+      expect(page).toContain('六位邀请码')
+    }
+  })
+})

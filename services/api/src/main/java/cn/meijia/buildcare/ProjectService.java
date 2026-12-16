@@ -285,12 +285,12 @@ public class ProjectService {
         if (minutes < 5 || minutes > 1440) throw invalid("邀请有效期须为5至1440分钟");
         String tenant = "wecom".equals(provider) ? settings.wecom() == null ? null : settings.wecom().corpId() : settings.wechat() == null ? null : settings.wechat().appId();
         if (!P0Settings.present(tenant)) throw new ApiException(503, "PROVIDER_NOT_CONFIGURED", "该身份来源尚未配置");
-        String token = Secrets.randomToken(), code = Secrets.randomVerificationCode(), inviteId = UUID.randomUUID().toString();
+        String code = InviteService.uniqueCode(jdbc), inviteId = UUID.randomUUID().toString();
         Instant expires = clock.instant().plusSeconds(minutes * 60L);
         jdbc.update("UPDATE p0_identity_invites SET revoked_at=? WHERE project_id=? AND target_user_id=? AND provider=? AND consumed_at IS NULL AND revoked_at IS NULL", Timestamp.from(clock.instant()), project.id(), userId, provider);
-        jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by,project_id) VALUES (?,?,?,?,?,?,?,?,?)", inviteId, userId, provider, tenant, Secrets.hash(token), Secrets.hash(token + ":" + code), Timestamp.from(expires), actor.id(), project.id());
+        jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by,project_id) VALUES (?,?,?,?,?,?,?,?,?)", inviteId, userId, provider, tenant, Secrets.hash(code), Secrets.hash(code), Timestamp.from(expires), actor.id(), project.id());
         audit(project.id(), actor.id(), "PROJECT_INVITE_ISSUED", null, Map.of("inviteId", inviteId, "targetUserId", userId, "provider", provider, "expiresAt", expires.toString()), requestId);
-        return new PersonnelService.IssuedInvite(inviteId, provider, token, code, expires, "邀请链接和八位核验码仅显示本次；请通过两个独立渠道分别交付本人，不要合并发送、写入日志或长期保存。");
+        return new PersonnelService.IssuedInvite(inviteId, provider, code, expires, "六位邀请码仅显示本次；请通过单独渠道交付本人，不要转发、写入日志或长期保存。");
     }
 
     private Member invitationTarget(Row project, String userId, boolean lock) {

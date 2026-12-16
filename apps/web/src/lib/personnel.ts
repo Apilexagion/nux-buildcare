@@ -22,7 +22,7 @@ export interface UserPage { items: PersonnelUser[]; total: number; page: number;
 export interface UserFilters { q: string; role: UserRole | ''; status: UserStatus | ''; page: number; pageSize: number }
 export interface UserInput { displayName: string; phone?: string; role: UserRole; preferredProvider?: Provider }
 export interface InviteSummary { id: string; provider: Provider; status: string; expiresAt: string; createdAt: string }
-export interface IssuedInvite { id: string; provider: Provider; token: string; verificationCode: string; expiresAt: string; deliveryInstruction: string }
+export interface IssuedInvite { id: string; provider: Provider; verificationCode: string; expiresAt: string; deliveryInstruction: string }
 export type ManagementSession = Extract<Session, { authenticated: true }> & { bound: true; role: 'SUPER_ADMIN' | 'ADMIN'; csrfToken: string; userId: string }
 
 const object = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -111,9 +111,9 @@ export async function getUserInvites(id: string): Promise<InviteSummary[]> {
 }
 export async function issueUserInvite(id: string, source: Provider, expiresInMinutes: number, session: ManagementSession): Promise<IssuedInvite> {
   const data = await requestJson(`${targetPath(id)}/invites`, { method: 'POST', headers: headers(session), body: JSON.stringify({ provider: source, expiresInMinutes }) })
-  if (!object(data) || typeof data.id !== 'string' || !provider(data.provider) || typeof data.token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(data.token)
-    || typeof data.verificationCode !== 'string' || !/^\d{8}$/.test(data.verificationCode) || typeof data.expiresAt !== 'string' || typeof data.deliveryInstruction !== 'string') invalid()
-  return { id: data.id, provider: data.provider, token: data.token, verificationCode: data.verificationCode, expiresAt: data.expiresAt, deliveryInstruction: data.deliveryInstruction }
+  if (!object(data) || typeof data.id !== 'string' || !provider(data.provider)
+    || typeof data.verificationCode !== 'string' || !/^\d{6}$/.test(data.verificationCode) || typeof data.expiresAt !== 'string' || typeof data.deliveryInstruction !== 'string') invalid()
+  return { id: data.id, provider: data.provider, verificationCode: data.verificationCode, expiresAt: data.expiresAt, deliveryInstruction: data.deliveryInstruction }
 }
 export async function revokeUserInvite(id: string, session: ManagementSession): Promise<void> {
   await requestJson(`/api/v1/admin/invites/${encodeURIComponent(id)}/revoke`, { method: 'POST', headers: headers(session) })

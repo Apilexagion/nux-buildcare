@@ -212,19 +212,20 @@ class ProjectIntegrationIT {
         Actor admin = login(seed("ADMIN", "wecom")); Fixture manager = seed("PROJECT_MANAGER", "wecom"); Actor pm = login(manager); String id = id(create(admin, manager.id(), "外部成员"));
         Map<String, Object> request = external("CUSTOMER", 1); HttpResponse<String> issued = send(pm.client(), "POST", "/projects/" + id + "/external-members", request, pm.csrf());
         assertEquals(201, issued.statusCode()); JsonObject body = json(issued), invite = body.getAsJsonObject("invitation"); String userId = body.getAsJsonObject("member").get("id").getAsString();
-        String token = invite.get("token").getAsString(), code = invite.get("verificationCode").getAsString();
-        assertEquals(Secrets.hash(token), jdbc.queryForObject("SELECT token_hash FROM p0_identity_invites WHERE id=? AND project_id=?", String.class, id(invite), id));
-        assertEquals(Secrets.hash(token + ":" + code), jdbc.queryForObject("SELECT verification_hash FROM p0_identity_invites WHERE id=?", String.class, id(invite)));
+        String code = invite.get("verificationCode").getAsString();
+        assertEquals(Secrets.hash(code), jdbc.queryForObject("SELECT token_hash FROM p0_identity_invites WHERE id=? AND project_id=?", String.class, id(invite), id));
+        assertEquals(Secrets.hash(code), jdbc.queryForObject("SELECT verification_hash FROM p0_identity_invites WHERE id=?", String.class, id(invite)));
+        assertFalse(invite.has("token"));
         HttpResponse<String> summaries = send(pm.client(), "GET", "/projects/" + id + "/members/" + userId + "/invites", null, null);
-        assertFalse(summaries.body().contains(token)); assertFalse(summaries.body().contains(code));
+        assertFalse(summaries.body().contains(code));
         Actor invited = login(new Fixture(null, "wechat", "project-consumer-" + UUID.randomUUID()));
-        HttpResponse<String> consumed = send(invited.client(), "POST", "/invites/consume", Map.of("token", token, "verificationCode", code), invited.csrf());
+        HttpResponse<String> consumed = send(invited.client(), "POST", "/invites/consume", Map.of("code", code), invited.csrf());
         assertEquals(200, consumed.statusCode()); assertEquals(userId, json(consumed).get("userId").getAsString());
         assertEquals(200, send(invited.client(), "GET", "/projects/" + id, null, null).statusCode());
-        assertEquals(409, send(invited.client(), "POST", "/invites/consume", Map.of("token", token, "verificationCode", code), json(consumed).get("csrfToken").getAsString()).statusCode());
+        assertEquals(409, send(invited.client(), "POST", "/invites/consume", Map.of("code", code), json(consumed).get("csrfToken").getAsString()).statusCode());
         String history = String.join("", jdbc.queryForList("SELECT CONCAT(COALESCE(before_snapshot,''),COALESCE(after_snapshot,'')) FROM project_audit_events WHERE project_id=?", String.class, id));
-        assertFalse(history.contains(token)); assertFalse(history.contains(code));
-        assertFalse(new PersonnelService.IssuedInvite("id", "wechat", token, code, java.time.Instant.now(), "提示").toString().contains(token));
+        assertFalse(history.contains(code));
+        assertFalse(new PersonnelService.IssuedInvite("id", "wechat", code, java.time.Instant.now(), "提示").toString().contains(code));
     }
 
     @Test void failedExternalCreationRollsBackPersonMemberInvitationAndAudit() throws Exception {
@@ -376,9 +377,9 @@ class ProjectIntegrationIT {
         if (provider != null) jdbc.update("INSERT INTO p0_user_identities(id,user_id,provider,tenant_key,external_id) VALUES (?,?,?,?,?)", UUID.randomUUID().toString(), id, provider, "wecom".equals(provider) ? "test-corp" : "test-app", external);
         return new Fixture(id, provider, external);
     }
-    private String fixtureInvite(String projectId, String targetId, String actor) { String id = UUID.randomUUID().toString(), token = Secrets.randomToken(); jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by,project_id) VALUES (?,?,'wechat','test-app',?,?,DATE_ADD(NOW(),INTERVAL 1 HOUR),?,?)", id, targetId, Secrets.hash(token), Secrets.hash(token + ":12345678"), actor, projectId); return id; }
+    private String fixtureInvite(String projectId, String targetId, String actor) { String id = UUID.randomUUID().toString(), code = Secrets.randomVerificationCode(); jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by,project_id) VALUES (?,?,'wechat','test-app',?,?,DATE_ADD(NOW(),INTERVAL 1 HOUR),?,?)", id, targetId, Secrets.hash(code), Secrets.hash(code), actor, projectId); return id; }
     private long projectVersion(String id) { return jdbc.queryForObject("SELECT version FROM projects WHERE id=?", Long.class, id); }
-    private HttpResponse<String> consume(Actor recipient, JsonObject invite) throws Exception { return send(recipient.client(), "POST", "/invites/consume", Map.of("token", invite.get("token").getAsString(), "verificationCode", invite.get("verificationCode").getAsString()), recipient.csrf()); }
+    private HttpResponse<String> consume(Actor recipient, JsonObject invite) throws Exception { return send(recipient.client(), "POST", "/invites/consume", Map.of("code", invite.get("verificationCode").getAsString()), recipient.csrf()); }
     private Actor login(Fixture fixture) throws Exception {
         HttpClient browser = browser(); JsonObject authorization = json(send(browser, "GET", "/auth/" + fixture.provider() + "/authorize", null, null)); String state = null;
         for (String parameter : URI.create(authorization.get("authorizationUrl").getAsString()).getRawQuery().split("&")) if (parameter.startsWith("state=")) state = URLDecoder.decode(parameter.substring(6), StandardCharsets.UTF_8);

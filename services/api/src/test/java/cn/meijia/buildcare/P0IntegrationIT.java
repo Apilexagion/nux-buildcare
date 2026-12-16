@@ -150,30 +150,27 @@ class P0IntegrationIT {
         assertEquals(409, post(client, "/invites/consume", invite.body(), me.get("csrfToken").getAsString()).statusCode());
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities", Integer.class));
         assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM p0_identity_invites WHERE consumed_at IS NOT NULL", Integer.class));
-        assertEquals(Secrets.hash(invite.token()), jdbc.queryForObject("SELECT token_hash FROM p0_identity_invites", String.class));
+        assertEquals(Secrets.hash(invite.code()), jdbc.queryForObject("SELECT token_hash FROM p0_identity_invites", String.class));
         jdbc.update("UPDATE p0_users SET status='DISABLED' WHERE id=?", target);
         assertEquals("ACCOUNT_DISABLED", json(get(client, "/me")).get("code").getAsString());
         assertEquals(401, get(client, "/me").statusCode());
     }
-    @Test void wrongVerificationAttemptsPersistAndEventuallyLockTheInvite() throws Exception {
+    @Test void wrongSixDigitCodeCannotConsumeInvite() throws Exception {
         Invitation invite = invite(user("CUSTOMER"), Provider.WECHAT, "test-app", Instant.now().plusSeconds(3600));
         HttpClient client = login("wechat", "guessing-openid");
         String csrf = json(get(client, "/me")).get("csrfToken").getAsString();
-        String wrong = "{\"token\":\"" + invite.token() + "\",\"verificationCode\":\"00000000\"}";
-        for (int i = 0; i < 5; i++) assertEquals(400, post(client, "/invites/consume", wrong, csrf).statusCode());
-        assertEquals(5, jdbc.queryForObject("SELECT verification_attempts FROM p0_identity_invites", Integer.class));
-        assertEquals(423, post(client, "/invites/consume", invite.body(), csrf).statusCode());
+        assertEquals(400, post(client, "/invites/consume", "{\"code\":\"000000\"}", csrf).statusCode());
         assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities", Integer.class));
     }
     @Test void expirationProviderMismatchAndSuperAdminInvitesAreRejected() {
         String target = user("CUSTOMER");
         Invitation expired = invite(target, Provider.WECHAT, "test-app", Instant.now().minusSeconds(1));
         AuthService.AuthContext customer = context(Provider.WECHAT, "test-app", "openid");
-        assertEquals("INVITE_EXPIRED", assertThrows(ApiException.class, () -> invites.consume(customer, expired.token(), expired.code(), null)).code());
+        assertEquals("INVITE_EXPIRED", assertThrows(ApiException.class, () -> invites.consume(customer, expired.code(), null)).code());
         Invitation otherProvider = invite(target, Provider.WECOM, "test-corp", Instant.now().plusSeconds(3600));
-        assertEquals("INVITE_IDENTITY_MISMATCH", assertThrows(ApiException.class, () -> invites.consume(customer, otherProvider.token(), otherProvider.code(), null)).code());
+        assertEquals("INVITE_IDENTITY_MISMATCH", assertThrows(ApiException.class, () -> invites.consume(customer, otherProvider.code(), null)).code());
         Invitation admin = invite(user("SUPER_ADMIN"), Provider.WECHAT, "test-app", Instant.now().plusSeconds(3600));
-        assertEquals("INVITE_ROLE_FORBIDDEN", assertThrows(ApiException.class, () -> invites.consume(customer, admin.token(), admin.code(), null)).code());
+        assertEquals("INVITE_ROLE_FORBIDDEN", assertThrows(ApiException.class, () -> invites.consume(customer, admin.code(), null)).code());
     }
     @Test void concurrentConsumptionCommitsExactlyOneBindingAndOneAudit() throws Exception {
         Invitation invite = invite(user("CUSTOMER"), Provider.WECHAT, "test-app", Instant.now().plusSeconds(3600));
@@ -181,7 +178,7 @@ class P0IntegrationIT {
         try {
             List<Callable<String>> tasks = new ArrayList<>();
             for (String external : List.of("concurrent-one", "concurrent-two")) tasks.add(() -> {
-                try { invites.consume(context(Provider.WECHAT, "test-app", external), invite.token(), invite.code(), null); return "SUCCESS"; }
+                try { invites.consume(context(Provider.WECHAT, "test-app", external), invite.code(), null); return "SUCCESS"; }
                 catch (ApiException ex) { return ex.code(); }
             });
             List<String> outcomes = new ArrayList<>();
@@ -204,15 +201,16 @@ class P0IntegrationIT {
     private AuthService.AuthContext context(Provider provider, String tenant, String external) {
         return new AuthService.AuthContext(new AuthService.SessionIdentity(provider, tenant, external, null), null);
     }
-    private record Invitation(String token, String code) {
-        String body() { return "{\"token\":\"" + token + "\",\"verificationCode\":\"" + code + "\"}"; }
+    private record Invitation(String code) {
+        String body() { return "{\"code\":\"" + code + "\"}"; }
     }
     private Invitation invite(String userId, Provider provider, String tenant, Instant expires) {
-        String token = Secrets.randomToken(), code = "13572468";
+        String code = String.format(java.util.Locale.ROOT, "%06d", TEST_CODE_SEQUENCE.getAndIncrement() % 1_000_000);
         jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by) VALUES (?,?,?,?,?,?,?,?)",
-                UUID.randomUUID().toString(), userId, provider.id(), tenant, Secrets.hash(token), Secrets.hash(token + ":" + code), Timestamp.from(expires), "integration-test");
-        return new Invitation(token, code);
+                UUID.randomUUID().toString(), userId, provider.id(), tenant, Secrets.hash(code), Secrets.hash(code), Timestamp.from(expires), "integration-test");
+        return new Invitation(code);
     }
+    private static final java.util.concurrent.atomic.AtomicInteger TEST_CODE_SEQUENCE = new java.util.concurrent.atomic.AtomicInteger(100000);
     private String user(String role) {
         String id = UUID.randomUUID().toString();
         jdbc.update("INSERT INTO p0_users(id,display_name,role,status) VALUES (?,? ,?,'ACTIVE')", id, "集成测试人员", role);

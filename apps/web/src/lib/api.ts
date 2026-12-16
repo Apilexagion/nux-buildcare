@@ -106,10 +106,10 @@ export async function getAuthorizationUrl(provider: Provider): Promise<string> {
   return url.href
 }
 
-export async function consumeInvite(token: string, verificationCode: string, csrfToken?: string): Promise<void> {
+export async function consumeInvite(code: string, csrfToken?: string): Promise<void> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (csrfToken) headers['X-CSRF-Token'] = csrfToken
-  await requestJson('/api/v1/invites/consume', { method: 'POST', headers, body: JSON.stringify({ token, verificationCode }) })
+  await requestJson('/api/v1/invites/consume', { method: 'POST', headers, body: JSON.stringify({ code }) })
 }
 
 export function asApiError(error: unknown): ApiError { return error instanceof ApiError ? error : new ApiError('UNKNOWN_ERROR', '出现异常，请稍后重试。') }

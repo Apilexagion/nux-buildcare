@@ -26,8 +26,10 @@ public class ApiErrors {
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<ErrorBody> database(DataAccessException ex, HttpServletRequest request) {
         String requestId = id(request);
-        log.warn("database unavailable requestId={} method={} path={} type={}",
-            requestId, request.getMethod(), request.getRequestURI(), ex.getClass().getSimpleName());
+        String cause = String.valueOf(ex.getMostSpecificCause().getMessage()).replaceAll("[\\r\\n]+", " ");
+        log.warn("database unavailable requestId={} method={} path={} type={} cause={}",
+            requestId, request.getMethod(), request.getRequestURI(), ex.getClass().getSimpleName(),
+            cause.length() > 400 ? cause.substring(0, 400) : cause);
         return ResponseEntity.status(503).body(new ErrorBody("DATABASE_UNAVAILABLE", "数据库暂时不可用，请稍后重试", requestId));
     }
     @ExceptionHandler(NoResourceFoundException.class)

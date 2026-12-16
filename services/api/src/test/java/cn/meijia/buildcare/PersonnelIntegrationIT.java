@@ -177,20 +177,21 @@ class PersonnelIntegrationIT {
         HttpResponse<String> issued = send(admin.client(), "POST", "/admin/users/" + id + "/invites", Map.of("provider", "wechat", "expiresInMinutes", 60), admin.csrf());
         assertEquals(201, issued.statusCode());
         JsonObject invite = json(issued);
-        String token = invite.get("token").getAsString(), code = invite.get("verificationCode").getAsString();
-        assertTrue(token.matches("[A-Za-z0-9_-]{43}")); assertTrue(code.matches("[0-9]{8}"));
-        assertEquals(Secrets.hash(token), jdbc.queryForObject("SELECT token_hash FROM p0_identity_invites WHERE id=?", String.class, invite.get("id").getAsString()));
-        assertEquals(Secrets.hash(token + ":" + code), jdbc.queryForObject("SELECT verification_hash FROM p0_identity_invites WHERE id=?", String.class, invite.get("id").getAsString()));
+        String code = invite.get("verificationCode").getAsString();
+        assertTrue(code.matches("[0-9]{6}"));
+        assertFalse(invite.has("token"));
+        assertEquals(Secrets.hash(code), jdbc.queryForObject("SELECT token_hash FROM p0_identity_invites WHERE id=?", String.class, invite.get("id").getAsString()));
+        assertEquals(Secrets.hash(code), jdbc.queryForObject("SELECT verification_hash FROM p0_identity_invites WHERE id=?", String.class, invite.get("id").getAsString()));
         HttpResponse<String> metadata = send(admin.client(), "GET", "/admin/users/" + id + "/invites", null, null);
-        assertFalse(metadata.body().contains(token)); assertFalse(metadata.body().contains(code));
+        assertFalse(metadata.body().contains(code));
         Actor customer = login(new Fixture(null, "wechat", "new-customer-" + UUID.randomUUID()));
-        Map<String, String> consume = Map.of("token", token, "verificationCode", code);
+        Map<String, String> consume = Map.of("code", code);
         HttpResponse<String> bound = send(customer.client(), "POST", "/invites/consume", consume, customer.csrf());
         assertEquals(200, bound.statusCode());
         assertEquals(id, json(bound).get("userId").getAsString());
         assertEquals(409, send(customer.client(), "POST", "/invites/consume", consume, json(bound).get("csrfToken").getAsString()).statusCode());
         String audit = jdbc.queryForObject("SELECT CONCAT(COALESCE(before_snapshot,''),COALESCE(after_snapshot,'')) FROM personnel_audit_events WHERE target_user_id=? AND action='INVITE_ISSUED' ORDER BY id DESC LIMIT 1", String.class, id);
-        assertFalse(audit.contains(token)); assertFalse(audit.contains(code));
+        assertFalse(audit.contains(code));
     }
 
     @Test void explicitSecondProviderInvitationKeepsOnePersonAndAllTrueBindings() throws Exception {
@@ -198,7 +199,7 @@ class PersonnelIntegrationIT {
         Fixture target = seed("CUSTOMER", "wecom");
         JsonObject invite = json(send(admin.client(), "POST", "/admin/users/" + target.id() + "/invites", Map.of("provider", "wechat"), admin.csrf()));
         Actor second = login(new Fixture(null, "wechat", "second-provider-" + UUID.randomUUID()));
-        HttpResponse<String> bound = send(second.client(), "POST", "/invites/consume", Map.of("token", invite.get("token").getAsString(), "verificationCode", invite.get("verificationCode").getAsString()), second.csrf());
+        HttpResponse<String> bound = send(second.client(), "POST", "/invites/consume", Map.of("code", invite.get("verificationCode").getAsString()), second.csrf());
         assertEquals(200, bound.statusCode());
         assertEquals(target.id(), json(bound).get("userId").getAsString());
         assertEquals(2, jdbc.queryForObject("SELECT COUNT(*) FROM p0_user_identities WHERE user_id=?", Integer.class, target.id()));
@@ -211,9 +212,9 @@ class PersonnelIntegrationIT {
         JsonObject first = json(send(admin.client(), "POST", "/admin/users/" + target.id() + "/invites", Map.of("provider", "wechat"), admin.csrf()));
         JsonObject second = json(send(admin.client(), "POST", "/admin/users/" + target.id() + "/invites", Map.of("provider", "wechat"), admin.csrf()));
         Actor unbound = login(new Fixture(null, "wechat", "revoked-" + UUID.randomUUID()));
-        assertCode(410, "INVITE_REVOKED", send(unbound.client(), "POST", "/invites/consume", Map.of("token", first.get("token").getAsString(), "verificationCode", first.get("verificationCode").getAsString()), unbound.csrf()));
+        assertCode(410, "INVITE_REVOKED", send(unbound.client(), "POST", "/invites/consume", Map.of("code", first.get("verificationCode").getAsString()), unbound.csrf()));
         assertEquals(204, send(admin.client(), "POST", "/admin/invites/" + second.get("id").getAsString() + "/revoke", null, admin.csrf()).statusCode());
-        assertCode(410, "INVITE_REVOKED", send(unbound.client(), "POST", "/invites/consume", Map.of("token", second.get("token").getAsString(), "verificationCode", second.get("verificationCode").getAsString()), unbound.csrf()));
+        assertCode(410, "INVITE_REVOKED", send(unbound.client(), "POST", "/invites/consume", Map.of("code", second.get("verificationCode").getAsString()), unbound.csrf()));
         assertEquals(400, send(admin.client(), "POST", "/admin/users/" + target.id() + "/invites", Map.of("provider", "wechat", "expiresInMinutes", 1441), admin.csrf()).statusCode());
         Actor root = login(seed("SUPER_ADMIN", "wecom"));
         assertCode(409, "INVITE_TARGET_UNAVAILABLE", send(root.client(), "POST", "/admin/users/" + root.id() + "/invites", Map.of("provider", "wecom"), root.csrf()));

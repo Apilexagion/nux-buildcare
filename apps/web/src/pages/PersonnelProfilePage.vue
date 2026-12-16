@@ -69,18 +69,17 @@ async function remove() {
 async function createInvite() {
   notice.value = ''
   if (!inviteAllowed.value || !inviteSource.value || saving.value) return
-  if (await issue(inviteSource.value, Number(inviteMinutes.value))) notice.value = '邀请已签发。请分别传递邀请链接和核验码。'
+  if (await issue(inviteSource.value, Number(inviteMinutes.value))) notice.value = '邀请已签发。请将六位邀请码单独交付本人。'
 }
 async function revokeInvite(inviteId: string) {
   if (saving.value || !await confirm('确认撤销邀请', '撤销后该邀请立即失效，已绑定身份不会因此解除。')) return
   if (await revoke(inviteId)) notice.value = '邀请已撤销。'
 }
-function inviteLink() { return issuedInvite.value ? `${window.location.origin}/bind?token=${encodeURIComponent(issuedInvite.value.token)}` : '' }
-async function copy(kind: 'link' | 'code') {
+async function copyCode() {
   if (!issuedInvite.value) return
   try {
-    await navigator.clipboard.writeText(kind === 'link' ? inviteLink() : issuedInvite.value.verificationCode)
-    notice.value = kind === 'link' ? '已复制邀请链接，请通过一个渠道发送。' : '已复制核验码，请通过另一渠道或当面交付。'
+    await navigator.clipboard.writeText(issuedInvite.value.verificationCode)
+    notice.value = '已复制六位邀请码，请通过单独渠道交付本人。'
   } catch { notice.value = '当前环境不支持复制，请在下方只读输入框中手动选择复制。' }
 }
 onMounted(load)
@@ -100,10 +99,10 @@ onBeforeUnmount(clearCredentials)
     </section>
     <form class="panel" @submit.prevent="save"><h2>编辑人员资料</h2><PersonnelFields v-model="form" :roles="roles" :disabled="saving" :role-locked="roleLocked" :source-locked="profile.bound" /><p v-if="profile.memberProjectCount > 0" class="muted">设为专职售后审核员前，须先移除项目成员授权。</p><div class="personnel-actions"><van-button type="primary" native-type="submit" :disabled="saving" :loading="saving">保存资料</van-button><van-button plain :disabled="saving" @click="load">重新获取</van-button></div></form>
     <section class="panel"><h2>账号状态</h2><p>停用立即回收访问资格，保留历史业务与审计记录。</p><p v-if="statusBlock" class="muted">{{ statusBlock }}</p><div class="personnel-actions"><van-button :type="profile.status === 'ACTIVE' ? 'danger' : 'default'" plain :disabled="saving || !!statusBlock" @click="toggleStatus">{{ profile.status === 'ACTIVE' ? '停用账号' : '恢复账号' }}</van-button></div></section>
-    <section class="panel"><h2>身份邀请</h2><p>邀请链接与核验码分别交付。重新签发会撤销该人员同一来源尚未使用的旧邀请。</p>
+    <section class="panel"><h2>身份邀请</h2><p>签发后只显示六位邀请码，请通过单独渠道交付本人。重新签发会撤销该人员同一来源尚未使用的旧邀请。</p>
       <form v-if="inviteAllowed" class="personnel-invite-form" @submit.prevent="createInvite"><label for="invite-provider">绑定来源<select id="invite-provider" v-model="inviteSource" class="personnel-input" required :disabled="saving"><option value="">请选择来源</option><option v-for="source in availableProviders" :key="source" :value="source">{{ providerLabels[source] }}</option></select></label><label for="invite-expiry">有效期<select id="invite-expiry" v-model="inviteMinutes" class="personnel-input" :disabled="saving"><option :value="5">5 分钟</option><option :value="60">1 小时</option><option :value="1440">24 小时</option></select></label><van-button native-type="submit" plain :disabled="saving || !inviteSource" :loading="saving">签发邀请</van-button></form>
       <p v-else class="muted">{{ profile.role === 'SUPER_ADMIN' ? '超级管理员不能通过邀请绑定身份。' : profile.status !== 'ACTIVE' ? '停用人员不能签发邀请，请先恢复账号。' : !profile.bound && !profile.preferredProvider ? '请先在人员资料中明确身份来源，再签发邀请。' : '所有身份来源均已绑定，无需签发邀请。' }}</p>
-      <div v-if="issuedInvite" class="notice notice--warning personnel-credentials"><strong>本次凭证仅显示一次</strong><p>有效至 {{ formatTime(issuedInvite.expiresAt) }}。关闭、刷新或离开页面后不再显示明文。</p><p>{{ issuedInvite.deliveryInstruction }}</p><label for="issued-invite-link">邀请链接</label><input id="issued-invite-link" :value="inviteLink()" readonly class="personnel-input" autocomplete="off" spellcheck="false" /><van-button size="small" plain @click="copy('link')">只复制邀请链接</van-button><label for="issued-invite-code">独立核验码</label><input id="issued-invite-code" :value="issuedInvite.verificationCode" readonly class="personnel-input" autocomplete="off" spellcheck="false" /><van-button size="small" plain @click="copy('code')">只复制核验码</van-button><p>请通过另一渠道或当面交付核验码，不与邀请链接合并发送。</p><van-button size="small" plain @click="clearCredentials">关闭明文凭证</van-button></div>
+      <div v-if="issuedInvite" class="notice notice--warning personnel-credentials"><strong>本次邀请码仅显示一次</strong><p>有效至 {{ formatTime(issuedInvite.expiresAt) }}。关闭、刷新或离开页面后不再显示明文。</p><p>{{ issuedInvite.deliveryInstruction }}</p><label for="issued-invite-code">六位邀请码</label><input id="issued-invite-code" :value="issuedInvite.verificationCode" readonly class="personnel-input" autocomplete="off" spellcheck="false" /><van-button size="small" plain @click="copyCode">复制邀请码</van-button><van-button size="small" plain @click="clearCredentials">关闭明文邀请码</van-button></div>
       <ul v-if="invites.length" class="personnel-invites"><li v-for="invite in invites" :key="invite.id"><div><strong>{{ providerLabels[invite.provider] }} · {{ inviteLabels[invite.status] || '状态待确认' }}</strong><p class="muted">有效至 {{ formatTime(invite.expiresAt) }}</p></div><van-button v-if="['ACTIVE', 'PENDING'].includes(invite.status)" size="small" plain :disabled="saving" @click="revokeInvite(invite.id)">撤销</van-button></li></ul><p v-else class="empty-state">暂无邀请记录。</p>
     </section>
     <section v-if="session.role === 'SUPER_ADMIN'" class="panel"><h2>删除人员档案</h2><p>采用逻辑删除，保留原记录与审计。最后一个有效超管由服务端保护。</p><p v-if="deleteBlock" class="muted">不能删除当前账号或在任项目经理，请先完成交接。</p><div class="personnel-actions"><van-button type="danger" plain :disabled="saving || deleteBlock" @click="remove">删除档案</van-button></div></section>

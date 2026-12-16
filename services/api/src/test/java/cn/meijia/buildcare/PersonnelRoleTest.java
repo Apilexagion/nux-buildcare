@@ -26,8 +26,15 @@ class PersonnelRoleTest {
         assertFalse(PersonnelRole.isProjectManager("ADMIN"));
     }
     @Test void transientInviteDeliveryNeverLeaksThroughDefaultToString() {
-        var invite = new PersonnelService.IssuedInvite("id", "wechat", "fixture-token", "12345678", java.time.Instant.EPOCH, "separate delivery");
-        assertFalse(invite.toString().contains("fixture-token"));
-        assertFalse(invite.toString().contains("12345678"));
+        var invite = new PersonnelService.IssuedInvite("id", "wechat", "123456", java.time.Instant.EPOCH, "separate delivery");
+        assertFalse(invite.toString().contains("123456"));
+    }
+    @Test void inviteCodeRetriesWhenSixDigitHashAlreadyExists() {
+        var jdbc = org.mockito.Mockito.mock(org.springframework.jdbc.core.JdbcTemplate.class);
+        org.mockito.Mockito.when(jdbc.queryForObject(org.mockito.ArgumentMatchers.eq("SELECT COUNT(*) FROM p0_identity_invites WHERE token_hash=?"),
+                org.mockito.ArgumentMatchers.eq(Long.class), org.mockito.ArgumentMatchers.anyString())).thenReturn(1L, 0L);
+        assertTrue(InviteService.uniqueCode(jdbc).matches("[0-9]{6}"));
+        org.mockito.Mockito.verify(jdbc, org.mockito.Mockito.times(2)).queryForObject(
+                org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.eq(Long.class), org.mockito.ArgumentMatchers.anyString());
     }
 }

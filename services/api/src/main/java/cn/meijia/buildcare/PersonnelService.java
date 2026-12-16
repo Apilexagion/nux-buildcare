@@ -28,7 +28,7 @@ public class PersonnelService {
     public record StatusInput(String status, Long expectedVersion) {}
     public record InviteInput(String provider, Integer expiresInMinutes) {}
     public record InviteInfo(String id, String provider, String status, Instant expiresAt, Instant createdAt) {}
-    public record IssuedInvite(String id, String provider, String token, String verificationCode,
+    public record IssuedInvite(String id, String provider, String verificationCode,
             Instant expiresAt, String deliveryInstruction) {
         @Override public String toString() { return "IssuedInvite[redacted]"; }
     }
@@ -182,12 +182,12 @@ public class PersonnelService {
             if (!P0Settings.present(tenant)) throw new ApiException(503, "PROVIDER_NOT_CONFIGURED", "该身份来源尚未配置");
             if (!target.bound() && !provider.equals(target.preferredProvider()))
                 throw new ApiException(409, "INVITE_IDENTITY_MISMATCH", "首次绑定邀请必须匹配人员档案选择的身份来源");
-            String token = Secrets.randomToken(), code = Secrets.randomVerificationCode(), inviteId = UUID.randomUUID().toString();
+            String code = InviteService.uniqueCode(jdbc), inviteId = UUID.randomUUID().toString();
             Instant expires = clock.instant().plusSeconds(minutes * 60L);
             jdbc.update("UPDATE p0_identity_invites SET revoked_at=? WHERE target_user_id=? AND provider=? AND consumed_at IS NULL AND revoked_at IS NULL", Timestamp.from(clock.instant()), id, provider);
-            jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by) VALUES (?,?,?,?,?,?,?,?)", inviteId, id, provider, tenant, Secrets.hash(token), Secrets.hash(token + ":" + code), Timestamp.from(expires), actor.id());
+            jdbc.update("INSERT INTO p0_identity_invites(id,target_user_id,provider,tenant_key,token_hash,verification_hash,expires_at,issued_by) VALUES (?,?,?,?,?,?,?,?)", inviteId, id, provider, tenant, Secrets.hash(code), Secrets.hash(code), Timestamp.from(expires), actor.id());
             audit("INVITE_ISSUED", actor.id(), id, null, null, requestId);
-            return new IssuedInvite(inviteId, provider, token, code, expires, "邀请令牌和八位核验码只显示本次；请通过两个独立渠道分别交付给本人，不要同时转发、写入日志或长期保存。");
+            return new IssuedInvite(inviteId, provider, code, expires, "六位邀请码只显示本次；请通过单独渠道交付本人，不要转发、写入日志或长期保存。");
         });
     }
 

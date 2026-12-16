@@ -23,12 +23,21 @@ public class InviteService {
     public InviteService(JdbcTemplate jdbc, TransactionTemplate transactions, IdentityStore identities, Clock clock) {
         this.jdbc = jdbc; this.transactions = transactions; this.identities = identities; this.clock = clock;
     }
-    public String consume(AuthService.AuthContext context, String token, String verificationCode, String requestId) {
-        if (token == null || !token.matches("[A-Za-z0-9_-]{43}") || verificationCode == null || !verificationCode.matches("[0-9]{8}"))
-            throw new ApiException(400, "INVITE_INVALID", "邀请或核验码格式无效");
+    /** 六位码空间有限：签发前避开历史哈希，防止唯一键冲突被误报为数据库不可用。 */
+    public static String uniqueCode(JdbcTemplate jdbc) {
+        for (int attempt = 0; attempt < 32; attempt++) {
+            String candidate = Secrets.randomVerificationCode();
+            Long used = jdbc.queryForObject("SELECT COUNT(*) FROM p0_identity_invites WHERE token_hash=?", Long.class, Secrets.hash(candidate));
+            if (used != null && used == 0) return candidate;
+        }
+        throw new ApiException(503, "INVITE_CODE_EXHAUSTED", "可用邀请码暂时不足，请稍后重试");
+    }
+    public String consume(AuthService.AuthContext context, String code, String requestId) {
+        if (code == null || !code.matches("[0-9]{6}"))
+            throw new ApiException(400, "INVITE_INVALID", "邀请码格式无效，请输入六位数字");
         Outcome outcome;
         try {
-            outcome = transactions.execute(status -> consumeLocked(context, token, verificationCode, requestId));
+            outcome = transactions.execute(status -> consumeLocked(context, code, requestId));
         } catch (DuplicateKeyException ex) {
             // 唯一约束是并发绑定的最终保护；回滚整个事务，不泄露冲突身份。
             throw new ApiException(409, "IDENTITY_CONFLICT", "该身份或人员已存在其他绑定，请联系管理员");
@@ -37,13 +46,13 @@ public class InviteService {
         if (outcome.error() != null) throw outcome.error();
         return outcome.userId();
     }
-    private Outcome consumeLocked(AuthService.AuthContext context, String token, String code, String requestId) {
+    private Outcome consumeLocked(AuthService.AuthContext context, String code, String requestId) {
         // 与人员变更、签发/撤销和初始超管使用同一锁顺序，避免停用与绑定交错。
         jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE", Integer.class);
         List<Invite> rows = jdbc.query("SELECT * FROM p0_identity_invites WHERE token_hash=? FOR UPDATE", (rs, row) ->
                 new Invite(rs.getString("id"), rs.getString("target_user_id"), rs.getString("provider"), rs.getString("tenant_key"),
                         rs.getString("verification_hash"), rs.getInt("verification_attempts"), rs.getTimestamp("expires_at").toInstant(),
-                        instant(rs.getTimestamp("consumed_at")), instant(rs.getTimestamp("revoked_at")), rs.getString("project_id"), rs.getString("issued_by")), Secrets.hash(token));
+                        instant(rs.getTimestamp("consumed_at")), instant(rs.getTimestamp("revoked_at")), rs.getString("project_id"), rs.getString("issued_by")), Secrets.hash(code));
         if (rows.isEmpty()) return failure(400, "INVITE_INVALID", "邀请无效，请联系管理员重新生成");
         Invite invite = rows.get(0);
         if (invite.consumedAt() != null) return failure(409, "INVITE_ALREADY_USED", "邀请已使用，请勿重复绑定");
@@ -53,7 +62,7 @@ public class InviteService {
         AuthService.SessionIdentity identity = context.identity();
         if (!invite.provider().equals(identity.provider().id()) || !invite.tenant().equals(identity.tenant()))
             return failure(403, "INVITE_IDENTITY_MISMATCH", "邀请与当前登录来源不匹配");
-        if (!Secrets.equal(invite.verificationHash(), Secrets.hash(token + ":" + code))) {
+        if (!Secrets.equal(invite.verificationHash(), Secrets.hash(code))) {
             jdbc.update("UPDATE p0_identity_invites SET verification_attempts=verification_attempts+1 WHERE id=?", invite.id());
             identities.audit("INVITE_VERIFICATION_FAILED", invite.targetUserId(), requestId);
             // 返回失败值而非在事务内抛出，以持久保存错误次数。

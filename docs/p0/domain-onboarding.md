@@ -78,7 +78,7 @@ ssh.exe -T -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes `
 | 企微OAuth回调 | `https://gczg.mmjai.cn/api/v1/auth/wecom/callback` |
 | 服务号OAuth回调 | `https://gczg.mmjai.cn/api/v1/auth/wechat/callback` |
 | 企微可信域名/服务号网页授权域名 | `gczg.mmjai.cn`（按平台字段要求不带协议或路径） |
-| 绑定入口 | `https://gczg.mmjai.cn/bind?token=<单次邀请>`；核验码独立交付 |
+| 绑定入口 | `https://gczg.mmjai.cn/p0` 或 `https://gczg.mmjai.cn/bind`，登录后输入六位邀请码；旧 `?token=` 邀请链接已废除 |
 | 会话配置 | `SESSION_COOKIE_SECURE=true`；HTTPS生产使用 `P0_ENVIRONMENT=production` |
 
 平台要求的域名校验文件由负责人在对应后台下载后，通过本项目导入工具按原始字节保存并精确提供单文件路由，见domain-verification.md。不能套用其他项目校验文件或公开任意本机目录。域名工具23项Linux容器、15项入口隔离及44项本机整合HTTP已通过，证据见 [本轮部署](../testing/2026-12-07-public-boundary.md) 和 [入口测试](../testing/2026-12-07-ingress.md)；它们只证明本地边界，不证明平台校验或公网可达。配置工具不自动启用production/Secure，本记录不读取真实.env判断配置是否齐备。

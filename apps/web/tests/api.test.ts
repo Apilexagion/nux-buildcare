@@ -44,7 +44,7 @@ describe('真实接口客户端', () => {
   })
   it('保留结构化错误与请求编号', async () => {
     mockResponse({ code: 'INVITE_EXPIRED', message: '邀请已过期', requestId: 'request-123' }, 409)
-    await expect(consumeInvite('token', 'code')).rejects.toMatchObject({ code: 'INVITE_EXPIRED', message: '邀请已过期', requestId: 'request-123', status: 409 })
+    await expect(consumeInvite('123456')).rejects.toMatchObject({ code: 'INVITE_EXPIRED', message: '邀请已过期', requestId: 'request-123', status: 409 })
   })
   it('非 JSON 错误页不会作为正文显示', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>internal code and stack</html>', { status: 502 })))
@@ -67,13 +67,13 @@ describe('真实接口客户端', () => {
   it('邀请按约定提交且只在取得CSRF令牌后发送对应头', async () => {
     const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })))
     vi.stubGlobal('fetch', fetchMock)
-    await consumeInvite('invite-token', 'separate-code')
+    await consumeInvite('123456')
     const first = fetchMock.mock.calls[0]![1] as RequestInit
     expect(first.method).toBe('POST')
     expect(first.credentials).toBe('same-origin')
     expect(new Headers(first.headers).has('X-CSRF-Token')).toBe(false)
-    expect(JSON.parse(String(first.body))).toEqual({ token: 'invite-token', verificationCode: 'separate-code' })
-    await consumeInvite('invite-token', 'separate-code', 'csrf-value')
+    expect(JSON.parse(String(first.body))).toEqual({ code: '123456' })
+    await consumeInvite('123456', 'csrf-value')
     expect(new Headers((fetchMock.mock.calls[1]![1] as RequestInit).headers).get('X-CSRF-Token')).toBe('csrf-value')
   })
   it.each(['javascript:alert(1)', 'http://open.weixin.qq.com/connect', 'https://other.example/connect', 'https://open.weixin.qq.com@other.example/connect'])('拒绝不安全授权跳转 %s', async (url) => {

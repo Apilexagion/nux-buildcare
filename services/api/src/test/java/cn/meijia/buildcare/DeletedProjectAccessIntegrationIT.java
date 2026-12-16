@@ -18,7 +18,7 @@ class DeletedProjectAccessIntegrationIT extends RectificationTestSupport {
     JsonObject afterSubmit(Actor actor,String p,JsonObject row)throws Exception{var response=send(actor,"POST","/aftersales/"+id(row)+"/submissions",afterSubmission(actor,p,row));assertEquals(200,response.statusCode());return json(response);}
     JsonObject hidden(Actor actor,String p)throws Exception{var response=send(actor,"POST","/projects/"+p+"/hidden-records",Map.of("description","隐蔽管线","fileIds",List.of(file(actor,p,"HIDDEN")),"idempotencyKey",key()));assertEquals(201,response.statusCode());return json(response).getAsJsonArray("items").get(0).getAsJsonObject();}
     JsonObject issue(Actor actor,String p,Fixture target)throws Exception{var response=send(actor,"POST","/projects/"+p+"/members/"+target.id()+"/invites",Map.of("provider","wechat","expectedVersion",projectVersion(p)));assertEquals(201,response.statusCode());return json(response);}
-    Map<String,Object> invitation(JsonObject invite){return Map.of("token",invite.get("token").getAsString(),"verificationCode",invite.get("verificationCode").getAsString());}
+    Map<String,Object> invitation(JsonObject invite){return Map.of("code",invite.get("verificationCode").getAsString());}
 
     @Test void projectCapabilitiesReportAftersaleForEveryAllowedRoleAndDeletionClosesDirectoryAndDirectPaths()throws Exception{
         Fixture manager=seed("PROJECT_MANAGER");String p=project(manager);Actor superAdmin=login(seed("SUPER_ADMIN"));List<Actor> actors=new ArrayList<>();
