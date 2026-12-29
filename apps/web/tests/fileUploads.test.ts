@@ -32,6 +32,12 @@ describe('可恢复分片与两段状态',()=>{
     const upload=new PhotoUpload('project-id','RECTIFICATION_BEFORE',()=>{},transport,undefined,1);await upload.run(file,actor)
     expect(upload.snapshot.phase).toBe('READY');expect(transport.action).toHaveBeenCalledWith(receiving.id,'complete',actor,expect.any(AbortSignal))
   })
+  it('恢复的RECEIVING上传分片已齐全时无需原图即可主动complete',async()=>{
+    const hash=await sha256(file),receiving={...base,sha256:hash,uploadedParts:[1,2,3,4]},temp={...receiving,state:'TEMP_READY'},ready={...receiving,state:'WEDRIVE_READY',file:{...baseFile,sha256:hash}}
+    const transport:UploadTransport={get:vi.fn().mockResolvedValueOnce(receiving).mockResolvedValueOnce(temp).mockResolvedValueOnce(ready),create:vi.fn(),part:vi.fn(),action:vi.fn().mockResolvedValue(temp)}
+    const upload=new PhotoUpload('project-id','RECTIFICATION_BEFORE',()=>{},transport,receiving,1);await upload.run(undefined,actor)
+    expect(upload.snapshot.phase).toBe('READY');expect(transport.part).not.toHaveBeenCalled();expect(transport.action).toHaveBeenCalledWith(receiving.id,'complete',actor,expect.any(AbortSignal))
+  })
   it('恢复前GET核对且仅补缺片，不重新创建会话',async()=>{
     const hash=await sha256(file),view={...base,sha256:hash,uploadedParts:[1,3]},ready={...view,state:'WEDRIVE_READY',uploadedParts:[1,2,3,4],file:{...baseFile,sha256:hash}}
     const transport:UploadTransport={get:vi.fn().mockResolvedValueOnce(view).mockResolvedValueOnce({...view,state:'TEMP_READY'}),create:vi.fn(),part:vi.fn().mockResolvedValue(view),action:vi.fn().mockResolvedValue(ready)}

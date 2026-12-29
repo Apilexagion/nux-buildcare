@@ -70,7 +70,8 @@ export class PhotoUpload {
       if(view)view=await this.transport.get(view.id,actor,signal)
       if(signal.aborted)throw new ApiError('UPLOAD_PAUSED','本地传输或等待已暂停。')
       if(view&&(view.projectId!==this.projectId||view.purpose!==this.purpose))throw new ApiError('UPLOAD_SCOPE_MISMATCH','上传记录不属于当前项目与照片用途。',undefined,403)
-      if(!view||view.state==='RECEIVING'){
+      const partsComplete=!!view&&view.state==='RECEIVING'&&view.uploadedParts.length===view.partCount
+      if(!view||(view.state==='RECEIVING'&&!partsComplete)){
         if(!file)throw new ApiError('ORIGINAL_REQUIRED','请重新选择同一原图，校验后继续缺失分片。')
         const mime=photoMediaType(file),hash=await sha256(file);if(signal.aborted)throw new ApiError('UPLOAD_PAUSED','本地传输已暂停。')
         if(view&&(view.sha256!==hash||view.bytes!==file.size||view.mediaType!==mime))throw new ApiError('ORIGINAL_MISMATCH','所选文件与上传记录不一致，请选择同一原图。')
