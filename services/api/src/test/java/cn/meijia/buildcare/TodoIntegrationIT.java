@@ -84,6 +84,22 @@ class TodoIntegrationIT {
         jdbc.update("UPDATE projects SET deleted_at=CURRENT_TIMESTAMP(6) WHERE id=?",project);assertEquals(0,todos.list(fresh,"ALL",1,20).total());
     }
 
+    @Test void assignedMemberSeesOnlyOwnCurrentRectificationWorkTodos() {
+        var manager=user("PROJECT_MANAGER");var worker=user("WORKER");var outsider=user("WORKER");
+        String project=project(manager.user().id());
+        jdbc.update("INSERT INTO project_members(project_id,user_id) VALUES (?,?)",project,worker.user().id());
+        String mine=resource(project,worker.user().id()),managed=resource(project,manager.user().id());
+        todo(project,mine,worker.user().id(),"WORK");todo(project,managed,manager.user().id(),"WORK");
+        todo(project,mine,outsider.user().id(),"WORK");
+        var page=todos.list(worker,"PENDING",1,20);
+        assertEquals(1,page.total());assertEquals(mine,page.items().get(0).resourceId());
+        jdbc.update("UPDATE rectifications SET responsible_id=? WHERE id=?",manager.user().id(),mine);
+        assertEquals(0,todos.list(worker,"PENDING",1,20).total());
+        jdbc.update("UPDATE rectifications SET responsible_id=? WHERE id=?",worker.user().id(),mine);
+        jdbc.update("UPDATE projects SET status='PAUSED' WHERE id=?",project);
+        assertEquals(0,todos.list(worker,"PENDING",1,20).total());
+    }
+
     private AuthService.AuthContext user(String role) {
         assertEquals("nux_buildcare_test", jdbc.queryForObject("SELECT DATABASE()", String.class));
         String id = id(), external = id();

@@ -3539,6 +3539,12 @@ components:
         idempotencyKey:
           type: string
           pattern: ^[A-Za-z0-9_-]{8,100}$
+        responsibleId:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          description: 指派本项目已启用且已绑定身份的成员负责完成并提交；留空时默认当前项目经理。
     RectificationSubmissionInput:
       type: object
       required:

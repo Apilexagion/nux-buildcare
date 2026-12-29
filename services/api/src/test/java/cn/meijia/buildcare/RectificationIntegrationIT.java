@@ -83,4 +83,36 @@ class RectificationIntegrationIT extends RectificationTestSupport {
     @Test void historicalSubmissionsReviewsCommandsAndAuditsCannotBeEditedOrDeleted()throws Exception{
         Actor admin=login(seed("ADMIN"));String project=project(seed("PROJECT_MANAGER")),id=id(create(admin,project));JsonObject submitted=json(send(admin,"POST","/rectifications/"+id+"/submissions",submission(admin,project,1)));send(admin,"POST","/rectifications/"+id+"/reviews",review(submitted,"APPROVE",null));for(String table:List.of("rectification_submissions","rectification_reviews","business_command_keys","business_audit_events")){String column="business_command_keys".equals(table)?"actor_id":"project_id",value="business_command_keys".equals(table)?admin.id():project;assertThrows(DataAccessException.class,()->jdbc.update("DELETE FROM "+table+" WHERE "+column+"=?",value),table);assertThrows(DataAccessException.class,()->jdbc.update("UPDATE "+table+" SET "+column+"=? WHERE "+column+"=?",value,value),table);}
     }
+    @Test void assignedResponsibleMemberSubmitsAndManagerDoesNotOverrideResponsibility()throws Exception{
+        Fixture manager=seed("PROJECT_MANAGER");String project=project(manager);Fixture worker=seed("WORKER");member(project,worker);
+        Actor pm=login(manager),wa=login(worker),admin=login(seed("ADMIN"));
+        Map<String,Object> input=createInput(pm,project);input.put("responsibleId",worker.id());
+        var response=send(pm,"POST","/projects/"+project+"/rectifications",input);assertEquals(201,response.statusCode());
+        JsonObject created=json(response);String id=id(created);
+        assertEquals(worker.id(),created.get("responsibleId").getAsString());
+        assertFalse(created.getAsJsonObject("capabilities").get("canSubmit").getAsBoolean());
+        JsonObject workerView=json(send(wa,"GET","/rectifications/"+id,null));assertTrue(workerView.getAsJsonObject("capabilities").get("canSubmit").getAsBoolean());
+        assertEquals(403,send(pm,"POST","/rectifications/"+id+"/submissions",submission(pm,project,1)).statusCode());
+        JsonObject submitted=json(send(wa,"POST","/rectifications/"+id+"/submissions",submission(wa,project,1)));assertEquals("REVIEW",submitted.get("status").getAsString());assertEquals(worker.id(),submitted.get("responsibleId").getAsString());
+        JsonObject rejected=json(send(admin,"POST","/rectifications/"+id+"/reviews",review(submitted,"REJECT","返工")));assertEquals("REWORK",rejected.get("status").getAsString());assertEquals(worker.id(),rejected.get("responsibleId").getAsString());
+        JsonObject resubmitted=json(send(wa,"POST","/rectifications/"+id+"/submissions",submission(wa,project,rejected.get("version").getAsLong())));
+        JsonObject approved=json(send(admin,"POST","/rectifications/"+id+"/reviews",review(resubmitted,"APPROVE",null)));assertEquals("CLOSED",approved.get("status").getAsString());assertEquals(worker.id(),approved.get("responsibleId").getAsString());
+    }
+    @Test void responsibleAssignmentRejectsNonMemberUnboundDisabledAndMalformed()throws Exception{
+        Fixture manager=seed("PROJECT_MANAGER");String project=project(manager);Actor pm=login(manager);
+        Fixture outsider=seed("WORKER"),unbound=seed("WORKER",null),disabled=seed("WORKER");member(project,unbound);member(project,disabled);
+        jdbc.update("UPDATE p0_users SET status='DISABLED' WHERE id=?",disabled.id());
+        for(Fixture invalid:List.of(outsider,unbound,disabled)){Map<String,Object> input=createInput(pm,project);input.put("responsibleId",invalid.id());assertEquals(400,send(pm,"POST","/projects/"+project+"/rectifications",input).statusCode(),invalid.role());}
+        Map<String,Object> malformed=createInput(pm,project);malformed.put("responsibleId","not-a-uuid");assertEquals(400,send(pm,"POST","/projects/"+project+"/rectifications",malformed).statusCode());
+        assertEquals(manager.id(),create(pm,project).get("responsibleId").getAsString());
+    }
+    @Test void managerTransferPreservesIndividuallyAssignedResponsibility()throws Exception{
+        Fixture original=seed("PROJECT_MANAGER"),next=seed("PROJECT_MANAGER");Actor admin=login(seed("ADMIN")),pm=login(original);
+        String project=project(original);Fixture worker=seed("WORKER");member(project,worker);
+        Map<String,Object> input=createInput(pm,project);input.put("responsibleId",worker.id());
+        String assigned=id(json(send(pm,"POST","/projects/"+project+"/rectifications",input))),defaulted=id(create(pm,project));
+        assertEquals(200,send(admin,"POST","/projects/"+project+"/transfer",Map.of("managerId",next.id(),"reason","工程交接","expectedVersion",1)).statusCode());
+        assertEquals(worker.id(),jdbc.queryForObject("SELECT responsible_id FROM rectifications WHERE id=?",String.class,assigned));
+        assertEquals(next.id(),jdbc.queryForObject("SELECT responsible_id FROM rectifications WHERE id=?",String.class,defaulted));
+    }
 }

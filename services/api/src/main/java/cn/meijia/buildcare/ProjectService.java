@@ -158,8 +158,8 @@ public class ProjectService {
             Row changed = find(id, false);
             Map<String, Object> manifest = new LinkedHashMap<>();
             manifest.put("managerId", changed.managerId()); manifest.put("reason", reason);
-            List<String> rectificationIds = jdbc.queryForList("SELECT id FROM rectifications WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' ORDER BY id FOR UPDATE", String.class, id);
-            int moved = jdbc.update("UPDATE rectifications SET responsible_id=?,updated_at=? WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED'", input.managerId(), Timestamp.from(clock.instant()), id);
+            List<String> rectificationIds = jdbc.queryForList("SELECT id FROM rectifications WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' AND responsible_id=? ORDER BY id FOR UPDATE", String.class, id, target.managerId());
+            int moved = jdbc.update("UPDATE rectifications SET responsible_id=?,updated_at=? WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' AND responsible_id=?", input.managerId(), Timestamp.from(clock.instant()), id, target.managerId());
             List<String> aftersaleIds = jdbc.queryForList("SELECT id FROM aftersales WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED' ORDER BY id FOR UPDATE", String.class, id);
             int aftersaleMoved = jdbc.update("UPDATE aftersales SET responsible_id=?,updated_at=? WHERE project_id=? AND deleted_at IS NULL AND status<>'CLOSED'", input.managerId(), Timestamp.from(clock.instant()), id);
             Map<String, Object> todos = businessEvents.transfer(id, target.managerId(), input.managerId(), actor.id(), reason);

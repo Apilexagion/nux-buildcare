@@ -103,6 +103,18 @@ class NotificationDispatcherIntegrationIT {
         submit(work);drain();assertEquals("CANCELED",status(old));assertTrue(gateway.sent.isEmpty());
         String closed=publish(work,"SUBMITTED",reviewer);jdbc.update("UPDATE rectifications SET status='CLOSED' WHERE id=?",work.id());drain();assertEquals("CANCELED",status(closed));assertTrue(gateway.sent.isEmpty());
     }
+    @Test void createdWorkNotifiesAssignedProjectMemberInsteadOfManager() {
+        Person manager=person("PROJECT_MANAGER"),worker=person("WORKER");String project=project(manager);
+        Work work=business(project,manager,"RECTIFICATION","PENDING");member(project,worker);
+        jdbc.update("UPDATE rectifications SET responsible_id=? WHERE id=?",worker.id(),work.id());
+        transactions.executeWithoutResult(tx->{jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE",Integer.class);events.publish("CREATED",work.project(),work.type(),work.id(),manager.id(),worker.id(),manager.id());});
+        String outbox=jdbc.queryForObject("SELECT o.id FROM notification_outbox o JOIN business_events e ON e.id=o.event_id WHERE e.resource_id=? AND e.event_type='CREATED' AND o.recipient_user_id=? ORDER BY e.id DESC LIMIT 1",String.class,work.id(),worker.id());
+        drain();assertEquals("SENT",status(outbox));assertEquals(List.of(worker.external()),gateway.sent.stream().map(NotificationGateway.Delivery::externalUserId).toList());
+        jdbc.update("DELETE FROM project_members WHERE project_id=? AND user_id=?",project,worker.id());
+        transactions.executeWithoutResult(tx->{jdbc.queryForObject("SELECT id FROM personnel_security_lock WHERE id=1 FOR UPDATE",Integer.class);events.publish("REJECTED",work.project(),work.type(),work.id(),manager.id(),worker.id(),manager.id());});
+        String revoked=jdbc.queryForObject("SELECT o.id FROM notification_outbox o JOIN business_events e ON e.id=o.event_id WHERE e.resource_id=? AND e.event_type='REJECTED' AND o.recipient_user_id=? ORDER BY e.id DESC LIMIT 1",String.class,work.id(),worker.id());
+        drain();assertEquals("CANCELED",status(revoked));assertEquals("WORK_RELATION_CHANGED",error(revoked));
+    }
     @Test void completionInitiatorMustRetainLiveProjectAccess() {
         Work work=work("RECTIFICATION","CLOSED");Person reporter=person("DESIGNER");member(work.project(),reporter);jdbc.update("UPDATE rectifications SET initiator_id=? WHERE id=?",reporter.id(),work.id());
         Work report=new Work(work.project(),work.id(),work.type(),work.manager(),reporter);String outbox=publish(report,"APPROVED",reporter);jdbc.update("DELETE FROM project_members WHERE project_id=? AND user_id=?",work.project(),reporter.id());drain();

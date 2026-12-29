@@ -45,8 +45,9 @@ final class NotificationPolicy {
         }
         String status=text(record,"status"),label="AFTERSALE".equals(type)?"售后":"整改";
         String path=("AFTERSALE".equals(type)?"/aftersales/":"/rectifications/")+resource;
+        boolean responsible=claim.userId().equals(record.get("responsible_id"))&&canView(role,claim.userId(),projectId,manager);
         if("CREATED".equals(eventType)||"REJECTED".equals(eventType)) {
-            if(!Set.of("PENDING","REWORK").contains(status)||!manager||!claim.userId().equals(record.get("responsible_id"))||!sameVersion(claim,record))return Decision.deny("WORK_RELATION_CHANGED");
+            if(!Set.of("PENDING","REWORK").contains(status)||!responsible||!sameVersion(claim,record))return Decision.deny("WORK_RELATION_CHANGED");
             return Decision.allow(external,"您有待处理的"+label+"事项，请登录查看。",path);
         }
         if("SUBMITTED".equals(eventType)) {
@@ -59,9 +60,8 @@ final class NotificationPolicy {
             return Decision.allow(external,"有"+label+"结果待您审核，请登录查看。",aftersale?"/aftersale-review-center/"+resource:path);
         }
         if("APPROVED".equals(eventType)) {
-            boolean currentResponsible=manager&&claim.userId().equals(record.get("responsible_id"));
             boolean initiator=claim.userId().equals(record.get("initiator_id"))&&canView(role,claim.userId(),projectId,manager);
-            if(!"CLOSED".equals(status)||!sameVersion(claim,record)||!(currentResponsible||initiator))return Decision.deny("COMPLETION_RELATION_CHANGED");
+            if(!"CLOSED".equals(status)||!sameVersion(claim,record)||!(responsible||initiator))return Decision.deny("COMPLETION_RELATION_CHANGED");
             return Decision.allow(external,label+"事项已通过审核，请登录查看。",path);
         }
         return Decision.deny("EVENT_TYPE_UNSUPPORTED");
