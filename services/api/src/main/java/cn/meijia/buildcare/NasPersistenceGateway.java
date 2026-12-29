@@ -25,7 +25,8 @@ import org.springframework.stereotype.Component;
  * 公司 NAS/SMB 共享持久化实现，替代企微微盘。
  * 上传链路仍复用 FileService 的本地暂存、合并、分片、租约、容量与恢复机制；
  * 仅把「持久化目标」从微盘改为 NAS 分类目录：工程/上传人员/YYYYMM/<file-id>.<ext>。
- * 返回值是相对 NAS 根的路径，写入 files.wedrive_file_id；verify 读回校验 SHA-256。
+ * 返回纯 ASCII 句柄 buildcare-&lt;file-id&gt;.&lt;ext&gt; 写入 files.wedrive_file_id（该列字符集为 ascii，不能存中文路径）；
+ * verify/download 由句柄查元数据还原中文分类路径再读回校验 SHA-256。
  * 通过 NAS_PERSISTENCE_ENABLED=true 启用，与 TencentWeDriveGateway 互斥。
  */
 @Component
@@ -69,8 +70,8 @@ public class NasPersistenceGateway implements WeDriveGateway {
         }
     }
 
-    @Override
-    public String upload(Path source, String remoteName, long bytes, String sha256) {
+    /** 由纯 ASCII 句柄查元数据还原中文分类相对路径；verify/download 与 upload 共用同一套路径规则。 */
+    String relativeFrom(String remoteName) {
         if (!configured()) throw new SafeWeDriveHttp.Failure("NAS_STORAGE_NOT_CONFIGURED");
         String id = fileId(remoteName);
         String ext = remoteName.substring(remoteName.lastIndexOf('.') + 1);
@@ -83,8 +84,15 @@ public class NasPersistenceGateway implements WeDriveGateway {
         Meta meta = rows.get(0);
         String ym = java.time.LocalDateTime.ofInstant(meta.createdAt().toInstant(), ZoneId.systemDefault())
                 .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMM", Locale.ROOT));
-        String relative = segment(meta.projectName(), "未命名工程") + "/"
+        return segment(meta.projectName(), "未命名工程") + "/"
                 + segment(meta.uploaderName(), "未命名人员") + "/" + ym + "/" + id + "." + ext;
+    }
+
+    @Override
+    public String upload(Path source, String remoteName, long bytes, String sha256) {
+        if (!configured()) throw new SafeWeDriveHttp.Failure("NAS_STORAGE_NOT_CONFIGURED");
+        String id = fileId(remoteName);
+        String relative = relativeFrom(remoteName);
         Path target = resolveInsideRoot(relative);
         try {
             if (Files.size(source) != bytes || !FileStore.sha256(source).equals(sha256))
@@ -124,7 +132,7 @@ public class NasPersistenceGateway implements WeDriveGateway {
                 Files.deleteIfExists(temp);
                 throw ex;
             }
-            return relative;
+            return remoteName;
         } catch (IOException ex) {
             throw new SafeWeDriveHttp.Failure("NAS_WRITE_FAILED");
         }
@@ -132,7 +140,7 @@ public class NasPersistenceGateway implements WeDriveGateway {
 
     @Override
     public void verify(String remoteId, long bytes, String sha256) {
-        Path target = resolveInsideRoot(remoteId);
+        Path target = resolveInsideRoot(relativeFrom(remoteId));
         try {
             if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
                     || Files.size(target) != bytes || !FileStore.sha256(target).equals(sha256))
@@ -144,7 +152,7 @@ public class NasPersistenceGateway implements WeDriveGateway {
 
     @Override
     public <T> T download(String remoteId, long bytes, String sha256, DownloadReader<T> reader) {
-        Path target = resolveInsideRoot(remoteId);
+        Path target = resolveInsideRoot(relativeFrom(remoteId));
         try {
             if (!Files.isRegularFile(target, LinkOption.NOFOLLOW_LINKS)
                     || Files.size(target) != bytes || !FileStore.sha256(target).equals(sha256))

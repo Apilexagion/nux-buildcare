@@ -50,12 +50,13 @@ class NasPersistenceGatewayTest {
         Path src = write(data);
         NasPersistenceGateway gw = new NasPersistenceGateway(meta("滨江一号项目", "张三"), root, java.time.Clock.systemUTC());
         assertTrue(gw.configured());
-        String relative = gw.upload(src, REMOTE, data.length, sha(data));
-        assertEquals("滨江一号项目/张三/202612/" + ID + ".jpg", relative);
+        assertEquals(REMOTE, gw.upload(src, REMOTE, data.length, sha(data)), "写入 wedrive_file_id 的句柄必须是纯 ASCII");
+        String relative = "滨江一号项目/张三/202612/" + ID + ".jpg";
+        assertEquals(relative, gw.relativeFrom(REMOTE));
         Path target = root.resolve(relative);
         assertArrayEquals(data, Files.readAllBytes(target));
-        gw.verify(relative, data.length, sha(data));
-        assertThrows(SafeWeDriveHttp.Failure.class, () -> gw.verify(relative, data.length, "0".repeat(64)));
+        gw.verify(REMOTE, data.length, sha(data));
+        assertThrows(SafeWeDriveHttp.Failure.class, () -> gw.verify(REMOTE, data.length, "0".repeat(64)));
     }
 
     @Test void unsafeProjectAndUploaderNamesAreSanitized() throws Exception {
@@ -63,15 +64,16 @@ class NasPersistenceGatewayTest {
         byte[] data = sample();
         Path src = write(data);
         NasPersistenceGateway gw = new NasPersistenceGateway(meta("../../etc\\passwd", "CON/.."), root, java.time.Clock.systemUTC());
-        String relative = gw.upload(src, REMOTE, data.length, sha(data));
+        assertEquals(REMOTE, gw.upload(src, REMOTE, data.length, sha(data)));
+        String relative = gw.relativeFrom(REMOTE);
         assertFalse(relative.contains(".."));
         assertFalse(relative.contains("\\"));
         assertTrue(Files.isRegularFile(root.resolve(relative)));
         assertTrue(relative.contains("etc_passwd"), "连续点应被清除: " + relative);
 
-        String reserved = new NasPersistenceGateway(meta("项目", "CON"), root, java.time.Clock.systemUTC())
-                .upload(src, REMOTE, data.length, sha(data));
-        assertTrue(reserved.contains("/_CON/"), "纯保留名应加前缀: " + reserved);
+        NasPersistenceGateway reservedGw = new NasPersistenceGateway(meta("项目", "CON"), root, java.time.Clock.systemUTC());
+        assertEquals(REMOTE, reservedGw.upload(src, REMOTE, data.length, sha(data)));
+        assertTrue(reservedGw.relativeFrom(REMOTE).contains("/_CON/"), "纯保留名应加前缀");
     }
 
     @Test void unconfiguredOrInvalidKeysFailClosed() {
