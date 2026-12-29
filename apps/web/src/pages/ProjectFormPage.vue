@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Button as VanButton, Loading as VanLoading } from 'vant'
 import ErrorNotice from '../components/ErrorNotice.vue'
+import FormDraftPrompt from '../components/FormDraftPrompt.vue'
 import ProjectRegionFields from '../components/ProjectRegionFields.vue'
 import { ApiError, asApiError } from '../lib/api'
+import { clearFormDraft, peekFormDraft, saveFormDraft } from '../lib/formDraft'
 import { canCreateProject, createProject, directoryReturn, getManagerCandidates, getProject, projectAreaPattern, projectEditPayload, projectStatuses, requireProjectSession, updateProject, validProjectArea } from '../lib/projects'
 import type { Candidate, ProjectInput, ProjectSession, ProjectStatus, Region } from '../lib/projects'
 import { emptyRegion, getRegions, regionLabel } from '../lib/regions'
@@ -14,6 +16,8 @@ const session=ref<ProjectSession|null>(null),catalog=ref<RegionCatalog|null>(nul
 const loading=ref(false),saving=ref(false),error=ref<ApiError|null>(null),version=ref(0),replaceRegion=ref(!editing)
 const empty=()=>({name:'',code:'',detailAddress:'',projectDate:'',clientOrg:'',contactName:'',contactPhone:'',areaSquareMeters:'',projectType:'',note:''})
 const form=ref(empty()),status=ref<ProjectStatus>('PREPARING'),managerId=ref(''),managerQuery=ref(''),candidates=ref<Candidate[]>([]),managerPage=ref(1),managerTotal=ref(0),searching=ref(false)
+const draftScope='project-new:'+id,draftKeys=['name','code','detailAddress','projectDate','clientOrg','contactName','contactPhone','areaSquareMeters','projectType','note'] as const
+const draft=ref<{fields:Record<string,string>;savedAt:number}|null>(null),draftCheckedFor=ref('')
 let alive=true,sequence=0
 const returnTo=computed(()=>editing?{path:'/projects/'+encodeURIComponent(id),query:{from:back}}:back)
 function clear(){session.value=null;form.value=empty();region.value=emptyRegion();originalRegion.value=null;catalog.value=null;managerId.value='';candidates.value=[];version.value=0}
@@ -38,6 +42,10 @@ async function load(){
   }catch(failure){if(alive)failed(failure)}finally{if(alive)loading.value=false}
 }
 function resetRegion(){replaceRegion.value=true;region.value=emptyRegion(catalog.value?.dataVersion||'')}
+watch(session,value=>{const user=value?.userId;if(!user||editing||draftCheckedFor.value===user)return;draftCheckedFor.value=user;draft.value=peekFormDraft(user,draftScope,draftKeys)})
+watch(form,value=>{const user=session.value?.userId;if(user&&!editing&&!draft.value)saveFormDraft(user,draftScope,value,draftKeys)},{deep:true})
+function restoreDraft(){if(!draft.value)return;form.value={...empty(),...draft.value.fields};draft.value=null}
+function discardDraft(){const user=session.value?.userId;if(user)clearFormDraft(user,draftScope);draft.value=null}
 async function submit(){
   if(!session.value||!catalog.value||saving.value||loading.value)return
   saving.value=true;error.value=null
@@ -50,6 +58,7 @@ async function submit(){
     if(!validProjectArea(input.areaSquareMeters||''))throw new ApiError('AREA_INVALID','建筑面积须为非负数，整数最多12位，小数最多2位。')
     if(!editing&&!managerId.value)throw new ApiError('MANAGER_REQUIRED','请选择已启用且完成真实身份绑定的项目经理。')
     const data=editing?await updateProject(id,projectEditPayload(input,replaceRegion.value),version.value,actor):await createProject({...input,status:status.value,managerId:managerId.value},actor)
+    if(!editing)clearFormDraft(actor.userId,draftScope)
     if(alive)await router.replace({path:'/projects/'+encodeURIComponent(data.id),query:{from:back}})
   }catch(failure){if(alive)failed(failure)}finally{if(alive)saving.value=false}
 }
@@ -57,7 +66,7 @@ onMounted(load);onBeforeUnmount(()=>{alive=false;sequence++;clear()})
 </script>
 <template><div class="page-heading"><RouterLink :to="returnTo">{{ editing?'返回项目首页':'返回项目目录' }}</RouterLink><h1 class="personnel-title">{{ editing?'编辑项目资料':'新增项目' }}</h1><p>{{ editing?'仅超级管理员可修改基础资料，经理和状态使用独立入口。':'创建后直接进入项目首页。项目经理必须为已启用且真实绑定的项目经理。' }}</p></div>
 <ErrorNotice v-if="error" :error="error" :retry="!saving&&!loading?load:undefined" /><RouterLink v-if="error?.status===401" to="/p0">前往登录</RouterLink><p v-if="error?.status===409" class="notice notice--warning">项目或地区版本已变化，旧表单已清除，请重新获取后核对。</p><div v-if="loading" class="loading-state"><van-loading>正在准备项目表单</van-loading></div>
-<form v-if="session&&catalog" class="panel" @submit.prevent="submit"><fieldset class="project-fieldset" :disabled="saving"><legend>基础资料</legend><div class="project-form-grid">
+<form v-if="session&&catalog" class="panel" @submit.prevent="submit"><FormDraftPrompt v-if="draft" :saved-at="draft.savedAt" @restore="restoreDraft" @discard="discardDraft" /><fieldset class="project-fieldset" :disabled="saving"><legend>基础资料</legend><div class="project-form-grid">
 <label>项目名称<input v-model="form.name" class="personnel-input" required maxlength="100" /></label><label>项目编号<input v-model="form.code" class="personnel-input" maxlength="40" placeholder="留空由系统生成" /></label>
 <label>项目日期<input v-model="form.projectDate" class="personnel-input" type="date" min="1000-01-01" max="9999-12-31" required /></label><label>项目类型<input v-model="form.projectType" class="personnel-input" maxlength="80" placeholder="按实际填写" /></label><label>甲方单位<input v-model="form.clientOrg" class="personnel-input" maxlength="100" /></label><label>项目面积（平方米）<input v-model="form.areaSquareMeters" class="personnel-input" inputmode="decimal" maxlength="15" :pattern="projectAreaPattern" title="非负数，整数最多12位，小数最多2位" placeholder="可不填，最多两位小数" /></label>
 <label>甲方联系人<input v-model="form.contactName" class="personnel-input" maxlength="80" autocomplete="off" /></label><label>甲方联系电话<input v-model="form.contactPhone" class="personnel-input" type="tel" maxlength="40" autocomplete="off" /></label></div><p class="muted">联系人及电话仅超级管理员、管理员和当前项目经理可见。</p></fieldset>

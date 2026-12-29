@@ -85,9 +85,10 @@ export class PhotoUpload {
       }
       if(['CANCELLED','EXPIRED'].includes(view.state))throw new ApiError('UPLOAD_ENDED','该上传已取消或过期，请重新选择照片。')
       this.emit({view,phase:'WAITING',percent:100})
-      if(view.state==='TEMP_READY')view=await this.transport.action(view.id,view.lastError?'retry':'complete',actor,signal)
+      if(view.state==='RECEIVING')view=await this.transport.action(view.id,'complete',actor,signal)
+      else if(view.state==='TEMP_READY')view=await this.transport.action(view.id,view.lastError?'retry':'complete',actor,signal)
       else if(view.state==='RECOVERY_REQUIRED')throw new ApiError('UPLOAD_RECOVERY_REQUIRED','服务端正在核实写入结果；请重新获取状态，不能盲目重传。')
-      while(view.state==='UPLOADING'||view.state==='VERIFYING'){
+      while(view.state==='TEMP_READY'||view.state==='UPLOADING'||view.state==='VERIFYING'){
         this.emit({view,phase:'WAITING'});await new Promise<void>((resolve,reject)=>{const done=()=>{clearTimeout(timer);signal.removeEventListener('abort',done);signal.aborted?reject(new ApiError('UPLOAD_PAUSED','本地等待已暂停；服务端任务可能继续。')):resolve()};const timer=setTimeout(done,this.delay);signal.addEventListener('abort',done,{once:true})});view=await this.transport.get(view.id,actor,signal)
       }
       this.emit({view})
