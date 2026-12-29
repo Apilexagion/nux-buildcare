@@ -21,7 +21,7 @@ spring:
   application:
     name: buildcare-p0-api
   datasource:
-    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:nux_buildcare}?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=10000&allowPublicKeyRetrieval=true&sslMode=${MYSQL_SSL_MODE:PREFERRED}
+    url: jdbc:mysql://${MYSQL_HOST:mysql}:${MYSQL_PORT:3306}/${MYSQL_DATABASE:nux_buildcare}?useUnicode=true&characterEncoding=UTF-8&connectionTimeZone=UTC&forceConnectionTimeZoneToSession=true&connectTimeout=5000&socketTimeout=5000&allowPublicKeyRetrieval=true&sslMode=${MYSQL_SSL_MODE:PREFERRED}
     username: ${MYSQL_USERNAME:buildcare}
     password: ${MYSQL_PASSWORD:}
     hikari:
@@ -29,6 +29,11 @@ spring:
       minimum-idle: 1
       connection-timeout: 5000
       initialization-fail-timeout: 10000
+      max-lifetime: 55000
+      idle-timeout: 30000
+      keepalive-time: 30000
+      validation-timeout: 3000
+      connection-test-query: SELECT 1
   flyway:
     enabled: ${SPRING_FLYWAY_ENABLED:true}
     clean-disabled: true
