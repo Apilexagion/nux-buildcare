@@ -6,4 +6,4 @@ WORKDIR /app
 COPY --chown=buildcare:buildcare services/api/target/buildcare-p0-api-0.1.0-SNAPSHOT.jar /app/api.jar
 USER buildcare
 EXPOSE 18180
-ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-Dfile.encoding=UTF-8", "-jar", "/app/api.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=70", "-Dfile.encoding=UTF-8", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/api.jar"]
