@@ -62,10 +62,10 @@ public class FileService implements BusinessFiles {
             jdbc.update("UPDATE files SET storage_state='TEMP_READY' WHERE id=?",id);jdbc.update("UPDATE file_uploads SET completed_at=?,last_error=NULL WHERE id=?",Timestamp.from(clock.instant()),id);
             jdbc.update("INSERT INTO file_transfer_jobs(file_id) VALUES (?)",id);event(id,a.id(),"LOCAL_ORIGINAL_DURABLE");return view(row(id,false));
         });
-        if("TEMP_READY".equals(result.state())&&!gateway.configured())throw new ApiException(503,"WEDRIVE_NOT_CONFIGURED","原件已在本机保留，可恢复；微盘未配置或未启用，尚不能提交业务");return result;
+        if("TEMP_READY".equals(result.state())&&!gateway.configured())throw new ApiException(503,"WEDRIVE_NOT_CONFIGURED","原件已在本机保留，可恢复；公司 NAS 存储未配置或未启用，尚不能提交业务");return result;
     }
     public UploadView retry(AuthService.AuthContext context,String id){
-        if(!gateway.configured())throw new ApiException(503,"WEDRIVE_NOT_CONFIGURED","微盘未配置或启用，本地原件继续保留");
+        if(!gateway.configured())throw new ApiException(503,"WEDRIVE_NOT_CONFIGURED","公司 NAS 存储未配置或未启用，本地原件继续保留");
         return locked(()->{Row r=row(id,true);Actor a=owner(context,r,true);
             if("RECOVERY_REQUIRED".equals(r.state())&&r.remote()==null)throw conflict("REMOTE_OUTCOME_UNKNOWN","远端写入结果尚不确定，禁止盲目重复创建；请由管理员核实");
             if(!"TEMP_READY".equals(r.state())&&!"VERIFYING".equals(r.state()))throw conflict("UPLOAD_RETRY_FORBIDDEN","当前文件不能重试");

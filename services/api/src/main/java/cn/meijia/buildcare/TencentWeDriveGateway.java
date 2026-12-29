@@ -12,9 +12,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 @Component
+@ConditionalOnProperty(name = "NAS_PERSISTENCE_ENABLED", havingValue = "false", matchIfMissing = true)
 public class TencentWeDriveGateway implements WeDriveGateway {
     private final FileSettings settings;private final Clock clock;private final SafeWeDriveHttp http;
     private String cachedToken;private Instant tokenExpiry=Instant.EPOCH;

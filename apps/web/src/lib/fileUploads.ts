@@ -48,7 +48,7 @@ async function request(path: string, actor: ProjectSession, method='GET', body?:
     const response=await fetch(path,{method,headers,body,credentials:'same-origin',cache:'no-store',signal:controller.signal});let value:unknown=null;try{value=await response.json()}catch{ /* 下方失败关闭。 */ }
     if(!response.ok)throw new ApiError(object(value)&&text(value.code)?value.code:'HTTP_'+response.status,object(value)&&text(value.message)?value.message:'照片操作未完成，请先重新获取状态。',undefined,response.status)
     return parseUpload(value)
-  }catch(failure){if(failure instanceof ApiError)throw failure;if(signal?.aborted)throw new ApiError('UPLOAD_PAUSED','本地传输或等待已暂停，服务端状态需重新获取。');throw new ApiError('UPLOAD_NETWORK_UNCERTAIN','网络结果不确定；请重新获取已收分片和微盘状态后继续，勿重复创建业务记录。')}
+  }catch(failure){if(failure instanceof ApiError)throw failure;if(signal?.aborted)throw new ApiError('UPLOAD_PAUSED','本地传输或等待已暂停，服务端状态需重新获取。');throw new ApiError('UPLOAD_NETWORK_UNCERTAIN','网络结果不确定；请重新获取已收分片和 NAS 状态后继续，勿重复创建业务记录。')}
   finally{clearTimeout(timer);signal?.removeEventListener('abort',abort)}
 }
 export const getUpload = (id:string,actor:ProjectSession,signal?:AbortSignal)=>request('/api/v1/file-uploads/'+encodeURIComponent(id),actor,'GET',undefined,signal)
@@ -92,7 +92,7 @@ export class PhotoUpload {
       }
       this.emit({view})
       if(signal.aborted)throw new ApiError('UPLOAD_PAUSED','本地传输或等待已暂停。')
-      if(view.state!=='WEDRIVE_READY'||!view.file||!associable(view.file))throw new ApiError(view.lastError||'WEDRIVE_NOT_READY','照片仍未取得微盘安全持久化确认，暂不能提交业务；可重新获取状态后重试。')
+      if(view.state!=='WEDRIVE_READY'||!view.file||!associable(view.file))throw new ApiError(view.lastError||'WEDRIVE_NOT_READY','照片仍未写入公司 NAS 并校验通过，暂不能提交业务；可重新获取状态后重试。')
       this.emit({phase:'READY',percent:100})
     }catch(failure){const error=failure instanceof ApiError?failure:new ApiError('UPLOAD_ERROR','照片处理失败，请重新获取状态。');this.emit({phase:signal.aborted?'PAUSED':'ERROR',error});controller.abort()}
     finally{if(this.controller===controller)this.controller=null}

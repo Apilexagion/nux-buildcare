@@ -43,18 +43,18 @@ async function confirmRow(row:Row,cancel:boolean){
   confirming.value=true
   try{await showConfirmDialog({title:cancel?'取消临时上传？':'移出这张照片？',message:cancel?'确认取消“'+row.name+'”的临时上传？设备原图保留。':'将“'+row.name+'”移出本次选择，设备原图和已上传文件保留。',confirmButtonText:cancel?'确认取消上传':'确认移出',cancelButtonText:'保留照片',closeOnPopstate:true});return alive&&!blocked&&!busy.value&&!props.disabled&&rows.value.some(value=>value.key===row.key)}catch{return false}finally{confirming.value=false}
 }
-async function cancel(row:Row){if(!await confirmRow(row,true))return;busy.value=true;try{const view=row.snapshot.view;if(view){await cancelUpload(view.id,await actor());notice.value='临时上传已取消；该操作不代表删除原件或微盘数据。'}preview.value?.close();release(row);rows.value=rows.value.filter(value=>value.key!==row.key);persist()}catch(failure){const error=asApiError(failure);notice.value=error.message;fatal(error)}finally{busy.value=false}}
+async function cancel(row:Row){if(!await confirmRow(row,true))return;busy.value=true;try{const view=row.snapshot.view;if(view){await cancelUpload(view.id,await actor());notice.value='临时上传已取消；该操作不代表删除原件或 NAS 文件。'}preview.value?.close();release(row);rows.value=rows.value.filter(value=>value.key!==row.key);persist()}catch(failure){const error=asApiError(failure);notice.value=error.message;fatal(error)}finally{busy.value=false}}
 async function remove(row:Row){if(!await confirmRow(row,false))return;preview.value?.close();release(row);rows.value=rows.value.filter(value=>value.key!==row.key);persist()}
 async function recover(){if(!alive||blocked||busy.value||restoring.value||confirming.value||props.disabled||rows.value.length>=maximum.value)return;restoring.value=true;try{if(!/^[A-Za-z0-9_-]{1,100}$/.test(resumeId.value.trim()))throw new ApiError('UPLOAD_ID_INVALID','请填写有效的本项目上传编号。');const view=await getUpload(resumeId.value.trim(),await actor());if(!alive||blocked)return;if(view.projectId!==props.projectId||view.purpose!==props.purpose)throw new ApiError('UPLOAD_SCOPE_MISMATCH','上传编号不属于当前项目与照片用途。',undefined,403);if(['CANCELLED','EXPIRED'].includes(view.state))throw new ApiError('UPLOAD_ENDED','该上传已取消或过期。');addRow(view.fileName,view.bytes,undefined,view);resumeId.value=''}catch(failure){const error=asApiError(failure);notice.value=error.message;fatal(error)}finally{restoring.value=false}}
 async function restore(){if(!alive||blocked)return;restoring.value=true;try{let ids:unknown=[];try{ids=JSON.parse(sessionStorage.getItem(storageKey)||'[]')}catch{/* 非法本地引用不会发请求。 */}if(!Array.isArray(ids))return;const current=await actor();for(const id of ids.slice(0,maximum.value)){if(!alive||blocked)return;if(typeof id!=='string'||id.length>100)continue;const view=await getUpload(id,current);if(!alive||blocked)return;if(view.projectId!==props.projectId||view.purpose!==props.purpose)throw new ApiError('UPLOAD_SCOPE_MISMATCH','上传记录范围已变化。',undefined,403);if(!['CANCELLED','EXPIRED'].includes(view.state))addRow(view.fileName,view.bytes,undefined,view)}}catch(failure){const error=asApiError(failure);notice.value=error.message;fatal(error)}finally{if(alive)restoring.value=false}}
 onMounted(restore);onBeforeUnmount(()=>{alive=false;if(confirming.value)closeDialog();rows.value.forEach(release);emit('update:files',[])})
 watch(()=>[rows.value.length,ready.value.length,busy.value,restoring.value],()=>emit('update:pending',busy.value||restoring.value||rows.value.length!==ready.value.length),{immediate:true})
-const phaseLabels={IDLE:'待开始',HASHING:'正在校验原图',SENDING:'分片传输中',WAITING:'等待微盘持久化确认',READY:'微盘已就绪，可关联业务',PAUSED:'本地已暂停',ERROR:'尚未就绪'}
+const phaseLabels={IDLE:'待开始',HASHING:'正在校验原图',SENDING:'分片传输中',WAITING:'等待 NAS 持久化确认',READY:'NAS 已就绪，可关联业务',PAUSED:'本地已暂停',ERROR:'尚未就绪'}
 </script>
 <template>
   <section class="business-upload">
     <h3>照片上传 <span class="muted">{{ ready.length }} / {{ maximum }} 张已就绪</span></h3>
-    <p class="muted">单图不超过50 MiB；支持JPEG、PNG、WebP。照片取得微盘持久化确认后才能发布。</p>
+    <p class="muted">单图不超过50 MiB；支持JPEG、PNG、WebP。照片写入公司 NAS 后才能发布。</p>
     <label class="business-file-pick">选择照片<input type="file" :accept="PHOTO_ACCEPT" multiple :disabled="disabled||busy||restoring||confirming||rows.length>=maximum" @change="select($event)" /></label>
     <div class="project-inline-form">
       <label>恢复已有上传编号<input v-model="resumeId" class="personnel-input" maxlength="100" :disabled="disabled||busy||restoring||confirming" autocomplete="off" /></label>
@@ -70,7 +70,7 @@ const phaseLabels={IDLE:'待开始',HASHING:'正在校验原图',SENDING:'分片
       </button>
       <p role="status">{{ phaseLabels[row.snapshot.phase] }}</p>
       <label>上传进度 {{ row.snapshot.percent }}%<progress :value="row.snapshot.percent" max="100" /></label>
-      <label>微盘持久化 <span>{{ row.snapshot.phase==='READY'?'已确认':'未确认' }}</span><progress :value="row.snapshot.phase==='READY'?1:undefined" max="1" /></label>
+      <label>NAS 持久化 <span>{{ row.snapshot.phase==='READY'?'已确认':'未确认' }}</span><progress :value="row.snapshot.phase==='READY'?1:undefined" max="1" /></label>
       <p v-if="row.snapshot.view" class="muted business-wrap">上传编号：{{ row.snapshot.view.id }} · {{ row.snapshot.view.state }}</p>
       <p v-if="row.snapshot.error" class="notice notice--warning">{{ row.snapshot.error.message }}</p>
       <div class="personnel-actions">
